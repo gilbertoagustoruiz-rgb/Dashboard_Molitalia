@@ -32,13 +32,13 @@ Los valores se procesan localmente. La carga no envía el archivo a un servidor 
 - Usa los filtros globales para restringir fecha, ciudad, mercado, tipo de comercio, acción, embajador, categoría, producto, mecánica o punto de venta.
 - El menú lateral da acceso a las ocho vistas analíticas.
 - Cada gráfico permite descargar el conjunto que lo alimenta en CSV.
-- **Exportar** descarga el detalle filtrado sin nombres de clientes ni DNI.
+- **Exportar** descarga el detalle filtrado con nombres de clientes, DNI/CE, puntos de venta, embajadores y evidencias originales.
 - El ícono de impresión abre el diálogo del navegador para guardar la vista como PDF.
 - **Modo Gerencia** vuelve al resumen y permite navegar las vistas con Anterior/Siguiente.
 
-## Protección de datos
+## Visibilidad de datos
 
-Las vistas ejecutivas no muestran nombres de clientes ni números de documento. El detalle y las exportaciones protegen estos campos para evitar exponer información personal.
+El dashboard muestra los datos personales originales disponibles en la base, incluyendo nombres de clientes, DNI/CE y nombres de embajadores. El uso y la distribución de las vistas y exportaciones debe limitarse a usuarios autorizados por Molitalia.
 
 ## Datos de demostración
 
