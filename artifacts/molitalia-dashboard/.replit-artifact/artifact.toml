@@ -1,0 +1,28 @@
+kind = "data-app"
+previewPath = "/"
+title = "MOLITALIA Dashboard Gerencial"
+description = "Dashboard ejecutivo en español para analizar activaciones, canjes, cobertura territorial, productividad de campo y calidad de ejecución de Molitalia Perú a partir de archivos Excel o CSV."
+version = "1.0.0"
+id = "artifacts/molitalia-dashboard"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 21450
+
+[services.development]
+run = "pnpm --filter @workspace/molitalia-dashboard run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/molitalia-dashboard", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/molitalia-dashboard/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21450"
+BASE_PATH = "/"
