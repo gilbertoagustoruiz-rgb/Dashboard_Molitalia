@@ -122,6 +122,11 @@
 
 .dashboard-shell { min-height: 100dvh; }
 .side-rail { background: hsl(var(--foreground)); color: hsl(var(--background)); }
+.gerencia-mode .side-rail { display: none; }
+.gerencia-mode .dashboard-main { margin-left: 0; }
+.gerencia-mode .filter-bar { display: none; }
+.gerencia-mode .dashboard-main > div { max-width: 1500px; margin-inline: auto; }
+.gerencia-mode .panel { border-color: hsl(var(--primary) / .28); }
 .chart-grid line { stroke: hsl(var(--border)); stroke-opacity: .7; }
 .chart-axis text { fill: hsl(var(--muted-foreground)); font-size: 11px; }
 .pulse-dot { animation: pulseDot 2.4s ease-in-out infinite; }
