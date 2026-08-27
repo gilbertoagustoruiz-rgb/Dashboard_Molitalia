@@ -56,11 +56,11 @@ const queryClient = new QueryClient({
 });
 
 const CHART_COLORS = {
-  teal: "#176B78",
-  ochre: "#D59A2A",
-  coral: "#C95B48",
-  sage: "#53836D",
-  slate: "#5D7180",
+  teal: "#A91E28",
+  ochre: "#E0B400",
+  coral: "#D13B35",
+  sage: "#6C7A24",
+  slate: "#6B4F3A",
 };
 const CHART_COLOR_LIST = [CHART_COLORS.teal, CHART_COLORS.ochre, CHART_COLORS.coral, CHART_COLORS.sage, CHART_COLORS.slate];
 
@@ -374,7 +374,7 @@ function Dashboard() {
     <div className={`grain dashboard-shell${gerencia ? " gerencia-mode" : ""}`}>
       <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => void handleFile(e.target.files?.[0])} />
       <aside className={`side-rail fixed inset-y-0 left-0 z-40 w-[250px] transform px-4 py-5 transition-transform lg:translate-x-0 ${mobileNav ? "translate-x-0" : "-translate-x-full"}`}>
-        <div className="flex items-center justify-between px-2"><div className="flex items-center gap-2"><div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[hsl(var(--secondary))] text-[hsl(var(--foreground))]"><span className="font-mono-custom text-sm font-bold">M</span></div><div><p className="text-sm font-bold tracking-tight">MOLITALIA</p><p className="font-mono-custom text-[8px] uppercase tracking-[.15em] opacity-60">Below Trade · Perú</p></div></div><button className="lg:hidden" onClick={() => setMobileNav(false)} aria-label="Cerrar navegación"><X className="h-4 w-4" /></button></div>
+         <div className="flex items-center justify-between px-2"><div className="flex flex-col gap-3"><div className="todinno-brand-lockup"><img src="/todinno-logo.png" alt="Todinno" /><span className="brand-tagline">DASHBOARD GERENCIAL</span></div><div className="below-wordmark"><span className="below-mark">B</span><span>BELOW GROUP</span></div></div><button className="lg:hidden" onClick={() => setMobileNav(false)} aria-label="Cerrar navegación"><X className="h-4 w-4" /></button></div>
         <div className="mt-9 px-2"><p className="font-mono-custom text-[9px] uppercase tracking-[.18em] opacity-45">Command center</p><p className="mt-2 text-xs leading-5 opacity-60">Decisiones de campo con una sola lectura.</p></div>
         <nav className="mt-8 space-y-5">{["Lectura rápida", "Resultados", "Ejecución"].map((group) => <div key={group}><p className="mb-2 px-2 font-mono-custom text-[9px] uppercase tracking-[.16em] opacity-40">{group}</p><div className="space-y-1">{NAV.filter((n) => n.group === group).map((item) => { const Icon = item.icon; return <button key={item.id} onClick={() => { setActiveSection(item.id); setMobileNav(false); }} className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left text-[12px] transition ${activeSection === item.id ? "bg-[hsl(var(--secondary))] font-bold text-[hsl(var(--foreground))]" : "opacity-65 hover:bg-white/10 hover:opacity-100"}`}><Icon className="h-4 w-4 shrink-0" />{item.label}</button>; })}</div></div>)}</nav>
         <div className="absolute bottom-5 left-6 right-6 border-t border-white/10 pt-4"><p className="font-mono-custom text-[9px] uppercase tracking-[.14em] opacity-40">Datos locales</p><p className="mt-1 text-[11px] opacity-60">{rows.length ? `${rows.length} registros cargados` : "Esperando base"}</p></div>
@@ -382,7 +382,7 @@ function Dashboard() {
       <main className="dashboard-main min-h-[100dvh] lg:ml-[250px]">
         <header className="top-controls sticky top-0 z-20 border-b border-border/70 bg-background/90 px-4 py-3 backdrop-blur-md sm:px-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3"><button className="rounded-lg p-2 hover:bg-muted lg:hidden" onClick={() => setMobileNav(true)} aria-label="Abrir navegación"><Menu className="h-5 w-5" /></button><div><p className="font-mono-custom text-[9px] uppercase tracking-[.18em] text-primary">MOLITALIA / Dashboard Gerencial</p><h1 className="mt-0.5 text-lg font-bold tracking-tight sm:text-xl">{activeLabel}</h1></div></div>
+             <div className="flex items-center gap-3"><button className="rounded-lg p-2 hover:bg-muted lg:hidden" onClick={() => setMobileNav(true)} aria-label="Abrir navegación"><Menu className="h-5 w-5" /></button><div><p className="font-mono-custom text-[9px] uppercase tracking-[.18em] text-primary">TODINNO / Dashboard Gerencial</p><h1 className="mt-0.5 text-lg font-bold tracking-tight sm:text-xl">{activeLabel}</h1></div></div>
             <div className="flex items-center gap-1.5 sm:gap-2">
               <span className="hidden items-center gap-1.5 rounded-full bg-[hsl(var(--chart-4)/.12)] px-2.5 py-1 text-[10px] font-bold text-[hsl(var(--chart-4))] sm:flex"><span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[hsl(var(--chart-4))]" />Base local</span>
               <button onClick={() => void loadDemo()} className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium hover:bg-muted" title="Volver a la base demo"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /><span className="hidden sm:inline">Actualizar</span></button>
@@ -415,7 +415,7 @@ function Dashboard() {
           </div>
           {error && <div className="mb-5 flex items-center justify-between rounded-lg border border-[hsl(var(--destructive)/.3)] bg-[hsl(var(--destructive)/.08)] px-4 py-3 text-sm text-[hsl(var(--destructive))]"><span>{error}</span><button onClick={() => void loadDemo()} className="font-bold underline">Reintentar</button></div>}
           {loading ? <div className="space-y-5"><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{[1, 2, 3, 4].map((i) => <SkeletonBlock key={i} className="h-[132px]" />)}</div><SkeletonBlock className="h-[320px]" /></div> : <SectionContent active={activeSection} rows={filtered} metrics={metrics} monthly={monthly} byAction={byAction} byCity={byCity} byMarket={byMarket} byProduct={byProduct} byAgent={byAgent} quality={quality} onExport={globalExport} />}
-           <div className="mt-8 flex items-center justify-between border-t border-border/70 pt-4 text-[10px] text-muted-foreground"><span>Fuente: archivo local · datos demo Molitalia</span><span className="flex items-center gap-1"><CircleHelp className="h-3 w-3" />Datos originales visibles</span></div>
+           <div className="mt-8 flex items-center justify-between border-t border-border/70 pt-4 text-[10px] text-muted-foreground"><span>Fuente: archivo local · datos demo Todinno</span><span className="flex items-center gap-1"><CircleHelp className="h-3 w-3" />Datos originales visibles</span></div>
         </div>
         {gerencia && <div className="fixed bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-border bg-card/95 p-2 shadow-2xl backdrop-blur"><button onClick={() => stepSection(-1)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted hover:bg-primary hover:text-primary-foreground" aria-label="Sección anterior"><ChevronLeft className="h-4 w-4" /></button><span className="px-2 text-xs font-bold">{sectionIndex + 1} / {NAV.length}</span><button onClick={() => stepSection(1)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted hover:bg-primary hover:text-primary-foreground" aria-label="Siguiente sección"><ChevronRight className="h-4 w-4" /></button></div>}
       </main>
