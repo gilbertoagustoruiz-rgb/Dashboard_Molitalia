@@ -1,6 +1,6 @@
-# MOLITALIA | Dashboard Gerencial de Activaciones y Canjes
+# TODINNO | Dashboard Gerencial de Activaciones y Canjes
 
-Dashboard ejecutivo para analizar activaciones, canjes, cobertura, resultados comerciales, productividad de campo y calidad de ejecución de Molitalia Perú.
+Dashboard ejecutivo para analizar activaciones, canjes, cobertura, resultados comerciales, productividad de campo y calidad de ejecución de Todinno.
 
 ## Ejecutar en Replit
 
@@ -38,7 +38,7 @@ Los valores se procesan localmente. La carga no envía el archivo a un servidor 
 
 ## Visibilidad de datos
 
-El dashboard muestra los datos personales originales disponibles en la base, incluyendo nombres de clientes, DNI/CE y nombres de embajadores. El uso y la distribución de las vistas y exportaciones debe limitarse a usuarios autorizados por Molitalia.
+El dashboard muestra los datos personales originales disponibles en la base, incluyendo nombres de clientes, DNI/CE y nombres de embajadores. El uso y la distribución de las vistas y exportaciones debe limitarse a usuarios autorizados por Todinno y Below Group.
 
 ## Datos de demostración
 

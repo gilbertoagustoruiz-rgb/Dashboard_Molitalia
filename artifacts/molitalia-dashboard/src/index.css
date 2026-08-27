@@ -39,63 +39,63 @@
 }
 
 :root {
-  --background: 42 33% 96%;
-  --foreground: 205 34% 16%;
-  --card: 42 44% 99%;
-  --card-foreground: 205 34% 16%;
-  --card-border: 38 22% 87%;
-  --popover: 42 44% 99%;
-  --popover-foreground: 205 34% 16%;
-  --popover-border: 38 22% 87%;
-  --primary: 195 76% 30%;
-  --primary-foreground: 42 44% 99%;
-  --secondary: 38 78% 55%;
-  --secondary-foreground: 205 34% 16%;
-  --muted: 39 25% 91%;
-  --muted-foreground: 205 15% 42%;
-  --accent: 12 67% 53%;
-  --accent-foreground: 42 44% 99%;
-  --destructive: 2 62% 42%;
-  --destructive-foreground: 42 44% 99%;
-  --border: 38 22% 87%;
-  --input: 38 22% 80%;
-  --ring: 195 76% 30%;
-  --chart-1: 195 76% 30%;
-  --chart-2: 38 78% 55%;
-  --chart-3: 12 67% 53%;
-  --chart-4: 157 37% 38%;
-  --chart-5: 205 34% 52%;
+  --background: 48 100% 98%;
+  --foreground: 356 58% 19%;
+  --card: 0 0% 100%;
+  --card-foreground: 356 58% 19%;
+  --card-border: 45 58% 84%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 356 58% 19%;
+  --popover-border: 45 58% 84%;
+  --primary: 356 72% 39%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 49 100% 49%;
+  --secondary-foreground: 356 58% 19%;
+  --muted: 47 63% 93%;
+  --muted-foreground: 355 18% 40%;
+  --accent: 8 72% 50%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 2 68% 43%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 45 58% 84%;
+  --input: 45 47% 75%;
+  --ring: 356 72% 39%;
+  --chart-1: 356 72% 39%;
+  --chart-2: 49 100% 41%;
+  --chart-3: 8 72% 50%;
+  --chart-4: 75 50% 31%;
+  --chart-5: 27 47% 33%;
   --app-font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
   --app-font-mono: 'Space Mono', ui-monospace, monospace;
 }
 
 .dark {
-  --background: 205 34% 11%;
-  --foreground: 42 33% 93%;
-  --card: 205 29% 15%;
-  --card-foreground: 42 33% 93%;
-  --card-border: 205 22% 25%;
-  --popover: 205 29% 15%;
-  --popover-foreground: 42 33% 93%;
-  --popover-border: 205 22% 25%;
-  --primary: 190 67% 58%;
-  --primary-foreground: 205 34% 11%;
-  --secondary: 38 78% 55%;
-  --secondary-foreground: 205 34% 11%;
-  --muted: 205 22% 21%;
-  --muted-foreground: 205 15% 68%;
-  --accent: 12 67% 58%;
-  --accent-foreground: 42 44% 99%;
-  --destructive: 2 62% 58%;
-  --destructive-foreground: 42 44% 99%;
-  --border: 205 22% 25%;
-  --input: 205 22% 30%;
-  --ring: 190 67% 58%;
-  --chart-1: 190 67% 58%;
-  --chart-2: 38 78% 61%;
-  --chart-3: 12 67% 63%;
-  --chart-4: 157 37% 52%;
-  --chart-5: 205 34% 67%;
+  --background: 355 50% 10%;
+  --foreground: 48 100% 96%;
+  --card: 354 42% 15%;
+  --card-foreground: 48 100% 96%;
+  --card-border: 354 35% 27%;
+  --popover: 354 42% 15%;
+  --popover-foreground: 48 100% 96%;
+  --popover-border: 354 35% 27%;
+  --primary: 49 100% 52%;
+  --primary-foreground: 356 58% 19%;
+  --secondary: 356 66% 46%;
+  --secondary-foreground: 0 0% 100%;
+  --muted: 354 28% 22%;
+  --muted-foreground: 45 34% 71%;
+  --accent: 8 72% 57%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 2 67% 59%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 354 35% 27%;
+  --input: 354 31% 30%;
+  --ring: 49 100% 52%;
+  --chart-1: 49 100% 52%;
+  --chart-2: 8 75% 62%;
+  --chart-3: 356 69% 62%;
+  --chart-4: 75 50% 54%;
+  --chart-5: 27 58% 65%;
 }
 
 @layer base {
@@ -121,7 +121,12 @@
 }
 
 .dashboard-shell { min-height: 100dvh; }
-.side-rail { background: hsl(var(--foreground)); color: hsl(var(--background)); }
+.side-rail { background: linear-gradient(160deg, #850d18 0%, #b61722 58%, #77101b 100%); color: #fffdf0; }
+.todinno-brand-lockup { position: relative; width: 176px; overflow: hidden; border-radius: 8px; background: #ffdc00; box-shadow: 0 8px 20px rgb(50 0 0 / .18); }
+.todinno-brand-lockup img { display: block; width: 176px; height: 66px; object-fit: cover; object-position: center; }
+.brand-tagline { position: absolute; right: 8px; bottom: 4px; color: #b41520; font-family: var(--app-font-mono); font-size: 7px; font-weight: 700; letter-spacing: .13em; }
+.below-wordmark { display: inline-flex; align-items: center; gap: 7px; color: #fff8cc; font-size: 9px; font-weight: 700; letter-spacing: .18em; }
+.below-mark { display: inline-flex; height: 19px; width: 19px; align-items: center; justify-content: center; border: 1px solid #ffdf00; border-radius: 5px; color: #ffdf00; font-family: var(--app-font-mono); font-size: 11px; }
 .gerencia-mode .side-rail { display: none; }
 .gerencia-mode .dashboard-main { margin-left: 0; }
 .gerencia-mode .filter-bar { display: none; }
