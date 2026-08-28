@@ -228,12 +228,6 @@ function Kpi({ label, value, note, accent = CHART_COLORS.teal, icon: Icon }: { l
 }
 
 function ChartCard({ title, eyebrow, data, filename, children, className = "" }: { title: string; eyebrow?: string; data: Record<string, unknown>[]; filename: string; children: ReactNode; className?: string }) {
-  const labelKeys = ["name", "month", "ciudad", "mercado", "producto", "equipo", "estado", "chequeo", "label"];
-  const visibleLabels = data.slice(0, 12).map((row) => {
-    const labelEntry = Object.entries(row).find(([key]) => labelKeys.includes(key));
-    const values = Object.entries(row).filter(([key, value]) => key !== labelEntry?.[0] && typeof value === "number");
-    return { label: String(labelEntry?.[1] || "Total"), values };
-  });
   return (
     <div className={`panel print-break overflow-hidden ${className}`}>
       <div className="flex items-start justify-between gap-3 border-b border-border/70 px-5 pb-3 pt-4">
@@ -244,7 +238,6 @@ function ChartCard({ title, eyebrow, data, filename, children, className = "" }:
         <CSVLink data={data} filename={filename} className="print-hidden flex h-7 w-7 items-center justify-center rounded-md bg-muted text-muted-foreground transition hover:bg-primary hover:text-primary-foreground" aria-label={`Exportar ${title} a CSV`}><Download className="h-3.5 w-3.5" /></CSVLink>
       </div>
       <div className="p-4">{data.length ? children : <div className="flex h-[245px] flex-col items-center justify-center text-center"><BarChart3 className="mb-3 h-8 w-8 text-muted-foreground/40" /><p className="text-sm font-medium">Sin datos para esta selección</p><p className="mt-1 max-w-[220px] text-xs text-muted-foreground">Prueba quitando algún filtro global.</p></div>}</div>
-      {data.length > 0 && <div className="chart-data-labels border-t border-border/70 px-4 py-3">{visibleLabels.map((item, index) => <div key={`${item.label}-${index}`} className="chart-data-label"><span className="truncate font-medium">{item.label}</span><span className="font-mono-custom text-[10px] text-muted-foreground">{item.values.map(([key, value]) => `${key}: ${Number(value).toLocaleString("es-PE", { maximumFractionDigits: 1 })}`).join(" · ")}</span></div>)}</div>}
     </div>
   );
 }

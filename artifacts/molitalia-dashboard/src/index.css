@@ -130,8 +130,6 @@
 .filter-bar { display: none; }
 .filters-drawer .relative { width: 100%; min-width: 0; }
 .filters-drawer .relative > button { height: 40px; background: hsl(var(--card)); }
-.chart-data-labels { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 7px 14px; background: hsl(var(--muted) / .32); }
-.chart-data-label { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; font-size: 10px; }
 .gerencia-mode .side-rail { display: none; }
 .gerencia-mode .dashboard-main { margin-left: 0; }
 .gerencia-mode .filter-bar { display: none; }
