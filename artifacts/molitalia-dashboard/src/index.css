@@ -144,6 +144,13 @@
 .chart-clickable .recharts-bar-rectangle:hover,
 .chart-clickable .recharts-pie-sector:hover { opacity: .72; }
 .recharts-label { pointer-events: none; font-family: var(--app-font-mono); }
+.recharts-label text {
+  paint-order: stroke fill;
+  stroke: hsl(var(--card));
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 1px hsl(var(--foreground) / .24));
+}
 .pulse-dot { animation: pulseDot 2.4s ease-in-out infinite; }
 @keyframes pulseDot { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
 @media print {
