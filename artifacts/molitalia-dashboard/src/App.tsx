@@ -104,6 +104,7 @@ const NAV = [
   { id: "productividad", label: "Productividad de Campo", icon: Users, group: "Ejecución" },
   { id: "detalle", label: "Detalle de Registros", icon: ClipboardCheck, group: "Ejecución" },
 ];
+const REMOTE_BASE_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSrhnNWID9FeGxGytcSTwO9knHlsj2B9im9srB1zsrb9ujrQWFcB5J0e0GOj6ZY41wOa_6tjC9sbQNR/pub?output=xlsx";
 
 function excelDate(value: string): string {
   const numeric = Number(value);
@@ -165,6 +166,13 @@ function parseRows(input: Record<string, unknown>[]): Row[] {
 function parseCsv(text: string): Row[] {
   const result = Papa.parse<Record<string, unknown>>(text, { header: true, skipEmptyLines: true });
   return parseRows(result.data);
+}
+
+function parseWorkbook(buffer: ArrayBuffer): Row[] {
+  const workbook = XLSX.read(buffer, { type: "array" });
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  if (!sheet) throw new Error("El archivo Excel no contiene hojas");
+  return parseRows(XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" }));
 }
 
 function formatMoney(value: number) {
@@ -290,6 +298,19 @@ function Dashboard() {
   useEffect(() => { void loadDemo(); }, []);
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
 
+  async function loadRemoteBase() {
+    setLoading(true); setError("");
+    try {
+      const response = await fetch(REMOTE_BASE_URL, { cache: "no-store" });
+      if (!response.ok) throw new Error(`La base publicada respondió con ${response.status}`);
+      const nextRows = parseWorkbook(await response.arrayBuffer());
+      if (!nextRows.length) throw new Error("La base publicada no contiene registros");
+      setRows(nextRows); setLastUpdate(new Date()); setFilters(emptyFilters); setSearch("");
+    } catch (e) {
+      setError(e instanceof Error ? `No se pudo actualizar desde Google Sheets: ${e.message}` : "No se pudo actualizar desde Google Sheets.");
+    } finally { setLoading(false); }
+  }
+
   async function handleFile(file?: File) {
     if (!file) return;
     setLoading(true); setError("");
@@ -297,9 +318,7 @@ function Dashboard() {
       if (file.name.toLowerCase().endsWith(".csv")) {
         setRows(parseCsv(await file.text()));
       } else {
-        const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
-        const sheet = workbook.Sheets[workbook.SheetNames[0]];
-        setRows(parseRows(XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" })));
+        setRows(parseWorkbook(await file.arrayBuffer()));
       }
       setLastUpdate(new Date()); setFilters(emptyFilters); setSearch("");
     } catch { setError("El archivo no tiene un formato compatible. Usa CSV o Excel."); }
@@ -411,7 +430,7 @@ function Dashboard() {
              <div className="flex items-center gap-3"><button className="rounded-lg p-2 hover:bg-muted lg:hidden" onClick={() => setMobileNav(true)} aria-label="Abrir navegación"><Menu className="h-5 w-5" /></button><div><p className="font-mono-custom text-[9px] uppercase tracking-[.18em] text-primary">TODINNO / Dashboard Gerencial</p><h1 className="mt-0.5 text-lg font-bold tracking-tight sm:text-xl">{activeLabel}</h1></div></div>
             <div className="flex items-center gap-1.5 sm:gap-2">
               <span className="hidden items-center gap-1.5 rounded-full bg-[hsl(var(--chart-4)/.12)] px-2.5 py-1 text-[10px] font-bold text-[hsl(var(--chart-4))] sm:flex"><span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[hsl(var(--chart-4))]" />Base local</span>
-              <button onClick={() => void loadDemo()} className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium hover:bg-muted" title="Volver a la base demo"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /><span className="hidden sm:inline">Actualizar</span></button>
+              <button onClick={() => void loadRemoteBase()} className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium hover:bg-muted" title="Actualizar desde Google Sheets"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /><span className="hidden sm:inline">Actualizar</span></button>
               <button onClick={() => fileRef.current?.click()} className="flex h-8 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-xs font-bold text-primary-foreground hover:opacity-90"><Upload className="h-3.5 w-3.5" /><span className="hidden sm:inline">Cargar base</span></button>
               <button onClick={globalExport} disabled={!filtered.length} className="hidden h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium hover:bg-muted disabled:opacity-40 sm:flex"><Download className="h-3.5 w-3.5" />Exportar</button>
               <button onClick={() => window.print()} className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card hover:bg-muted" aria-label="Imprimir o guardar como PDF"><Printer className="h-3.5 w-3.5" /></button>
