@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Activity,
@@ -31,16 +31,17 @@ import {
 import Papa from "papaparse";
 import { CSVLink } from "react-csv";
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
+  Area as RechartsArea,
+  AreaChart as RechartsAreaChart,
+  Bar as RechartsBar,
+  BarChart as RechartsBarChart,
   CartesianGrid,
   Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
+  LabelList,
+  Line as RechartsLine,
+  LineChart as RechartsLineChart,
+  Pie as RechartsPie,
+  PieChart as RechartsPieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
