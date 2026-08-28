@@ -29,8 +29,8 @@ Los valores se procesan localmente. La carga no envía el archivo a un servidor 
 
 ## Uso ejecutivo
 
-- Usa los filtros globales para restringir fecha, ciudad, mercado, tipo de comercio, acción, embajador, categoría, producto, mecánica o punto de venta.
-- El menú lateral da acceso a las ocho vistas analíticas.
+- Abre **Filtros** en el lateral derecho cuando necesites restringir fecha, ciudad, mercado, tipo de comercio, acción, embajador, categoría, producto, mecánica o punto de venta.
+- El menú lateral da acceso a siete vistas analíticas; Calidad de Ejecución no se muestra.
 - Cada gráfico permite descargar el conjunto que lo alimenta en CSV.
 - **Exportar** descarga el detalle filtrado con nombres de clientes, DNI/CE, puntos de venta, embajadores y evidencias originales.
 - El ícono de impresión abre el diálogo del navegador para guardar la vista como PDF.
@@ -49,4 +49,4 @@ La app incluye una base local de 200 registros. Los resultados generales esperad
 - S/ 24,137 de valor total
 - 10 ciudades y 22 mercados
 
-El módulo de Calidad de Ejecución muestra duplicados, campos incompletos, faltantes de evidencia, fechas futuras, diferencias de fecha y montos inconsistentes para que cualquier desviación sea visible.
+La vista de Productividad de Campo compara activaciones y canjes por ciudad, mercado y embajador.
