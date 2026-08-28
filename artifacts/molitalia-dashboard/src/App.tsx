@@ -18,7 +18,6 @@ import {
   Moon,
   Package,
   Printer,
-  RefreshCw,
   Search,
   ShieldCheck,
   Sparkles,
@@ -528,7 +527,6 @@ function Dashboard() {
              <div className="flex items-center gap-3"><button className="rounded-lg p-2 hover:bg-muted lg:hidden" onClick={() => setMobileNav(true)} aria-label="Abrir navegación"><Menu className="h-5 w-5" /></button><div><p className="font-mono-custom text-[9px] uppercase tracking-[.18em] text-primary">TODINNO / Dashboard Gerencial</p><h1 className="mt-0.5 text-lg font-bold tracking-tight sm:text-xl">{activeLabel}</h1></div></div>
             <div className="flex items-center gap-1.5 sm:gap-2">
               <span className="hidden items-center gap-1.5 rounded-full bg-[hsl(var(--chart-4)/.12)] px-2.5 py-1 text-[10px] font-bold text-[hsl(var(--chart-4))] sm:flex"><span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[hsl(var(--chart-4))]" />Base local</span>
-              <button onClick={() => void loadRemoteBase()} className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium hover:bg-muted" title="Actualizar desde Google Sheets"><RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} /><span className="hidden sm:inline">Actualizar</span></button>
               <button onClick={globalExport} disabled={!filtered.length} className="hidden h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium hover:bg-muted disabled:opacity-40 sm:flex"><Download className="h-3.5 w-3.5" />Exportar</button>
               <button onClick={() => window.print()} className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card hover:bg-muted" aria-label="Imprimir o guardar como PDF"><Printer className="h-3.5 w-3.5" /></button>
               <button onClick={() => setDark((v) => !v)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card hover:bg-muted" aria-label="Cambiar tema">{dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}</button>
