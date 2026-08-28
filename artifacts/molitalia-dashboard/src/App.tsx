@@ -102,7 +102,6 @@ const NAV = [
   { id: "ciudades", label: "Ciudades y Mercados", icon: MapPinned, group: "Resultados" },
   { id: "productos", label: "Productos y Presentaciones", icon: Package, group: "Resultados" },
   { id: "productividad", label: "Productividad de Campo", icon: Users, group: "Ejecución" },
-  { id: "calidad", label: "Calidad de Ejecución", icon: ShieldCheck, group: "Ejecución" },
   { id: "detalle", label: "Detalle de Registros", icon: ClipboardCheck, group: "Ejecución" },
 ];
 
