@@ -37,6 +37,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  LabelList,
   Line,
   LineChart,
   Pie,
@@ -128,19 +129,15 @@ function chartClickValue(event: any, key?: ChartFilterKey): string {
 }
 
 function enhanceChart(node: ReactNode, interaction: ChartInteraction): ReactNode {
+  if (Array.isArray(node)) return Children.map(node, (child) => enhanceChart(child, interaction));
   if (!isValidElement(node)) return node;
   const props = node.props as Record<string, any>;
   const nextProps: Record<string, any> = {};
-  const isCartesianSeries = node.type === Bar || node.type === Area || node.type === Line;
-  const isPieSeries = node.type === Pie;
-  const isChart = node.type === BarChart || node.type === AreaChart || node.type === LineChart || node.type === PieChart;
+  const componentName = typeof node.type === "string" ? node.type : ((node.type as any).displayName ?? (node.type as any).name ?? "");
+  const isCartesianSeries = ["Bar", "Area", "Line"].includes(componentName);
+  const isPieSeries = componentName === "Pie";
+  const isChart = ["BarChart", "AreaChart", "LineChart", "PieChart"].includes(componentName);
 
-  if (isCartesianSeries) {
-    nextProps.label = props.label ?? { position: "top", fill: "hsl(var(--foreground))", fontSize: 9, fontWeight: 700 };
-  }
-  if (isPieSeries) {
-    nextProps.label = props.label ?? ((entry: { value?: number | string }) => typeof entry.value === "number" ? entry.value.toLocaleString("es-PE", { maximumFractionDigits: 1 }) : String(entry.value ?? ""));
-  }
   if ((isCartesianSeries || isPieSeries) && interaction.filterKey) {
     nextProps.onClick = (event: any) => {
       props.onClick?.(event);
@@ -151,8 +148,14 @@ function enhanceChart(node: ReactNode, interaction: ChartInteraction): ReactNode
   if (isChart && interaction.filterKey) {
     nextProps.className = `${props.className ?? ""} chart-clickable`;
   }
-  if (props.children) {
-    nextProps.children = Children.map(props.children, (child) => enhanceChart(child, interaction));
+  const enhancedChildren = Children.toArray(props.children).map((child) => enhanceChart(child, interaction));
+  if (isCartesianSeries || isPieSeries) {
+    nextProps.children = [
+      ...enhancedChildren,
+      <LabelList key="visible-labels" dataKey={props.dataKey} position={isPieSeries ? "outside" : "top"} fill="hsl(var(--foreground))" stroke="none" fontSize={9} fontWeight={700} />,
+    ];
+  } else if (props.children) {
+    nextProps.children = enhancedChildren;
   }
   return cloneElement(node, nextProps);
 }

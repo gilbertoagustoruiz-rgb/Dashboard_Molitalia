@@ -1,0 +1,1 @@
+- [Interacción con Recharts](recharts-interaction.md) — conserva las series nativas como hijos directos; añade etiquetas y clics clonando el árbol, no envolviendo componentes.
