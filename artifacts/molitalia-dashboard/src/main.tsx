@@ -5,7 +5,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 
 import './index.css';
 
-if ('serviceWorker' in navigator) {
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch((error) => {
       console.warn('No se pudo registrar el modo offline de Todinno.', error);

@@ -10,11 +10,23 @@ const APP_SHELL = [
   "./molitalia-demo.csv"
 ];
 
+async function precacheApp() {
+  const cache = await caches.open(CACHE_NAME);
+  await cache.addAll(APP_SHELL);
+
+  const response = await fetch("./index.html", { cache: "no-store" });
+  const html = await response.text();
+  const assetUrls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+    .map((match) => new URL(match[1], self.location.href))
+    .filter((url) => url.origin === self.location.origin)
+    .map((url) => url.href);
+
+  await cache.addAll([...new Set(assetUrls)]);
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
+    precacheApp().then(() => self.skipWaiting())
   );
 });
 
