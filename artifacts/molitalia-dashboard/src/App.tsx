@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, Children, cloneElement, createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Activity,
@@ -31,17 +31,16 @@ import {
 import Papa from "papaparse";
 import { CSVLink } from "react-csv";
 import {
-  Area as RechartsArea,
-  AreaChart as RechartsAreaChart,
-  Bar as RechartsBar,
-  BarChart as RechartsBarChart,
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
   Cell,
-  LabelList,
-  Line as RechartsLine,
-  LineChart as RechartsLineChart,
-  Pie as RechartsPie,
-  PieChart as RechartsPieChart,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -94,6 +93,69 @@ type Row = {
 
 type FilterKey = "city" | "commerce" | "market" | "action" | "product" | "ambassador" | "category" | "mechanics" | "point";
 type Filters = Record<FilterKey, string[]> & { from: string; to: string };
+type ChartFilterKey = FilterKey | "week";
+type ChartInteraction = { filterKey?: ChartFilterKey; onFilter?: (key: ChartFilterKey, value: string) => void };
+
+const ChartInteractionContext = createContext<ChartInteraction>({});
+
+function chartFilterKey(title: string): ChartFilterKey | undefined {
+  const normalized = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (normalized.includes("ritmo de activaciones") || normalized.includes("evolucion de cobertura") || normalized.includes("semana")) return "week";
+  if (normalized.includes("ciudad")) return "city";
+  if (normalized.includes("mercado")) return "market";
+  if (normalized.includes("embajador") || normalized.includes("equipo")) return "ambassador";
+  if (normalized.includes("producto") || normalized.includes("presentacion") || normalized.includes("kilos")) return "product";
+  if (normalized.includes("accion")) return "action";
+  return undefined;
+}
+
+function chartClickValue(event: any, key?: ChartFilterKey): string {
+  if (!key) return "";
+  const payload = event?.activePayload?.[0]?.payload ?? event?.payload?.payload ?? event?.payload ?? event;
+  const field: Record<ChartFilterKey, string> = {
+    week: "week",
+    city: "ciudad",
+    commerce: "commerce",
+    market: "mercado",
+    action: "name",
+    product: "producto",
+    ambassador: "equipo",
+    category: "category",
+    mechanics: "mechanics",
+    point: "point",
+  };
+  return String(event?.activeLabel ?? payload?.[field[key]] ?? "").trim();
+}
+
+function enhanceChart(node: ReactNode, interaction: ChartInteraction): ReactNode {
+  if (!isValidElement(node)) return node;
+  const props = node.props as Record<string, any>;
+  const nextProps: Record<string, any> = {};
+  const isCartesianSeries = node.type === Bar || node.type === Area || node.type === Line;
+  const isPieSeries = node.type === Pie;
+  const isChart = node.type === BarChart || node.type === AreaChart || node.type === LineChart || node.type === PieChart;
+
+  if (isCartesianSeries) {
+    nextProps.label = props.label ?? { position: "top", fill: "hsl(var(--foreground))", fontSize: 9, fontWeight: 700 };
+  }
+  if (isPieSeries) {
+    nextProps.label = props.label ?? ((entry: { value?: number | string }) => typeof entry.value === "number" ? entry.value.toLocaleString("es-PE", { maximumFractionDigits: 1 }) : String(entry.value ?? ""));
+  }
+  if ((isCartesianSeries || isPieSeries) && interaction.filterKey) {
+    nextProps.onClick = (event: any) => {
+      props.onClick?.(event);
+      const value = chartClickValue(event, interaction.filterKey);
+      if (value && interaction.filterKey) interaction.onFilter?.(interaction.filterKey, value);
+    };
+  }
+  if (isChart && interaction.filterKey) {
+    nextProps.className = `${props.className ?? ""} chart-clickable`;
+  }
+  if (props.children) {
+    nextProps.children = Children.map(props.children, (child) => enhanceChart(child, interaction));
+  }
+  return cloneElement(node, nextProps);
+}
 
 const emptyFilters: Filters = { from: "", to: "", city: [], commerce: [], market: [], action: [], product: [], ambassador: [], category: [], mechanics: [], point: [] };
 const NAV = [
@@ -125,6 +187,18 @@ function isoWeek(value: string): { key: string; label: string } {
   const firstDayOfYear = new Date(Date.UTC(isoYear, 0, 1));
   const week = Math.ceil((((date.getTime() - firstDayOfYear.getTime()) / 86400000) + 1) / 7);
   return { key: `${isoYear}-${String(week).padStart(2, "0")}`, label: `Sem ${String(week).padStart(2, "0")}` };
+}
+
+function isoWeekRange(value: string): { from: string; to: string } | null {
+  const [year, month, day] = value.split("-").map(Number);
+  if (![year, month, day].every(Number.isFinite)) return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const dayOfWeek = date.getUTCDay() || 7;
+  const from = new Date(date);
+  from.setUTCDate(date.getUTCDate() - dayOfWeek + 1);
+  const to = new Date(from);
+  to.setUTCDate(from.getUTCDate() + 6);
+  return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
 }
 
 function normalizeAction(value: string): string {
@@ -250,16 +324,20 @@ function Kpi({ label, value, note, accent = CHART_COLORS.teal, icon: Icon }: { l
 }
 
 function ChartCard({ title, eyebrow, data, filename, children, className = "" }: { title: string; eyebrow?: string; data: Record<string, unknown>[]; filename: string; children: ReactNode; className?: string }) {
+  const parentInteraction = useContext(ChartInteractionContext);
+  const filterKey = chartFilterKey(title);
+  const interaction = { ...parentInteraction, filterKey };
   return (
     <div className={`panel print-break overflow-hidden ${className}`}>
       <div className="flex items-start justify-between gap-3 border-b border-border/70 px-5 pb-3 pt-4">
         <div>
           {eyebrow && <p className="mb-1 font-mono-custom text-[9px] uppercase tracking-[.18em] text-primary">{eyebrow}</p>}
           <h3 className="text-sm font-bold tracking-tight">{title}</h3>
+          {filterKey && <p className="mt-1 text-[9px] font-medium text-muted-foreground">Haz clic en un dato para filtrar</p>}
         </div>
         <CSVLink data={data} filename={filename} className="print-hidden flex h-7 w-7 items-center justify-center rounded-md bg-muted text-muted-foreground transition hover:bg-primary hover:text-primary-foreground" aria-label={`Exportar ${title} a CSV`}><Download className="h-3.5 w-3.5" /></CSVLink>
       </div>
-      <div className="p-4">{data.length ? children : <div className="flex h-[245px] flex-col items-center justify-center text-center"><BarChart3 className="mb-3 h-8 w-8 text-muted-foreground/40" /><p className="text-sm font-medium">Sin datos para esta selección</p><p className="mt-1 max-w-[220px] text-xs text-muted-foreground">Prueba quitando algún filtro global.</p></div>}</div>
+      <div className="p-4">{data.length ? enhanceChart(children, interaction) : <div className="flex h-[245px] flex-col items-center justify-center text-center"><BarChart3 className="mb-3 h-8 w-8 text-muted-foreground/40" /><p className="text-sm font-medium">Sin datos para esta selección</p><p className="mt-1 max-w-[220px] text-xs text-muted-foreground">Prueba quitando algún filtro global.</p></div>}</div>
     </div>
   );
 }
@@ -327,6 +405,22 @@ function Dashboard() {
   }
   function toggleFilter(key: FilterKey, value: string) {
     setFilters((old) => ({ ...old, [key]: old[key].includes(value) ? old[key].filter((v) => v !== value) : [...old[key], value] }));
+  }
+  function applyChartFilter(key: ChartFilterKey, value: string) {
+    if (key === "week") {
+      const sample = rows.find((row) => isoWeek(row.date).label === value);
+      const range = sample ? isoWeekRange(sample.date) : null;
+      if (!range) return;
+      setFilters((old) => old.from === range.from && old.to === range.to
+        ? { ...old, from: "", to: "" }
+        : { ...old, from: range.from, to: range.to });
+    } else {
+      setFilters((old) => {
+        const isSameSelection = old[key].length === 1 && old[key][0] === value;
+        return { ...old, [key]: isSameSelection ? [] : [value] };
+      });
+    }
+    setSearch("");
   }
   const values = useMemo(() => ({
     city: [...new Set(rows.map((r) => r.city))].sort(),
@@ -473,7 +567,7 @@ function Dashboard() {
              <div className="mt-2 flex items-center gap-2 text-[10px] text-muted-foreground"><span className="font-mono-custom font-bold text-primary">{filtered.length.toLocaleString("es-PE")}</span> de {rows.length.toLocaleString("es-PE")} registros visibles <span className="h-1 w-1 rounded-full bg-border" />Los filtros aplican a todas las vistas</div>
           </div>
           {error && <div className="mb-5 flex items-center justify-between rounded-lg border border-[hsl(var(--destructive)/.3)] bg-[hsl(var(--destructive)/.08)] px-4 py-3 text-sm text-[hsl(var(--destructive))]"><span>{error}</span><button onClick={() => void loadDemo()} className="font-bold underline">Reintentar</button></div>}
-          {loading ? <div className="space-y-5"><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{[1, 2, 3, 4].map((i) => <SkeletonBlock key={i} className="h-[132px]" />)}</div><SkeletonBlock className="h-[320px]" /></div> : <SectionContent active={activeSection} rows={filtered} metrics={metrics} monthly={monthly} weekly={weekly} byAction={byAction} byCity={byCity} byMarket={byMarket} byProduct={byProduct} byAgent={byAgent} quality={quality} onExport={globalExport} />}
+           {loading ? <div className="space-y-5"><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{[1, 2, 3, 4].map((i) => <SkeletonBlock key={i} className="h-[132px]" />)}</div><SkeletonBlock className="h-[320px]" /></div> : <ChartInteractionContext.Provider value={{ onFilter: applyChartFilter }}><SectionContent active={activeSection} rows={filtered} metrics={metrics} monthly={monthly} weekly={weekly} byAction={byAction} byCity={byCity} byMarket={byMarket} byProduct={byProduct} byAgent={byAgent} quality={quality} onExport={globalExport} /></ChartInteractionContext.Provider>}
            <div className="mt-8 flex items-center justify-between border-t border-border/70 pt-4 text-[10px] text-muted-foreground"><span>Fuente: archivo local · datos demo Todinno</span><span className="flex items-center gap-1"><CircleHelp className="h-3 w-3" />Datos originales visibles</span></div>
         </div>
         {gerencia && <div className="fixed bottom-5 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-border bg-card/95 p-2 shadow-2xl backdrop-blur"><button onClick={() => stepSection(-1)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted hover:bg-primary hover:text-primary-foreground" aria-label="Sección anterior"><ChevronLeft className="h-4 w-4" /></button><span className="px-2 text-xs font-bold">{sectionIndex + 1} / {NAV.length}</span><button onClick={() => stepSection(1)} className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted hover:bg-primary hover:text-primary-foreground" aria-label="Siguiente sección"><ChevronRight className="h-4 w-4" /></button></div>}
