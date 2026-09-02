@@ -36,6 +36,7 @@ export type FilterState = {
   to: string;
   region: string;
   departamento: string;
+  provincia: string;
   mercado: string;
   promotor: string;
   tipo: string;
@@ -48,6 +49,7 @@ export const emptyFilters: FilterState = {
   to: '',
   region: '',
   departamento: '',
+  provincia: '',
   mercado: '',
   promotor: '',
   tipo: '',
@@ -334,6 +336,7 @@ export function filterRows(rows: SalesRow[], filters: FilterState) {
     if (filters.to && row.fecha > filters.to) return false;
     return (!filters.region || row.region === filters.region)
       && (!filters.departamento || row.departamento === filters.departamento)
+      && (!filters.provincia || row.provincia === filters.provincia)
       && (!filters.mercado || row.mercado === filters.mercado)
       && (!filters.promotor || row.promotor === filters.promotor)
       && (!filters.tipo || row.tipo === filters.tipo)
