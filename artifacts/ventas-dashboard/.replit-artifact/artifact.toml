@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Reporte Ejecutivo de Ventas"
+description = "Dashboard ejecutivo para cargar archivos Excel de ventas y analizar ingresos, unidades, canjes, cobertura geográfica, promotores, productos y detalle de registros."
+version = "1.0.0"
+id = "artifacts/ventas-dashboard"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20172
+
+[services.development]
+run = "pnpm --filter @workspace/ventas-dashboard run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/ventas-dashboard", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/ventas-dashboard/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20172"
+BASE_PATH = "/"
