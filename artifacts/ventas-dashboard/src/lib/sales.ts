@@ -1,0 +1,268 @@
+import * as XLSX from 'xlsx';
+
+export type SalesRow = {
+  codigoVenta: string;
+  fecha: string;
+  promotor: string;
+  rolPromotor: string;
+  cliente: string;
+  mercado: string;
+  region: string;
+  departamento: string;
+  provincia: string;
+  distrito: string;
+  tipo: string;
+  producto: string;
+  unidadesPorMarca: number;
+  montoUnitario: number;
+  unidadesTotales: number;
+  peso: number;
+  ingresoTotal: number;
+  bonificacion: string;
+  numeroCanjes: number;
+  comentario: string;
+  stockDegustacionEntregado: number;
+  degustacionUtilizada: number;
+  stockDegustacionRestante: number;
+  canjesEntregados: number;
+  canjesRealizados: number;
+  stockCanjesRestante: number;
+  detalleStockCanjesRestante: string;
+  estado: string;
+};
+
+export type FilterState = {
+  from: string;
+  to: string;
+  region: string;
+  departamento: string;
+  mercado: string;
+  promotor: string;
+  tipo: string;
+  producto: string;
+};
+
+export const emptyFilters: FilterState = {
+  from: '',
+  to: '',
+  region: '',
+  departamento: '',
+  mercado: '',
+  promotor: '',
+  tipo: '',
+  producto: '',
+};
+
+export type DashboardData = {
+  rows: SalesRow[];
+  metrics: {
+    registros: number;
+    ingreso: number;
+    unidades: number;
+    peso: number;
+    canjes: number;
+    ticket: number;
+    stockEntregado: number;
+    stockUtilizado: number;
+    utilizacion: number;
+    stockCanjes: number;
+  };
+  timeline: { date: string; label: string; ingreso: number; unidades: number; registros: number }[];
+  regions: { name: string; ingreso: number; unidades: number }[];
+  departments: { name: string; ingreso: number; registros: number }[];
+  promoters: { name: string; ingreso: number; unidades: number; registros: number }[];
+  products: { name: string; ingreso: number; unidades: number }[];
+  types: { name: string; ingreso: number; registros: number }[];
+  stock: { name: string; entregado: number; utilizado: number; restante: number }[];
+};
+
+const headers: Array<keyof SalesRow> = [
+  'codigoVenta', 'fecha', 'promotor', 'rolPromotor', 'cliente', 'mercado', 'region',
+  'departamento', 'provincia', 'distrito', 'tipo', 'producto', 'unidadesPorMarca',
+  'montoUnitario', 'unidadesTotales', 'peso', 'ingresoTotal', 'bonificacion',
+  'numeroCanjes', 'comentario', 'stockDegustacionEntregado', 'degustacionUtilizada',
+  'stockDegustacionRestante', 'canjesEntregados', 'canjesRealizados',
+  'stockCanjesRestante', 'detalleStockCanjesRestante', 'estado',
+];
+
+const headerAliases: Record<keyof SalesRow, string[]> = {
+  codigoVenta: ['codigo venta', 'código venta', 'codigoventa'],
+  fecha: ['fecha'],
+  promotor: ['promotor'],
+  rolPromotor: ['rol promotor', 'rolpromotor'],
+  cliente: ['cliente'],
+  mercado: ['mercado'],
+  region: ['region', 'región'],
+  departamento: ['departamento'],
+  provincia: ['provincia'],
+  distrito: ['distrito'],
+  tipo: ['tipo'],
+  producto: ['marca producto', 'marca / producto', 'marca producto', 'producto', 'marcaproducto'],
+  unidadesPorMarca: ['unidades por marca', 'unidadespormarca'],
+  montoUnitario: ['monto unitario por marca (s/)', 'monto unitario por marca', 'montounitariopormarca s/'],
+  unidadesTotales: ['unidades totales', 'unidadestotales'],
+  peso: ['peso (kg)', 'peso kg', 'peso'],
+  ingresoTotal: ['ingreso total (s/)', 'ingreso total', 'ingresototal s/'],
+  bonificacion: ['bonificación', 'bonificacion'],
+  numeroCanjes: ['número de canjes', 'numero de canjes', 'número canjes', 'numerodecanjes'],
+  comentario: ['comentario'],
+  stockDegustacionEntregado: ['stock degustación entregado', 'stock degustacion entregado'],
+  degustacionUtilizada: ['degustación utilizada', 'degustacion utilizada'],
+  stockDegustacionRestante: ['stock degustación restante', 'stock degustacion restante'],
+  canjesEntregados: ['canjes entregados'],
+  canjesRealizados: ['canjes realizados'],
+  stockCanjesRestante: ['stock canjes restante'],
+  detalleStockCanjesRestante: ['detalle stock canjes restante'],
+  estado: ['estado'],
+};
+
+function cleanKey(value: unknown) {
+  return String(value ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\da-z]/g, '');
+}
+
+function asNumber(value: unknown) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  let normalized = String(value ?? '').replace(/\s/g, '').replace(/S\/?/gi, '').replace(/[^\d,.-]/g, '');
+  if (normalized.includes(',') && normalized.includes('.')) {
+    normalized = normalized.lastIndexOf(',') > normalized.lastIndexOf('.')
+      ? normalized.replace(/\./g, '').replace(',', '.')
+      : normalized.replace(/,/g, '');
+  } else if (normalized.includes(',')) {
+    const decimals = normalized.split(',').pop() ?? '';
+    normalized = decimals.length <= 2 ? normalized.replace(',', '.') : normalized.replace(/,/g, '');
+  }
+  const number = Number(normalized);
+  return Number.isFinite(number) ? number : 0;
+}
+
+function asDate(value: unknown) {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString().slice(0, 10);
+  if (typeof value === 'number') {
+    const parsed = XLSX.SSF.parse_date_code(value);
+    if (parsed) return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+  }
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  const localized = raw
+    .replace(/\s+/g, ' ')
+    .replace(/a\.\s*m\./gi, 'AM')
+    .replace(/p\.\s*m\./gi, 'PM');
+  const match = localized.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:,\s*(\d{1,2}):(\d{2})\s*(AM|PM))?$/i);
+  if (match) {
+    const [, dayText, monthText, yearText, hourText, minuteText, meridiem] = match;
+    const year = Number(yearText.length === 2 ? `20${yearText}` : yearText);
+    let hour = hourText ? Number(hourText) : 0;
+    if (meridiem?.toUpperCase() === 'PM' && hour < 12) hour += 12;
+    if (meridiem?.toUpperCase() === 'AM' && hour === 12) hour = 0;
+    const date = new Date(Date.UTC(year, Number(monthText) - 1, Number(dayText), hour, Number(minuteText ?? 0)));
+    return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+  }
+  const date = new Date(localized);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+}
+
+export function parseWorkbook(data: ArrayBuffer): SalesRow[] {
+  const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+  const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+  if (!firstSheet) throw new Error('El archivo no contiene una primera hoja utilizable.');
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, { header: 1, defval: '' });
+  if (!matrix.length || !matrix[0]?.length) throw new Error('La hoja está vacía. Carga una base con encabezados y registros.');
+  const sourceHeaders = matrix[0].map(cleanKey);
+  const indexes = headers.map((header) => {
+    const aliases = [cleanKey(header), ...(headerAliases[header] ?? []).map(cleanKey)];
+    return aliases.reduce((found, alias) => found >= 0 ? found : sourceHeaders.indexOf(alias), -1);
+  });
+  const missing = headers.filter((_, index) => indexes[index] < 0);
+  if (missing.length > 0) throw new Error(`Columnas incompatibles. Faltan: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? ' y algunas más' : ''}.`);
+  const numeric = new Set<keyof SalesRow>([
+    'unidadesPorMarca', 'montoUnitario', 'unidadesTotales', 'peso', 'ingresoTotal', 'numeroCanjes',
+    'stockDegustacionEntregado', 'degustacionUtilizada', 'stockDegustacionRestante', 'canjesEntregados',
+    'canjesRealizados', 'stockCanjesRestante',
+  ]);
+  return matrix.slice(1).map((line) => {
+    const record = {} as SalesRow;
+    headers.forEach((header, index) => {
+      const value = line[indexes[index]];
+      record[header] = (header === 'fecha' ? asDate(value) : numeric.has(header) ? asNumber(value) : String(value ?? '').trim()) as never;
+    });
+    return record;
+  }).filter((row) => Object.values(row).some((value) => value !== '' && value !== 0));
+}
+
+function groupBy(rows: SalesRow[], key: keyof SalesRow) {
+  const groups = new Map<string, SalesRow[]>();
+  rows.forEach((row) => {
+    const name = String(row[key] || 'Sin dato');
+    groups.set(name, [...(groups.get(name) ?? []), row]);
+  });
+  return groups;
+}
+
+function sum(rows: SalesRow[], key: keyof SalesRow) {
+  return rows.reduce((total, row) => total + Number(row[key] || 0), 0);
+}
+
+export function deriveDashboard(rows: SalesRow[]): DashboardData {
+  const sorted = [...rows].sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const timelineMap = new Map<string, SalesRow[]>();
+  sorted.forEach((row) => timelineMap.set(row.fecha || 'Sin fecha', [...(timelineMap.get(row.fecha || 'Sin fecha') ?? []), row]));
+  const timeline = [...timelineMap.entries()].map(([date, items]) => ({
+    date,
+    label: date === 'Sin fecha' ? date : new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short' }).format(new Date(`${date}T12:00:00`)),
+    ingreso: sum(items, 'ingresoTotal'),
+    unidades: sum(items, 'unidadesTotales'),
+    registros: items.length,
+  }));
+  const aggregate = (key: keyof SalesRow) => [...groupBy(rows, key).entries()].map(([name, items]) => ({
+    name, ingreso: sum(items, 'ingresoTotal'), unidades: sum(items, 'unidadesTotales'), registros: items.length,
+  })).sort((a, b) => b.ingreso - a.ingreso);
+  const stock = [
+    { name: 'Degustación', entregado: sum(rows, 'stockDegustacionEntregado'), utilizado: sum(rows, 'degustacionUtilizada'), restante: sum(rows, 'stockDegustacionRestante') },
+    { name: 'Canjes', entregado: sum(rows, 'canjesEntregados'), utilizado: sum(rows, 'canjesRealizados'), restante: sum(rows, 'stockCanjesRestante') },
+  ];
+  const stockEntregado = stock.reduce((n, item) => n + item.entregado, 0);
+  const stockUtilizado = stock.reduce((n, item) => n + item.utilizado, 0);
+  return {
+    rows,
+    metrics: {
+      registros: rows.length,
+      ingreso: sum(rows, 'ingresoTotal'),
+      unidades: sum(rows, 'unidadesTotales'),
+      peso: sum(rows, 'peso'),
+      canjes: sum(rows, 'numeroCanjes'),
+      ticket: rows.length ? sum(rows, 'ingresoTotal') / rows.length : 0,
+      stockEntregado,
+      stockUtilizado,
+      utilizacion: stockEntregado ? (stockUtilizado / stockEntregado) * 100 : 0,
+      stockCanjes: sum(rows, 'stockCanjesRestante'),
+    },
+    timeline,
+    regions: aggregate('region'),
+    departments: aggregate('departamento'),
+    promoters: aggregate('promotor'),
+    products: aggregate('producto'),
+    types: aggregate('tipo'),
+    stock,
+  };
+}
+
+export function filterRows(rows: SalesRow[], filters: FilterState) {
+  return rows.filter((row) => {
+    if (filters.from && row.fecha < filters.from) return false;
+    if (filters.to && row.fecha > filters.to) return false;
+    return (!filters.region || row.region === filters.region)
+      && (!filters.departamento || row.departamento === filters.departamento)
+      && (!filters.mercado || row.mercado === filters.mercado)
+      && (!filters.promotor || row.promotor === filters.promotor)
+      && (!filters.tipo || row.tipo === filters.tipo)
+      && (!filters.producto || row.producto === filters.producto);
+  });
+}
+
+export function formatMoney(value: number) {
+  return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', maximumFractionDigits: 0 }).format(value);
+}
+
+export function formatNumber(value: number, maximumFractionDigits = 0) {
+  return new Intl.NumberFormat('es-PE', { maximumFractionDigits }).format(value);
+}

@@ -8,3 +8,7 @@ runButton = "Project"
 
 [nix]
 channel = "stable-25_05"
+
+[[ports]]
+localPort = 20172
+externalPort = 80
