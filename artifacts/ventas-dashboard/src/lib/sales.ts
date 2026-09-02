@@ -13,7 +13,7 @@ export type SalesRow = {
   distrito: string;
   tipo: string;
   producto: string;
-  unidadesPorMarca: number;
+  unidadesPorMarca: string;
   montoUnitario: number;
   unidadesTotales: number;
   peso: number;
@@ -39,6 +39,7 @@ export type FilterState = {
   mercado: string;
   promotor: string;
   tipo: string;
+  marca: string;
   producto: string;
 };
 
@@ -50,7 +51,26 @@ export const emptyFilters: FilterState = {
   mercado: '',
   promotor: '',
   tipo: '',
+  marca: '',
   producto: '',
+};
+
+export type CommercialSummary = {
+  name: string;
+  ingreso: number;
+  unidades: number;
+  registros: number;
+};
+
+export type KardexRow = {
+  name: string;
+  canjes: number;
+  canjesEntregados: number;
+  canjesRealizados: number;
+  canjesRestantes: number;
+  degustacionEntregada: number;
+  degustacionUtilizada: number;
+  degustacionRestante: number;
 };
 
 export type DashboardData = {
@@ -68,12 +88,14 @@ export type DashboardData = {
     stockCanjes: number;
   };
   timeline: { date: string; label: string; ingreso: number; unidades: number; registros: number }[];
-  regions: { name: string; ingreso: number; unidades: number }[];
+  brands: CommercialSummary[];
+  regions: CommercialSummary[];
   departments: { name: string; ingreso: number; registros: number }[];
   promoters: { name: string; ingreso: number; unidades: number; registros: number }[];
   products: { name: string; ingreso: number; unidades: number }[];
   types: { name: string; ingreso: number; registros: number }[];
   stock: { name: string; entregado: number; utilizado: number; restante: number }[];
+  kardex: KardexRow[];
 };
 
 const headers: Array<keyof SalesRow> = [
@@ -175,7 +197,7 @@ export function parseWorkbook(data: ArrayBuffer): SalesRow[] {
   const missing = headers.filter((_, index) => indexes[index] < 0);
   if (missing.length > 0) throw new Error(`Columnas incompatibles. Faltan: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? ' y algunas más' : ''}.`);
   const numeric = new Set<keyof SalesRow>([
-    'unidadesPorMarca', 'montoUnitario', 'unidadesTotales', 'peso', 'ingresoTotal', 'numeroCanjes',
+    'montoUnitario', 'unidadesTotales', 'peso', 'ingresoTotal', 'numeroCanjes',
     'stockDegustacionEntregado', 'degustacionUtilizada', 'stockDegustacionRestante', 'canjesEntregados',
     'canjesRealizados', 'stockCanjesRestante',
   ]);
@@ -202,6 +224,24 @@ function sum(rows: SalesRow[], key: keyof SalesRow) {
   return rows.reduce((total, row) => total + Number(row[key] || 0), 0);
 }
 
+function parseBrandUnits(row: SalesRow) {
+  const product = row.producto.trim();
+  const rawBrands = product.includes('|')
+    ? product.split('|')
+    : [product.split('·')[0] || product];
+  const brands = rawBrands.map((brand) => brand.trim()).filter(Boolean);
+  const unitParts = row.unidadesPorMarca.split('|').map(asNumber);
+  const fallbackUnits = brands.length === 1 ? asNumber(row.unidadesPorMarca) || row.unidadesTotales : 0;
+  return brands.map((name, index) => ({
+    name,
+    units: unitParts[index] || (index === 0 ? fallbackUnits : 0),
+  }));
+}
+
+export function rowHasBrand(row: SalesRow, brand: string) {
+  return parseBrandUnits(row).some((item) => item.name === brand);
+}
+
 export function deriveDashboard(rows: SalesRow[]): DashboardData {
   const sorted = [...rows].sort((a, b) => a.fecha.localeCompare(b.fecha));
   const timelineMap = new Map<string, SalesRow[]>();
@@ -216,6 +256,29 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
   const aggregate = (key: keyof SalesRow) => [...groupBy(rows, key).entries()].map(([name, items]) => ({
     name, ingreso: sum(items, 'ingresoTotal'), unidades: sum(items, 'unidadesTotales'), registros: items.length,
   })).sort((a, b) => b.ingreso - a.ingreso);
+  const brandMap = new Map<string, CommercialSummary>();
+  rows.forEach((row) => {
+    const allocations = parseBrandUnits(row);
+    const allocatedUnits = allocations.reduce((total, item) => total + item.units, 0);
+    allocations.forEach(({ name, units }) => {
+      const current = brandMap.get(name) ?? { name, ingreso: 0, unidades: 0, registros: 0 };
+      current.unidades += units;
+      current.ingreso += allocatedUnits ? row.ingresoTotal * (units / allocatedUnits) : 0;
+      current.registros += 1;
+      brandMap.set(name, current);
+    });
+  });
+  const brands = [...brandMap.values()].sort((a, b) => b.unidades - a.unidades);
+  const kardex = [...groupBy(rows, 'producto').entries()].map(([name, items]) => ({
+    name,
+    canjes: sum(items, 'numeroCanjes'),
+    canjesEntregados: sum(items, 'canjesEntregados'),
+    canjesRealizados: sum(items, 'canjesRealizados'),
+    canjesRestantes: sum(items, 'stockCanjesRestante'),
+    degustacionEntregada: sum(items, 'stockDegustacionEntregado'),
+    degustacionUtilizada: sum(items, 'degustacionUtilizada'),
+    degustacionRestante: sum(items, 'stockDegustacionRestante'),
+  })).sort((a, b) => b.canjesRealizados + b.degustacionUtilizada - (a.canjesRealizados + a.degustacionUtilizada));
   const stock = [
     { name: 'Degustación', entregado: sum(rows, 'stockDegustacionEntregado'), utilizado: sum(rows, 'degustacionUtilizada'), restante: sum(rows, 'stockDegustacionRestante') },
     { name: 'Canjes', entregado: sum(rows, 'canjesEntregados'), utilizado: sum(rows, 'canjesRealizados'), restante: sum(rows, 'stockCanjesRestante') },
@@ -237,12 +300,14 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
       stockCanjes: sum(rows, 'stockCanjesRestante'),
     },
     timeline,
+    brands,
     regions: aggregate('region'),
     departments: aggregate('departamento'),
     promoters: aggregate('promotor'),
     products: aggregate('producto'),
     types: aggregate('tipo'),
     stock,
+    kardex,
   };
 }
 
@@ -255,6 +320,7 @@ export function filterRows(rows: SalesRow[], filters: FilterState) {
       && (!filters.mercado || row.mercado === filters.mercado)
       && (!filters.promotor || row.promotor === filters.promotor)
       && (!filters.tipo || row.tipo === filters.tipo)
+      && (!filters.marca || rowHasBrand(row, filters.marca))
       && (!filters.producto || row.producto === filters.producto);
   });
 }

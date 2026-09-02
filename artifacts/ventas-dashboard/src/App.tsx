@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowDown, ArrowUp, BarChart3, CalendarDays, Check, ChevronDown, CircleAlert, Download, FileSpreadsheet, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type FilterState, type SalesRow } from '@/lib/sales';
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ArrowDown, ArrowUp, BarChart3, Check, ChevronDown, CircleAlert, Download, FileSpreadsheet, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, X } from 'lucide-react';
+import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type SalesRow } from '@/lib/sales';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -11,7 +11,6 @@ import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 
 const queryClient = new QueryClient();
 
-const colors = ['#268f7e', '#ee8062', '#4968a0', '#d5a638', '#9362a0', '#657b79'];
 const fieldLabels: Record<keyof SalesRow, string> = {
   codigoVenta: 'Código venta', fecha: 'Fecha', promotor: 'Promotor', rolPromotor: 'Rol promotor', cliente: 'Cliente',
   mercado: 'Mercado', region: 'Región', departamento: 'Departamento', provincia: 'Provincia', distrito: 'Distrito',
@@ -24,7 +23,7 @@ const fieldLabels: Record<keyof SalesRow, string> = {
 };
 
 const numericKeys = new Set<keyof SalesRow>([
-  'unidadesPorMarca', 'montoUnitario', 'unidadesTotales', 'peso', 'ingresoTotal', 'numeroCanjes',
+  'montoUnitario', 'unidadesTotales', 'peso', 'ingresoTotal', 'numeroCanjes',
   'stockDegustacionEntregado', 'degustacionUtilizada', 'stockDegustacionRestante', 'canjesEntregados',
   'canjesRealizados', 'stockCanjesRestante',
 ]);
@@ -154,6 +153,10 @@ function Dashboard() {
     mercado: [...new Set(rows.map((row) => row.mercado).filter(Boolean))].sort(),
     promotor: [...new Set(rows.map((row) => row.promotor).filter(Boolean))].sort(),
     tipo: [...new Set(rows.map((row) => row.tipo).filter(Boolean))].sort(),
+    marca: [...new Set(rows.flatMap((row) => {
+      const product = row.producto.trim();
+      return (product.includes('|') ? product.split('|') : [product.split('·')[0] || product]).map((brand) => brand.trim()).filter(Boolean);
+    }))].sort(),
     producto: [...new Set(rows.map((row) => row.producto).filter(Boolean))].sort(),
   }), [rows]);
   const visibleRows = useMemo(() => {
@@ -175,7 +178,6 @@ function Dashboard() {
 
   const updateFilter = (key: keyof FilterState, value: string) => { setFilters((current) => ({ ...current, [key]: value })); setPage(1); };
   const applyChartFilter = (key: keyof FilterState, value: string) => updateFilter(key, value);
-  const applyDateFilter = (date: string) => { setFilters((current) => ({ ...current, from: date, to: date })); setPage(1); };
   const clearFilters = () => { setFilters(emptyFilters); setPage(1); };
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -206,7 +208,8 @@ function Dashboard() {
         <div className="mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-sidebar-foreground/40">Centro de decisiones</div>
         <nav className="mt-3 space-y-1">
           <button onClick={() => scrollTo('resumen')} className="flex w-full items-center gap-3 rounded-xl bg-sidebar-accent px-3 py-2.5 text-left text-sm font-semibold text-sidebar-accent-foreground"><LayoutDashboard className="h-4 w-4 text-sidebar-primary" /> Resumen ejecutivo</button>
-          <button onClick={() => scrollTo('lectura')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><BarChart3 className="h-4 w-4" /> Lectura comercial</button>
+          <button onClick={() => scrollTo('lectura')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><BarChart3 className="h-4 w-4" /> Marcas y regiones</button>
+          <button onClick={() => scrollTo('kardex')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><PackageCheck className="h-4 w-4" /> Kardex promocional</button>
           <button onClick={() => scrollTo('detalle')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><FileSpreadsheet className="h-4 w-4" /> Base de ventas</button>
         </nav>
         <div className="mt-auto rounded-2xl border border-sidebar-border bg-sidebar-accent/70 p-4">
@@ -249,7 +252,7 @@ function Dashboard() {
                   <MetricCard label="Uso de stock" value={`${formatNumber(dashboard.metrics.utilizacion, 1)}%`} detail={`${formatNumber(dashboard.metrics.stockUtilizado)} de ${formatNumber(dashboard.metrics.stockEntregado)} unidades`} accent="bg-chart-4/15 text-chart-4" icon={<Check className="h-5 w-5" />} className="stagger-4" />
                 </div>
               </section>
-              {filteredRows.length === 0 ? <div className="mt-6"><EmptyFiltered onClear={clearFilters} /></div> : <DashboardCharts dashboard={dashboard} applyChartFilter={applyChartFilter} applyDateFilter={applyDateFilter} />}
+              {filteredRows.length === 0 ? <div className="mt-6"><EmptyFiltered onClear={clearFilters} /></div> : <DashboardCharts dashboard={dashboard} applyChartFilter={applyChartFilter} />}
               <DetailTable rows={pageRows} total={visibleRows.length} search={search} setSearch={(value) => { setSearch(value); setPage(1); }} sortKey={sortKey} sortAsc={sortAsc} sortBy={sortBy} page={page} totalPages={totalPages} setPage={setPage} />
             </>
           )}
@@ -263,7 +266,7 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
   return (
     <div className="panel rounded-2xl p-4">
       <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-sm font-bold"><SlidersHorizontal className="h-4 w-4 text-primary" /> Explorar base</div>{hasFilters && <button onClick={clearFilters} className="flex items-center gap-1 text-xs font-bold text-primary hover:underline"><RefreshCw className="h-3 w-3" /> Limpiar todo</button>}</div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-9">
         <label><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Desde</span><input type="date" min={dateBounds.min} max={dateBounds.max} value={filters.from} onChange={(event) => updateFilter('from', event.target.value)} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
         <label><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Hasta</span><input type="date" min={dateBounds.min} max={dateBounds.max} value={filters.to} onChange={(event) => updateFilter('to', event.target.value)} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
         <SelectFilter label="Región" value={filters.region} options={options.region} onChange={(value) => updateFilter('region', value)} />
@@ -271,29 +274,48 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
         <SelectFilter label="Mercado" value={filters.mercado} options={options.mercado} onChange={(value) => updateFilter('mercado', value)} />
         <SelectFilter label="Promotor" value={filters.promotor} options={options.promotor} onChange={(value) => updateFilter('promotor', value)} />
         <SelectFilter label="Tipo" value={filters.tipo} options={options.tipo} onChange={(value) => updateFilter('tipo', value)} />
-        <SelectFilter label="Producto" value={filters.producto} options={options.producto} onChange={(value) => updateFilter('producto', value)} />
+        <SelectFilter label="Marca" value={filters.marca} options={options.marca} onChange={(value) => updateFilter('marca', value)} />
+        <SelectFilter label="Presentación" value={filters.producto} options={options.producto} onChange={(value) => updateFilter('producto', value)} />
       </div>
     </div>
   );
 }
 
-function DashboardCharts({ dashboard, applyChartFilter, applyDateFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void; applyDateFilter: (date: string) => void }) {
-  const topPromoters = dashboard.promoters.slice(0, 7);
-  const topRegions = dashboard.regions.slice(0, 7);
-  const productMix = dashboard.products.slice(0, 6);
+function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   return (
     <section id="lectura" className="mt-8">
-      <SectionTitle eyebrow="Lectura comercial" title="Dónde está ocurriendo el negocio" aside={<span className="text-xs text-muted-foreground">Haz clic en una barra o segmento para filtrar todo el reporte</span>} />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <div className="panel rounded-2xl p-4 sm:p-5 xl:col-span-3"><div className="mb-4 flex items-start justify-between"><div><h3 className="font-display font-bold">Evolución de ingresos</h3><p className="mt-1 text-xs text-muted-foreground">Ritmo de facturación por fecha</p></div><span className="rounded-lg bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary">{dashboard.timeline.length} periodos</span></div><div className="h-[260px] w-full"><ResponsiveContainer width="100%" height="100%"><LineChart data={dashboard.timeline} margin={{ top: 8, right: 8, left: -18, bottom: 0 }} onClick={(event: any) => { const date = event?.activePayload?.[0]?.payload?.date; if (date && date !== 'Sin fecha') applyDateFilter(date); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} minTickGap={28} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(value) => `S/${Math.round(value / 1000)}k`} /><Tooltip content={<ChartTooltip />} /><Line type="monotone" dataKey="ingreso" name="Ingreso" stroke="#268f7e" strokeWidth={3} dot={{ r: 3, fill: '#268f7e', strokeWidth: 0, cursor: 'pointer' }} activeDot={{ r: 6, fill: '#ee8062', stroke: '#f8f4ea', strokeWidth: 2 }} /></LineChart></ResponsiveContainer></div></div>
-        <div className="panel rounded-2xl p-4 sm:p-5 xl:col-span-2"><div className="mb-4"><h3 className="font-display font-bold">Mezcla de producto</h3><p className="mt-1 text-xs text-muted-foreground">Ingreso por marca / producto</p></div><div className="h-[260px] w-full"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={productMix} dataKey="ingreso" nameKey="name" innerRadius={62} outerRadius={92} paddingAngle={3} onClick={(data: any) => data?.name && applyChartFilter('producto', data.name)}>{productMix.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} cursor="pointer" />)}</Pie><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} formatter={(value) => <span className="text-[11px] text-muted-foreground">{String(value).slice(0, 18)}</span>} /></PieChart></ResponsiveContainer></div></div>
-        <div className="panel rounded-2xl p-4 sm:p-5 xl:col-span-3"><div className="mb-4"><h3 className="font-display font-bold">Rendimiento por promotor</h3><p className="mt-1 text-xs text-muted-foreground">Top promotores por ingreso · click para explorar</p></div><div className="h-[280px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={topPromoters} layout="vertical" margin={{ top: 0, right: 12, left: 12, bottom: 0 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) applyChartFilter('promotor', name); }}><CartesianGrid className="chart-grid" horizontal={false} /><XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(value) => `S/${Math.round(value / 1000)}k`} /><YAxis type="category" dataKey="name" width={92} axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="ingreso" name="Ingreso" fill="#4968a0" radius={[0, 5, 5, 0]} barSize={17} cursor="pointer" /></BarChart></ResponsiveContainer></div></div>
-        <div className="panel rounded-2xl p-4 sm:p-5 xl:col-span-2"><div className="mb-4"><h3 className="font-display font-bold">Región y departamento</h3><p className="mt-1 text-xs text-muted-foreground">Concentración del ingreso</p></div><div className="h-[280px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={topRegions} margin={{ top: 0, right: 8, left: -18, bottom: 0 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) applyChartFilter('region', name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} interval={0} angle={-22} textAnchor="end" height={48} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(value) => `${Math.round(value / 1000)}k`} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="ingreso" name="Ingreso" fill="#ee8062" radius={[5, 5, 0, 0]} barSize={24} cursor="pointer" /></BarChart></ResponsiveContainer></div></div>
-        <div className="panel rounded-2xl p-4 sm:p-5 xl:col-span-2"><div className="mb-4"><h3 className="font-display font-bold">Canjes y stock</h3><p className="mt-1 text-xs text-muted-foreground">Entregado frente a utilizado y remanente</p></div><div className="h-[260px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={dashboard.stock} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'hsl(var(--foreground))' }} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} /><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '11px' }} /><Bar dataKey="entregado" name="Entregado" fill="#4968a0" radius={[4, 4, 0, 0]} /><Bar dataKey="utilizado" name="Utilizado" fill="#268f7e" radius={[4, 4, 0, 0]} /><Bar dataKey="restante" name="Restante" fill="#d5a638" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div></div>
-        <div className="panel rounded-2xl p-4 sm:p-5 xl:col-span-3"><div className="mb-4 flex items-start justify-between"><div><h3 className="font-display font-bold">Tipo de activación</h3><p className="mt-1 text-xs text-muted-foreground">Peso del ingreso y número de registros</p></div><span className="font-data text-xs text-muted-foreground">{formatNumber(dashboard.metrics.canjes)} canjes</span></div><div className="h-[260px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={dashboard.types} margin={{ top: 8, right: 8, left: -18, bottom: 0 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) applyChartFilter('tipo', name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(value) => `${Math.round(value / 1000)}k`} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="ingreso" name="Ingreso" fill="#9362a0" radius={[5, 5, 0, 0]} barSize={32} cursor="pointer" /></BarChart></ResponsiveContainer></div></div>
+      <SectionTitle eyebrow="Segmentación principal" title="Panetones por marca y región" aside={<span className="text-xs text-muted-foreground">Haz clic en una barra para filtrar todo el reporte</span>} />
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <SummaryPanel title="Marca de panetón" subtitle="Unidades vendidas separadas incluso en registros multimarca" data={dashboard.brands} metric="unidades" color="#268f7e" onSelect={(name) => applyChartFilter('marca', name)} />
+        <SummaryPanel title="Regiones" subtitle="Ingreso y unidades por zona comercial" data={dashboard.regions} metric="ingreso" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} money />
+      </div>
+      <div id="kardex" className="mt-8 scroll-mt-24">
+        <SectionTitle eyebrow="Control promocional" title="Kardex de canjes y degustación por producto" aside={<span className="text-xs text-muted-foreground">Entregado, utilizado y saldo según los filtros activos</span>} />
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <KardexPanel title="Canjes por producto" data={dashboard.kardex} kind="canjes" onSelect={(name) => applyChartFilter('producto', name)} />
+          <KardexPanel title="Degustación por producto" data={dashboard.kardex} kind="degustacion" onSelect={(name) => applyChartFilter('producto', name)} />
+        </div>
       </div>
     </section>
   );
+}
+
+function BasicSummaryTable({ data, money }: { data: CommercialSummary[]; money?: boolean }) {
+  const total = data.reduce((sum, item) => sum + (money ? item.ingreso : item.unidades), 0);
+  return <div className="scrollbar-thin overflow-x-auto border-t border-border"><table className="w-full min-w-[480px] text-left text-xs"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Segmento</th><th className="px-4 py-3 text-right">{money ? 'Ingreso' : 'Unidades'}</th><th className="px-4 py-3 text-right">Registros</th><th className="px-4 py-3 text-right">Participación</th></tr></thead><tbody className="divide-y divide-border/70">{data.map((item) => { const value = money ? item.ingreso : item.unidades; return <tr key={item.name}><td className="px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3 text-right font-data">{money ? formatMoney(value) : formatNumber(value)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.registros)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(total ? value / total * 100 : 0, 1)}%</td></tr>; })}</tbody></table></div>;
+}
+
+function SummaryPanel({ title, subtitle, data, metric, color, onSelect, money }: { title: string; subtitle: string; data: CommercialSummary[]; metric: 'ingreso' | 'unidades'; color: string; onSelect: (name: string) => void; money?: boolean }) {
+  return <article className="panel overflow-hidden rounded-2xl"><div className="p-4 pb-1 sm:p-5 sm:pb-1"><h3 className="font-display font-bold">{title}</h3><p className="mt-1 text-xs text-muted-foreground">{subtitle}</p><div className="h-[250px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 18, right: 10, left: 0, bottom: 20 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(value) => money ? `S/${Math.round(value / 1000)}k` : formatNumber(value)} /><Tooltip content={<ChartTooltip />} /><Bar dataKey={metric} name={money ? 'Ingreso' : 'Unidades'} fill={color} radius={[5, 5, 0, 0]} maxBarSize={52} cursor="pointer" /></BarChart></ResponsiveContainer></div></div><BasicSummaryTable data={data} money={money} /></article>;
+}
+
+function KardexPanel({ title, data, kind, onSelect }: { title: string; data: KardexRow[]; kind: 'canjes' | 'degustacion'; onSelect: (name: string) => void }) {
+  const keys = kind === 'canjes'
+    ? { entregado: 'canjesEntregados', utilizado: 'canjesRealizados', restante: 'canjesRestantes' } as const
+    : { entregado: 'degustacionEntregada', utilizado: 'degustacionUtilizada', restante: 'degustacionRestante' } as const;
+  const shortName = (name: string) => name.includes('|') ? 'Multimarca' : name.split('·')[0].trim();
+  const chartData = data.map((item) => ({ ...item, label: shortName(item.name) }));
+  return <article className="panel overflow-hidden rounded-2xl"><div className="p-4 pb-1 sm:p-5 sm:pb-1"><h3 className="font-display font-bold">{title}</h3><p className="mt-1 text-xs text-muted-foreground">Movimiento de productos promocionales</p><div className="h-[270px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData} margin={{ top: 18, right: 8, left: -12, bottom: 22 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} /><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '11px' }} /><Bar dataKey={keys.entregado} name="Entregado" fill="#4968a0" radius={[4, 4, 0, 0]} maxBarSize={30} /><Bar dataKey={keys.utilizado} name="Utilizado" fill="#268f7e" radius={[4, 4, 0, 0]} maxBarSize={30} /><Bar dataKey={keys.restante} name="Restante" fill="#d5a638" radius={[4, 4, 0, 0]} maxBarSize={30} /></BarChart></ResponsiveContainer></div></div><div className="scrollbar-thin overflow-x-auto border-t border-border"><table className="w-full min-w-[520px] text-left text-xs"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Producto</th><th className="px-4 py-3 text-right">Entregado</th><th className="px-4 py-3 text-right">Utilizado</th><th className="px-4 py-3 text-right">Restante</th><th className="px-4 py-3 text-right">% uso</th></tr></thead><tbody className="divide-y divide-border/70">{data.map((item) => { const delivered = item[keys.entregado]; const used = item[keys.utilizado]; return <tr key={item.name}><td className="max-w-[220px] px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3 text-right font-data">{formatNumber(delivered)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(used)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item[keys.restante])}</td><td className="px-4 py-3 text-right font-data">{formatNumber(delivered ? used / delivered * 100 : 0, 1)}%</td></tr>; })}</tbody></table></div></article>;
 }
 
 function DetailTable({ rows, total, search, setSearch, sortKey, sortAsc, sortBy, page, totalPages, setPage }: { rows: SalesRow[]; total: number; search: string; setSearch: (value: string) => void; sortKey: keyof SalesRow; sortAsc: boolean; sortBy: (key: keyof SalesRow) => void; page: number; totalPages: number; setPage: (value: number) => void }) {
