@@ -225,7 +225,7 @@ function Dashboard() {
           <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <button aria-label="Abrir menú" onClick={() => setMobileNav(true)} className="rounded-lg p-2 hover:bg-muted lg:hidden"><Menu className="h-5 w-5" /></button>
-              <div><p className="text-xs font-semibold text-muted-foreground">Reporte ejecutivo / Ventas</p><h1 className="mt-0.5 font-display text-xl font-bold tracking-tight sm:text-2xl">Señales para salir a vender</h1></div>
+              <div><p className="text-xs font-semibold text-muted-foreground">Power BI · Reporte de campaña</p><h1 className="mt-0.5 font-display text-xl font-bold tracking-tight sm:text-2xl">Control comercial de panetones</h1></div>
             </div>
             <div className="flex items-center gap-2">
               <input ref={fileInputRef} type="file" accept=".xlsx,.xls" onChange={handleFile} className="hidden" />
@@ -240,7 +240,7 @@ function Dashboard() {
             <>
               <section id="resumen" className="stagger-in">
                 <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-                  <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Corte de información</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">El pulso del campo, <span className="text-primary">en una vista.</span></h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Lectura operativa sobre {formatNumber(dashboard.metrics.registros)} registros. Filtra, cruza y encuentra dónde poner la siguiente visita.</p></div>
+                   <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Resumen ejecutivo</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">Campaña de panetones <span className="text-primary">en una vista.</span></h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Lectura comercial sobre {formatNumber(dashboard.metrics.registros)} registros. Filtra por marca, región y producto para presentar el resultado de la campaña.</p></div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" /> {fileName} <span className="text-border">•</span> {dateBounds.min || 'sin fecha'} — {dateBounds.max || 'sin fecha'}</div>
                 </div>
                 <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} />
