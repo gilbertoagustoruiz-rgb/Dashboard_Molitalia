@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ArrowDown, ArrowUp, BarChart3, Check, ChevronDown, CircleAlert, Download, FileSpreadsheet, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, X } from 'lucide-react';
-import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type SalesRow } from '@/lib/sales';
+import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MechanicsSummary, type SalesRow } from '@/lib/sales';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -284,10 +284,14 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
 function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   return (
     <section id="lectura" className="mt-8">
-      <SectionTitle eyebrow="Segmentación principal" title="Panetones por marca y región" aside={<span className="text-xs text-muted-foreground">Haz clic en una barra para filtrar todo el reporte</span>} />
+      <SectionTitle eyebrow="Resumen ejecutivo" title="Resultados de la campaña" aside={<span className="text-xs text-muted-foreground">Haz clic en una barra o segmento para filtrar todo el reporte</span>} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <SummaryPanel title="Marca de panetón" subtitle="Unidades vendidas separadas incluso en registros multimarca" data={dashboard.brands} metric="unidades" color="#268f7e" onSelect={(name) => applyChartFilter('marca', name)} />
-        <SummaryPanel title="Regiones" subtitle="Ingreso y unidades por zona comercial" data={dashboard.regions} metric="ingreso" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} money />
+        <MechanicsPanel data={dashboard.types} />
+        <SummaryPanel title="Resultados por región" subtitle="Ingreso por zona comercial" data={dashboard.regions} metric="ingreso" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} money />
+        <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
+        <SummaryPanel title="Resultados por mercado" subtitle="Ingreso generado por punto de venta" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={() => undefined} money />
+        <SummaryPanel title="Resultados por producto" subtitle="Ingreso por presentación comercial" data={dashboard.products} metric="ingreso" color="#4968a0" onSelect={(name) => applyChartFilter('producto', name)} money />
+        <SummaryPanel title="Resultados por ciudad" subtitle="Ingreso por provincia / ciudad" data={dashboard.cities} metric="ingreso" color="#d5a638" onSelect={() => undefined} money />
       </div>
       <div id="kardex" className="mt-8 scroll-mt-24">
         <SectionTitle eyebrow="Control promocional" title="Kardex de canjes y degustación por producto" aside={<span className="text-xs text-muted-foreground">Entregado, utilizado y saldo según los filtros activos</span>} />
@@ -298,6 +302,16 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
       </div>
     </section>
   );
+}
+
+function MechanicsPanel({ data }: { data: MechanicsSummary[] }) {
+  return <article className="panel overflow-hidden rounded-2xl"><div className="p-4 pb-1 sm:p-5 sm:pb-1"><h3 className="font-display font-bold">Resultados por mecánica</h3><p className="mt-1 text-xs text-muted-foreground">Canjes registrados por tipo de activación</p><div className="h-[250px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 18, right: 10, left: 0, bottom: 20 }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="canjes" name="Canjes" fill="#4968a0" radius={[5, 5, 0, 0]} maxBarSize={52} /></BarChart></ResponsiveContainer></div></div><div className="scrollbar-thin overflow-x-auto border-t border-border"><table className="w-full min-w-[480px] text-left text-xs"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Mecánica</th><th className="px-4 py-3 text-right">Canjes</th><th className="px-4 py-3 text-right">Realizados</th><th className="px-4 py-3 text-right">Registros</th></tr></thead><tbody className="divide-y divide-border/70">{data.map((item) => <tr key={item.name}><td className="px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.canjes)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.registros)}</td></tr>)}</tbody></table></div></article>;
+}
+
+function BrandPiePanel({ data, onSelect }: { data: CommercialSummary[]; onSelect: (name: string) => void }) {
+  const total = data.reduce((sum, item) => sum + item.unidades, 0);
+  const colors = ['#6fcfc2', '#4968a0', '#ee8062', '#d5a638', '#9362a0'];
+  return <article className="panel overflow-hidden rounded-2xl"><div className="p-4 pb-1 sm:p-5 sm:pb-1"><h3 className="font-display font-bold">Participación de marcas</h3><p className="mt-1 text-xs text-muted-foreground">Distribución de unidades por marca de panetón</p><div className="h-[250px] w-full"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data} dataKey="unidades" nameKey="name" innerRadius={58} outerRadius={88} paddingAngle={3} onClick={(item: any) => item?.name && onSelect(item.name)}>{data.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} cursor="pointer" />)}</Pie><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} formatter={(value) => <span className="text-[11px] text-muted-foreground">{value}</span>} /></PieChart></ResponsiveContainer></div></div><div className="scrollbar-thin overflow-x-auto border-t border-border"><table className="w-full min-w-[480px] text-left text-xs"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Marca</th><th className="px-4 py-3 text-right">Unidades</th><th className="px-4 py-3 text-right">Participación</th><th className="px-4 py-3 text-right">Registros</th></tr></thead><tbody className="divide-y divide-border/70">{data.map((item) => <tr key={item.name}><td className="px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(total ? item.unidades / total * 100 : 0, 1)}%</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.registros)}</td></tr>)}</tbody></table></div></article>;
 }
 
 function BasicSummaryTable({ data, money }: { data: CommercialSummary[]; money?: boolean }) {

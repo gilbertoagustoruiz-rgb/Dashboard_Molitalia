@@ -62,6 +62,11 @@ export type CommercialSummary = {
   registros: number;
 };
 
+export type MechanicsSummary = CommercialSummary & {
+  canjes: number;
+  canjesRealizados: number;
+};
+
 export type KardexRow = {
   name: string;
   canjes: number;
@@ -90,10 +95,12 @@ export type DashboardData = {
   timeline: { date: string; label: string; ingreso: number; unidades: number; registros: number }[];
   brands: CommercialSummary[];
   regions: CommercialSummary[];
+  markets: CommercialSummary[];
+  cities: CommercialSummary[];
   departments: { name: string; ingreso: number; registros: number }[];
   promoters: { name: string; ingreso: number; unidades: number; registros: number }[];
-  products: { name: string; ingreso: number; unidades: number }[];
-  types: { name: string; ingreso: number; registros: number }[];
+  products: CommercialSummary[];
+  types: MechanicsSummary[];
   stock: { name: string; entregado: number; utilizado: number; restante: number }[];
   kardex: KardexRow[];
 };
@@ -269,6 +276,14 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     });
   });
   const brands = [...brandMap.values()].sort((a, b) => b.unidades - a.unidades);
+  const mechanics = [...groupBy(rows, 'tipo').entries()].map(([name, items]) => ({
+    name,
+    ingreso: sum(items, 'ingresoTotal'),
+    unidades: sum(items, 'unidadesTotales'),
+    registros: items.length,
+    canjes: sum(items, 'numeroCanjes'),
+    canjesRealizados: sum(items, 'canjesRealizados'),
+  })).sort((a, b) => b.canjes - a.canjes);
   const kardex = [...groupBy(rows, 'producto').entries()].map(([name, items]) => ({
     name,
     canjes: sum(items, 'numeroCanjes'),
@@ -302,10 +317,12 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     timeline,
     brands,
     regions: aggregate('region'),
+    markets: aggregate('mercado'),
+    cities: aggregate('provincia'),
     departments: aggregate('departamento'),
     promoters: aggregate('promotor'),
     products: aggregate('producto'),
-    types: aggregate('tipo'),
+    types: mechanics,
     stock,
     kardex,
   };
