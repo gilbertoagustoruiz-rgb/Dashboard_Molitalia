@@ -308,6 +308,7 @@ function KardexView({ data, applyChartFilter }: { data: KardexRow[]; applyChartF
       <KardexPanel title="Canjes por producto" data={data} kind="canjes" onSelect={(name) => applyChartFilter('producto', name)} />
       <KardexPanel title="Degustación por producto" data={data} kind="degustacion" onSelect={(name) => applyChartFilter('producto', name)} />
     </div>
+    <KardexGeneralTable data={data} onSelect={(name) => applyChartFilter('producto', name)} />
   </section>;
 }
 
@@ -397,7 +398,51 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
     : { entregado: 'degustacionEntregada', utilizado: 'degustacionUtilizada', restante: 'degustacionRestante' } as const;
   const shortName = (name: string) => name.includes('|') ? 'Multimarca' : name.split('·')[0].trim();
   const chartData = data.map((item) => ({ ...item, label: shortName(item.name) }));
-  return <article className="panel overflow-hidden rounded-2xl"><div className="p-4 pb-1 sm:p-5 sm:pb-1"><h3 className="font-display font-bold">{title}</h3><p className="mt-1 text-xs text-muted-foreground">Movimiento de productos promocionales</p><div className="h-[270px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData} margin={{ top: 18, right: 8, left: -12, bottom: 22 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} /><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '11px' }} /><Bar dataKey={keys.entregado} name="Entregado" fill="#4968a0" radius={[4, 4, 0, 0]} maxBarSize={30} /><Bar dataKey={keys.utilizado} name="Utilizado" fill="#268f7e" radius={[4, 4, 0, 0]} maxBarSize={30} /><Bar dataKey={keys.restante} name="Restante" fill="#d5a638" radius={[4, 4, 0, 0]} maxBarSize={30} /></BarChart></ResponsiveContainer></div></div><div className="scrollbar-thin overflow-x-auto border-t border-border"><table className="w-full min-w-[520px] text-left text-xs"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Producto</th><th className="px-4 py-3 text-right">Entregado</th><th className="px-4 py-3 text-right">Utilizado</th><th className="px-4 py-3 text-right">Restante</th><th className="px-4 py-3 text-right">% uso</th></tr></thead><tbody className="divide-y divide-border/70">{data.map((item) => { const delivered = item[keys.entregado]; const used = item[keys.utilizado]; return <tr key={item.name}><td className="max-w-[220px] px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3 text-right font-data">{formatNumber(delivered)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(used)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item[keys.restante])}</td><td className="px-4 py-3 text-right font-data">{formatNumber(delivered ? used / delivered * 100 : 0, 1)}%</td></tr>; })}</tbody></table></div></article>;
+  return <article className="panel overflow-hidden rounded-2xl">
+    <div className="p-4 pb-1 sm:p-5 sm:pb-5">
+      <h3 className="font-display font-bold">{title}</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Movimiento de productos promocionales</p>
+      <div className="h-[270px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartData} margin={{ top: 18, right: 8, left: -12, bottom: 22 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}>
+            <CartesianGrid className="chart-grid" vertical={false} />
+            <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} />
+            <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} />
+            <Tooltip content={<ChartTooltip />} />
+            <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '11px' }} />
+            <Bar dataKey={keys.entregado} name="Entregado" fill="#4968a0" radius={[4, 4, 0, 0]} maxBarSize={30} />
+            <Bar dataKey={keys.utilizado} name="Utilizado" fill="#268f7e" radius={[4, 4, 0, 0]} maxBarSize={30} />
+            <Bar dataKey={keys.restante} name="Restante" fill="#d5a638" radius={[4, 4, 0, 0]} maxBarSize={30} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  </article>;
+}
+
+function KardexGeneralTable({ data, onSelect }: { data: KardexRow[]; onSelect: (name: string) => void }) {
+  const usage = (used: number, delivered: number) => delivered ? used / delivered * 100 : 0;
+  return <article className="panel mt-6 overflow-hidden rounded-2xl">
+    <div className="border-b border-border p-4 sm:p-5">
+      <h3 className="font-display font-bold">Tabla general del kardex</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Detalle consolidado de canje por producto y degustación por producto</p>
+    </div>
+    <div className="scrollbar-thin overflow-x-auto">
+      <table className="w-full min-w-[980px] text-left text-xs">
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+          <tr><th rowSpan={2} className="px-4 py-3 align-middle">Producto</th><th colSpan={4} className="border-l border-border px-4 py-3 text-center">CANJE POR PRODUCTO</th><th colSpan={4} className="border-l border-border px-4 py-3 text-center">DEGUSTACIÓN POR PRODUCTO</th></tr>
+          <tr><th className="border-l border-border px-4 py-3 text-right">Entregado</th><th className="px-4 py-3 text-right">Utilizado</th><th className="px-4 py-3 text-right">Restante</th><th className="px-4 py-3 text-right">% uso</th><th className="border-l border-border px-4 py-3 text-right">Entregado</th><th className="px-4 py-3 text-right">Utilizado</th><th className="px-4 py-3 text-right">Restante</th><th className="px-4 py-3 text-right">% uso</th></tr>
+        </thead>
+        <tbody className="divide-y divide-border/70">
+          {data.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]">
+            <td className="max-w-[240px] px-4 py-3 font-semibold">{item.name}</td>
+            <td className="border-l border-border px-4 py-3 text-right font-data">{formatNumber(item.canjesEntregados)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.canjesRestantes)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(usage(item.canjesRealizados, item.canjesEntregados), 1)}%</td>
+            <td className="border-l border-border px-4 py-3 text-right font-data">{formatNumber(item.degustacionEntregada)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.degustacionUtilizada)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.degustacionRestante)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(usage(item.degustacionUtilizada, item.degustacionEntregada), 1)}%</td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>
+  </article>;
 }
 
 function LoadingState() {
