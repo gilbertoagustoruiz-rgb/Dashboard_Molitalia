@@ -97,7 +97,7 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filters, setFilters] = useState<FilterState>(emptyFilters);
-  const [activeView, setActiveView] = useState<'resumen' | 'mercado'>('resumen');
+  const [activeView, setActiveView] = useState<'resumen' | 'mercado' | 'kardex'>('resumen');
   const [mobileNav, setMobileNav] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const loadVersion = useRef(0);
@@ -158,7 +158,7 @@ function Dashboard() {
   const updateFilter = (key: keyof FilterState, value: string) => setFilters((current) => ({ ...current, [key]: value }));
   const applyChartFilter = (key: keyof FilterState, value: string) => updateFilter(key, value);
   const clearFilters = () => setFilters(emptyFilters);
-  const navigateToView = (view: 'resumen' | 'mercado', target?: string) => {
+  const navigateToView = (view: 'resumen' | 'mercado' | 'kardex', target?: string) => {
     setActiveView(view);
     setMobileNav(false);
     if (target) window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
@@ -191,7 +191,7 @@ function Dashboard() {
         <nav className="mt-3 space-y-1">
           <button onClick={() => navigateToView('resumen')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${activeView === 'resumen' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><LayoutDashboard className={`h-4 w-4 ${activeView === 'resumen' ? 'text-sidebar-primary' : ''}`} /> Resumen ejecutivo</button>
           <button onClick={() => navigateToView('mercado')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${activeView === 'mercado' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><BarChart3 className={`h-4 w-4 ${activeView === 'mercado' ? 'text-sidebar-primary' : ''}`} /> Detalle de mercado</button>
-          <button onClick={() => navigateToView('resumen', 'kardex')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><PackageCheck className="h-4 w-4" /> Kardex promocional</button>
+          <button onClick={() => navigateToView('kardex')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${activeView === 'kardex' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><PackageCheck className={`h-4 w-4 ${activeView === 'kardex' ? 'text-sidebar-primary' : ''}`} /> Kardex promocional</button>
         </nav>
         <div className="mt-auto rounded-2xl border border-sidebar-border bg-sidebar-accent/70 p-4">
           <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-sidebar-primary">Fuente activa</p>
@@ -219,7 +219,7 @@ function Dashboard() {
           {error && <div className="mb-5 flex items-start gap-3 rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm text-destructive"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /><div className="flex-1"><p className="font-bold">No pudimos actualizar la base</p><p className="mt-0.5 text-xs text-destructive/80">{error}</p></div><button aria-label="Cerrar error" onClick={() => setError('')}><X className="h-4 w-4" /></button></div>}
           {loading ? <LoadingState /> : rows.length === 0 ? <NoDataState onLoad={() => fileInputRef.current?.click()} /> : (
             <>
-              <section id="resumen" className="stagger-in">
+              {activeView === 'resumen' ? <section id="resumen" className="stagger-in">
                 <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(390px,0.7fr)] xl:items-start">
                   <div className="flex flex-col justify-between gap-4">
                     <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Resumen ejecutivo</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">Campaña de panetones <span className="text-primary">en una vista.</span></h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Lectura comercial sobre {formatNumber(dashboard.metrics.registros)} registros. Filtra por marca, región y producto para presentar el resultado de la campaña.</p></div>
@@ -234,11 +234,21 @@ function Dashboard() {
                   <MetricCard label="Total canjes" value={formatNumber(dashboard.metrics.canjes)} detail="Canjes registrados en la campaña" accent="bg-chart-3/12 text-chart-3" icon={<BarChart3 className="h-5 w-5" />} className="stagger-3" />
                   <MetricCard label="Uso de stock" value={`${formatNumber(dashboard.metrics.utilizacion, 1)}%`} detail={`${formatNumber(dashboard.metrics.stockUtilizado)} de ${formatNumber(dashboard.metrics.stockEntregado)} unidades`} accent="bg-chart-4/15 text-chart-4" icon={<Check className="h-5 w-5" />} className="stagger-4" />
                 </div>
-              </section>
+              </section> : <section className="stagger-in">
+                <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(390px,0.7fr)] xl:items-start">
+                  <div className="flex flex-col justify-between gap-4">
+                    <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Hoja independiente</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">{activeView === 'mercado' ? 'Detalle de mercado' : 'Kardex promocional'}</h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{activeView === 'mercado' ? 'Ventas por mercado y ciudad con canjes, kilos vendidos y venta en soles.' : 'Movimiento de canjes y degustación por producto.'}</p></div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" /> {fileName} <span className="text-border">•</span> {dateBounds.min || 'sin fecha'} — {dateBounds.max || 'sin fecha'}</div>
+                  </div>
+                  <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} />
+                </div>
+              </section>}
               <ReportNavigation activeView={activeView} navigate={navigateToView} />
               {filteredRows.length === 0 ? <div className="mt-6"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
                 ? <MarketDetailView data={dashboard.marketDetails} onSelect={(name) => applyChartFilter('mercado', name)} />
-                : <DashboardCharts dashboard={dashboard} applyChartFilter={applyChartFilter} />}
+                : activeView === 'kardex'
+                  ? <KardexView data={dashboard.kardex} applyChartFilter={applyChartFilter} />
+                  : <DashboardCharts dashboard={dashboard} applyChartFilter={applyChartFilter} />}
             </>
           )}
         </div>
