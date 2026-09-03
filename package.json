@@ -5,5 +5,9 @@
   "packageManager": "pnpm@10.26.1",
   "devDependencies": {
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@clerk/react": "^6.15.0",
+    "@clerk/themes": "^2.4.57"
   }
 }
