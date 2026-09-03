@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, Check, ChevronDown, CircleAlert, Download, FileSpreadsheet, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, X } from 'lucide-react';
-import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type SalesRow, type TrendChartPoint, type TrendTableRow } from '@/lib/sales';
+import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type RegionalStockSummary, type SalesRow, type TrendChartPoint, type TrendTableRow } from '@/lib/sales';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -248,7 +248,7 @@ function Dashboard() {
               {filteredRows.length === 0 ? <div className="mt-6"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
                 ? <MarketDetailView data={dashboard.marketDetails} onSelect={(name) => applyChartFilter('mercado', name)} />
                 : activeView === 'kardex'
-                  ? <KardexView data={dashboard.kardex} applyChartFilter={applyChartFilter} />
+                  ? <KardexView data={dashboard.kardex} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
                   : activeView === 'tendencias'
                     ? <TrendsView trends={dashboard.trends} />
                     : <DashboardCharts dashboard={dashboard} applyChartFilter={applyChartFilter} />}
@@ -308,7 +308,7 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
   );
 }
 
-function KardexView({ data, applyChartFilter }: { data: KardexRow[]; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
+function KardexView({ data, regionalStock, applyChartFilter }: { data: KardexRow[]; regionalStock: RegionalStockSummary[]; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   return <section className="mt-8">
     <SectionTitle eyebrow="Hoja independiente" title="Kardex de canjes y degustación por producto" aside={<span className="text-xs text-muted-foreground">Entregado, utilizado y saldo según los filtros activos</span>} />
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -316,6 +316,7 @@ function KardexView({ data, applyChartFilter }: { data: KardexRow[]; applyChartF
       <KardexPanel title="Degustación por producto" data={data} kind="degustacion" onSelect={(name) => applyChartFilter('producto', name)} />
     </div>
     <KardexGeneralTable data={data} onSelect={(name) => applyChartFilter('producto', name)} />
+    <RegionalStockTable data={regionalStock} />
   </section>;
 }
 

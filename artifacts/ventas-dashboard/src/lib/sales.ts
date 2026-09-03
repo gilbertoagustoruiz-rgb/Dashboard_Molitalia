@@ -123,6 +123,14 @@ export type TrendTableRow = {
   variacionSemanal: number | null;
 };
 
+export type RegionalStockSummary = {
+  region: string;
+  ciudad: string;
+  stockInicial: number;
+  salidasTotales: number;
+  stockFinal: number;
+};
+
 export type DashboardData = {
   rows: SalesRow[];
   metrics: {
@@ -149,6 +157,7 @@ export type DashboardData = {
   types: MechanicsSummary[];
   stock: { name: string; entregado: number; utilizado: number; restante: number }[];
   kardex: KardexRow[];
+  regionalStock: RegionalStockSummary[];
   trends: {
     daily: TrendChartPoint[];
     weekly: TrendChartPoint[];
@@ -425,6 +434,18 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
   ];
   const stockEntregado = stock.reduce((n, item) => n + item.entregado, 0);
   const stockUtilizado = stock.reduce((n, item) => n + item.utilizado, 0);
+  const regionalStockMap = new Map<string, RegionalStockSummary>();
+  rows.forEach((row) => {
+    const region = row.region || 'Sin dato';
+    const ciudad = row.provincia || 'Sin dato';
+    const key = `${region}|${ciudad}`;
+    const current = regionalStockMap.get(key) ?? { region, ciudad, stockInicial: 0, salidasTotales: 0, stockFinal: 0 };
+    current.stockInicial += row.canjesEntregados + row.stockDegustacionEntregado;
+    current.salidasTotales += row.canjesRealizados + row.degustacionUtilizada;
+    current.stockFinal += row.stockCanjesRestante + row.stockDegustacionRestante;
+    regionalStockMap.set(key, current);
+  });
+  const regionalStock = [...regionalStockMap.values()].sort((left, right) => right.stockInicial - left.stockInicial);
   const buildTrend = (granularity: 'daily' | 'weekly' | 'monthly'): TrendChartPoint[] => {
     const periodMap = new Map<string, SalesRow[]>();
     rows.forEach((row) => {
@@ -503,6 +524,7 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     types: mechanics,
     stock,
     kardex,
+    regionalStock,
     trends,
   };
 }
