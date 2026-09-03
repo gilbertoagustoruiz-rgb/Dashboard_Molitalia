@@ -166,7 +166,11 @@ export type DashboardData = {
   metrics: {
     registros: number;
     ingreso: number;
+    ingresoConCanje: number;
+    ingresoSinCanje: number;
     unidades: number;
+    unidadesConCanje: number;
+    unidadesSinCanje: number;
     peso: number;
     canjes: number;
     ticket: number;
@@ -392,6 +396,8 @@ export function rowHasBrand(row: SalesRow, brand: string) {
 
 export function deriveDashboard(rows: SalesRow[]): DashboardData {
   const sorted = [...rows].sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const rowsConCanje = rows.filter((row) => row.numeroCanjes > 0);
+  const rowsSinCanje = rows.filter((row) => row.numeroCanjes <= 0);
   const timelineMap = new Map<string, SalesRow[]>();
   sorted.forEach((row) => timelineMap.set(row.fecha || 'Sin fecha', [...(timelineMap.get(row.fecha || 'Sin fecha') ?? []), row]));
   const timeline = [...timelineMap.entries()].map(([date, items]) => ({
@@ -585,7 +591,11 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     metrics: {
       registros: rows.length,
       ingreso: sum(rows, 'ingresoTotal'),
+      ingresoConCanje: sum(rowsConCanje, 'ingresoTotal'),
+      ingresoSinCanje: sum(rowsSinCanje, 'ingresoTotal'),
       unidades: sum(rows, 'unidadesTotales'),
+      unidadesConCanje: sum(rowsConCanje, 'unidadesTotales'),
+      unidadesSinCanje: sum(rowsSinCanje, 'unidadesTotales'),
       peso: sum(rows, 'peso'),
       canjes: sum(rows, 'numeroCanjes'),
       ticket: rows.length ? sum(rows, 'ingresoTotal') / rows.length : 0,

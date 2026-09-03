@@ -66,7 +66,7 @@ function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
   );
 }
 
-function MetricCard({ label, value, detail, icon, accent, className = '' }: { label: string; value: string; detail: string; icon: ReactNode; accent: string; className?: string }) {
+function MetricCard({ label, value, detail, icon, accent, className = '' }: { label: string; value: string; detail: ReactNode; icon: ReactNode; accent: string; className?: string }) {
   return (
     <article data-testid={`kpi-${label.toLowerCase().replaceAll(' ', '-')}`} className={`panel panel-hover stagger-in rounded-2xl p-4 sm:p-5 ${className}`}>
       <div className="mb-5 flex items-start justify-between">
@@ -259,8 +259,8 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                 </div>
                 {hasFilters && <div className="no-print mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Filter className="h-3.5 w-3.5 text-primary" /> Filtros activos: {Object.entries(filters).filter(([, value]) => value).map(([key, value]) => <button key={key} onClick={() => updateFilter(key as keyof FilterState, '')} className="group flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary hover:bg-primary/15">{value}<X className="h-3 w-3 opacity-60 group-hover:opacity-100" /></button>)}</div>}
                 <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  <MetricCard label="Venta en Soles" value={formatMoney(dashboard.metrics.ingreso)} detail={`${formatNumber(dashboard.metrics.unidades)} unidades vendidas`} accent="bg-primary/12 text-primary" icon={<TrendingUp className="h-5 w-5" />} />
-                  <MetricCard label="Unidades Vendidas" value={formatNumber(dashboard.metrics.unidades)} detail={`${formatNumber(dashboard.metrics.peso, 1)} kg movilizados`} accent="bg-accent/15 text-accent-foreground" icon={<PackageCheck className="h-5 w-5" />} className="stagger-2" />
+                  <MetricCard label="Total Venta en Soles" value={formatMoney(dashboard.metrics.ingreso)} detail={<span className="flex flex-col gap-1"><span><strong className="text-foreground">Con canje:</strong> {formatMoney(dashboard.metrics.ingresoConCanje)}</span><span><strong className="text-foreground">Sin canje:</strong> {formatMoney(dashboard.metrics.ingresoSinCanje)}</span></span>} accent="bg-primary/12 text-primary" icon={<TrendingUp className="h-5 w-5" />} />
+                  <MetricCard label="Total Unidades Vendidas" value={formatNumber(dashboard.metrics.unidades)} detail={<span className="flex flex-col gap-1"><span><strong className="text-foreground">Con canje:</strong> {formatNumber(dashboard.metrics.unidadesConCanje)}</span><span><strong className="text-foreground">Sin canje:</strong> {formatNumber(dashboard.metrics.unidadesSinCanje)}</span></span>} accent="bg-accent/15 text-accent-foreground" icon={<PackageCheck className="h-5 w-5" />} className="stagger-2" />
                   <MetricCard label="Total canjes" value={formatNumber(dashboard.metrics.canjes)} detail="Canjes registrados en la campaña" accent="bg-chart-3/12 text-chart-3" icon={<BarChart3 className="h-5 w-5" />} className="stagger-3" />
                   <MetricCard label="Uso de stock" value={`${formatNumber(dashboard.metrics.utilizacion, 1)}%`} detail={`${formatNumber(dashboard.metrics.stockUtilizado)} de ${formatNumber(dashboard.metrics.stockEntregado)} unidades`} accent="bg-chart-4/15 text-chart-4" icon={<Check className="h-5 w-5" />} className="stagger-4" />
                 </div>
