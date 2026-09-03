@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import * as XLSX from 'xlsx';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { BarChart3, Check, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
+import { BarChart3, CalendarDays, Check, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
 import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type RegionalStockSummary, type SalesRow, type TrendChartPoint, type TrendTableRow } from '@/lib/sales';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -94,14 +94,14 @@ function SectionTitle({ eyebrow, title, aside }: { eyebrow: string; title: strin
 
 function SelectFilter({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) {
   return (
-    <label className="min-w-[145px] flex-1">
-      <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
+    <label className="group min-w-[145px] flex-1">
+      <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground transition-colors group-focus-within:text-primary">{label}</span>
       <span className="relative block">
-        <select value={value} onChange={(event) => onChange(event.target.value)} className="h-10 w-full appearance-none rounded-lg border border-input bg-background px-3 pr-8 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15">
+        <select value={value} onChange={(event) => onChange(event.target.value)} className="h-11 w-full appearance-none rounded-xl border border-border/80 bg-background/70 px-3.5 pr-9 text-sm font-medium text-foreground shadow-sm outline-none transition-all hover:border-primary/50 focus:border-primary focus:bg-card focus:ring-4 focus:ring-primary/10">
           <option value="">Todos</option>
           {options.map((option) => <option key={option} value={option}>{option}</option>)}
         </select>
-        <ChevronDown className="pointer-events-none absolute right-2.5 top-3 h-4 w-4 text-muted-foreground" />
+        <ChevronDown className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-muted-foreground transition-colors group-focus-within:text-primary" />
       </span>
     </label>
   );
@@ -293,30 +293,51 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
 function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, hasFilters, visibleUnits, totalUnits }: { filters: FilterState; options: Record<string, string[]>; dateBounds: { min: string; max: string }; updateFilter: (key: keyof FilterState, value: string) => void; clearFilters: () => void; hasFilters: boolean; visibleUnits: number; totalUnits: number }) {
   const [isOpen, setIsOpen] = useState(false);
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
+  const activeFilters = Object.entries(filters).filter(([, value]) => value);
+  const filterLabels: Record<keyof FilterState, string> = { from: 'Desde', to: 'Hasta', region: 'Región', departamento: 'Departamento', provincia: 'Ciudad', mercado: 'Mercado', promotor: 'Promotor', tipo: 'Tipo', mecanica: 'Mecánica', marca: 'Marca', producto: 'Presentación' };
   return (
-    <div className={`no-print panel rounded-2xl p-4 transition-shadow duration-300 ${isOpen ? 'shadow-md ring-1 ring-primary/10' : ''}`}>
+    <div className={`no-print overflow-hidden rounded-2xl border border-border/80 bg-card/95 p-3 shadow-sm transition-all duration-300 sm:p-4 ${isOpen ? 'shadow-lg ring-1 ring-primary/15' : 'hover:shadow-md'}`}>
       <div className="flex items-center justify-between gap-3">
-        <button data-testid="filter-toggle" type="button" aria-expanded={isOpen} onClick={() => setIsOpen((current) => !current)} className="flex items-center gap-2 text-sm font-bold">
-          <SlidersHorizontal className="h-4 w-4 text-primary" /> Explorar base
-          <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        <button data-testid="filter-toggle" type="button" aria-expanded={isOpen} onClick={() => setIsOpen((current) => !current)} className="group flex min-w-0 items-center gap-2.5 text-left">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary/15"><SlidersHorizontal className="h-4 w-4" /></span>
+          <span className="flex items-center gap-2 whitespace-nowrap text-sm font-bold text-foreground">Explorar base <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} /></span>
         </button>
-        {hasFilters && <button data-testid="drawer-clear-filters" onClick={clearFilters} className="flex items-center gap-1 text-xs font-bold text-primary hover:underline"><RefreshCw className="h-3 w-3" /> Limpiar todo</button>}
-        {hasFilters && <span data-testid="active-filter-count" className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">{activeFilterCount}</span>}
-        <p data-testid="visible-unit-count" className="text-[10px] text-muted-foreground">{formatNumber(visibleUnits)} de {formatNumber(totalUnits)} unidades vendidas</p>
-      </div>
-      <div aria-hidden={!isOpen} className={`overflow-hidden transition-[max-height,opacity] duration-300 ease-out ${isOpen ? 'max-h-[720px] opacity-100' : 'pointer-events-none max-h-0 opacity-0'}`}>
-        <div className="mt-3 grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2">
-          <label><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Desde</span><input type="date" min={dateBounds.min} max={dateBounds.max} value={filters.from} onChange={(event) => updateFilter('from', event.target.value)} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
-          <label><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Hasta</span><input type="date" min={dateBounds.min} max={dateBounds.max} value={filters.to} onChange={(event) => updateFilter('to', event.target.value)} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
-          <SelectFilter label="Región" value={filters.region} options={options.region} onChange={(value) => updateFilter('region', value)} />
-          <SelectFilter label="Departamento" value={filters.departamento} options={options.departamento} onChange={(value) => updateFilter('departamento', value)} />
-          <SelectFilter label="Ciudad" value={filters.provincia} options={options.provincia} onChange={(value) => updateFilter('provincia', value)} />
-          <SelectFilter label="Mercado" value={filters.mercado} options={options.mercado} onChange={(value) => updateFilter('mercado', value)} />
-          <SelectFilter label="Promotor" value={filters.promotor} options={options.promotor} onChange={(value) => updateFilter('promotor', value)} />
-          <SelectFilter label="Tipo" value={filters.tipo} options={options.tipo} onChange={(value) => updateFilter('tipo', value)} />
-          <SelectFilter label="Marca" value={filters.marca} options={options.marca} onChange={(value) => updateFilter('marca', value)} />
-          <SelectFilter label="Presentación" value={filters.producto} options={options.producto} onChange={(value) => updateFilter('producto', value)} />
+        <div className="flex shrink-0 items-center gap-2">
+          {!hasFilters && <span className="hidden rounded-full bg-secondary/70 px-2.5 py-1.5 text-[10px] font-semibold text-muted-foreground sm:inline-flex">Sin filtros</span>}
+          {hasFilters && <span data-testid="active-filter-count" className="rounded-full bg-primary px-2.5 py-1.5 text-[10px] font-bold text-primary-foreground">{activeFilterCount} activos</span>}
+          {hasFilters && <button data-testid="drawer-clear-filters" onClick={clearFilters} className="hidden items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-primary/10 sm:inline-flex"><RefreshCw className="h-3.5 w-3.5" /> Limpiar</button>}
         </div>
+      </div>
+      <div data-testid="visible-unit-count" className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-secondary/55 px-3 py-2">
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Unidades visibles</span>
+        <span className="whitespace-nowrap text-[11px] font-bold text-foreground">{formatNumber(visibleUnits)} <span className="font-medium text-muted-foreground">de {formatNumber(totalUnits)}</span></span>
+      </div>
+      {hasFilters && <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border/70 pt-3">
+        <span className="mr-1 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Activos</span>
+        {activeFilters.map(([key, value]) => <button key={key} onClick={() => updateFilter(key as keyof FilterState, '')} className="group inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-primary/8 px-2.5 py-1 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/15"><span>{filterLabels[key as keyof FilterState]}: {value}</span><X className="h-3 w-3 opacity-60 transition-opacity group-hover:opacity-100" /></button>)}
+      </div>}
+      <div aria-hidden={!isOpen} className={`overflow-hidden transition-[max-height,opacity,margin] duration-300 ease-out ${isOpen ? 'mt-3 max-h-[900px] opacity-100' : 'pointer-events-none max-h-0 opacity-0'}`}>
+        <div className="border-t border-border/70 pt-4">
+          <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-xs font-bold text-foreground"><span className="flex h-6 w-6 items-center justify-center rounded-lg bg-secondary text-primary"><CalendarDays className="h-3.5 w-3.5" /></span>Rango de fechas</div><span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Opcional</span></div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="group"><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground transition-colors group-focus-within:text-primary">Desde</span><span className="relative block"><input type="date" min={dateBounds.min} max={dateBounds.max} value={filters.from} onChange={(event) => updateFilter('from', event.target.value)} className="h-11 w-full rounded-xl border border-border/80 bg-background/70 px-3.5 pr-10 text-sm font-medium text-foreground shadow-sm outline-none transition-all hover:border-primary/50 focus:border-primary focus:bg-card focus:ring-4 focus:ring-primary/10" /><CalendarDays className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-muted-foreground transition-colors group-focus-within:text-primary" /></span></label>
+            <label className="group"><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground transition-colors group-focus-within:text-primary">Hasta</span><span className="relative block"><input type="date" min={dateBounds.min} max={dateBounds.max} value={filters.to} onChange={(event) => updateFilter('to', event.target.value)} className="h-11 w-full rounded-xl border border-border/80 bg-background/70 px-3.5 pr-10 text-sm font-medium text-foreground shadow-sm outline-none transition-all hover:border-primary/50 focus:border-primary focus:bg-card focus:ring-4 focus:ring-primary/10" /><CalendarDays className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-muted-foreground transition-colors group-focus-within:text-primary" /></span></label>
+          </div>
+        </div>
+        <div className="mt-5 border-t border-border/70 pt-4">
+          <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-xs font-bold text-foreground"><span className="flex h-6 w-6 items-center justify-center rounded-lg bg-secondary text-primary"><Filter className="h-3.5 w-3.5" /></span>Segmentación comercial</div><span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">8 dimensiones</span></div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <SelectFilter label="Región" value={filters.region} options={options.region} onChange={(value) => updateFilter('region', value)} />
+            <SelectFilter label="Departamento" value={filters.departamento} options={options.departamento} onChange={(value) => updateFilter('departamento', value)} />
+            <SelectFilter label="Ciudad" value={filters.provincia} options={options.provincia} onChange={(value) => updateFilter('provincia', value)} />
+            <SelectFilter label="Mercado" value={filters.mercado} options={options.mercado} onChange={(value) => updateFilter('mercado', value)} />
+            <SelectFilter label="Promotor" value={filters.promotor} options={options.promotor} onChange={(value) => updateFilter('promotor', value)} />
+            <SelectFilter label="Tipo" value={filters.tipo} options={options.tipo} onChange={(value) => updateFilter('tipo', value)} />
+            <SelectFilter label="Marca" value={filters.marca} options={options.marca} onChange={(value) => updateFilter('marca', value)} />
+            <SelectFilter label="Presentación" value={filters.producto} options={options.producto} onChange={(value) => updateFilter('producto', value)} />
+          </div>
+        </div>
+        {hasFilters && <button onClick={clearFilters} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-primary/20 bg-primary/8 px-3 py-2.5 text-xs font-bold text-primary transition-colors hover:bg-primary/15 sm:hidden"><RefreshCw className="h-3.5 w-3.5" /> Limpiar filtros activos</button>}
       </div>
     </div>
   );
