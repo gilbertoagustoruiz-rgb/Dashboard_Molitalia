@@ -257,8 +257,17 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
 }
 
 function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
+  const jumpTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return (
     <section id="lectura" className="mt-8">
+      <div className="mb-4 flex flex-wrap gap-2">
+        <button onClick={() => jumpTo('lectura')} className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+          Marcas y regiones
+        </button>
+        <button onClick={() => jumpTo('kardex')} className="rounded-lg border border-border bg-card px-4 py-2 text-xs font-bold text-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary">
+          Kardex promocional
+        </button>
+      </div>
       <SectionTitle eyebrow="Resumen ejecutivo" title="Resultados de la campaña" aside={<span className="text-xs text-muted-foreground">Haz clic en una barra o segmento para filtrar todo el reporte</span>} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <MechanicsPanel data={dashboard.types} onSelect={(name) => applyChartFilter('mecanica', name)} />
