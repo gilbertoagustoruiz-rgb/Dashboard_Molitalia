@@ -259,7 +259,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                 {hasFilters && <div className="no-print mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Filter className="h-3.5 w-3.5 text-primary" /> Filtros activos: {Object.entries(filters).filter(([, value]) => value).map(([key, value]) => <button key={key} onClick={() => updateFilter(key as keyof FilterState, '')} className="group flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary hover:bg-primary/15">{value}<X className="h-3 w-3 opacity-60 group-hover:opacity-100" /></button>)}</div>}
                 <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   <MetricCard label="Venta en Soles" value={formatMoney(dashboard.metrics.ingreso)} detail={`${formatNumber(dashboard.metrics.registros)} registros filtrados`} accent="bg-primary/12 text-primary" icon={<TrendingUp className="h-5 w-5" />} />
-                  <MetricCard label="Unidades colocadas" value={formatNumber(dashboard.metrics.unidades)} detail={`${formatNumber(dashboard.metrics.peso, 1)} kg movilizados`} accent="bg-accent/15 text-accent-foreground" icon={<PackageCheck className="h-5 w-5" />} className="stagger-2" />
+                  <MetricCard label="Unidades Vendidas" value={formatNumber(dashboard.metrics.unidades)} detail={`${formatNumber(dashboard.metrics.peso, 1)} kg movilizados`} accent="bg-accent/15 text-accent-foreground" icon={<PackageCheck className="h-5 w-5" />} className="stagger-2" />
                   <MetricCard label="Total canjes" value={formatNumber(dashboard.metrics.canjes)} detail="Canjes registrados en la campaña" accent="bg-chart-3/12 text-chart-3" icon={<BarChart3 className="h-5 w-5" />} className="stagger-3" />
                   <MetricCard label="Uso de stock" value={`${formatNumber(dashboard.metrics.utilizacion, 1)}%`} detail={`${formatNumber(dashboard.metrics.stockUtilizado)} de ${formatNumber(dashboard.metrics.stockEntregado)} unidades`} accent="bg-chart-4/15 text-chart-4" icon={<Check className="h-5 w-5" />} className="stagger-4" />
                 </div>
@@ -459,7 +459,7 @@ function PromoterMonthlyTable({ data }: { data: PromotoriaData['monthly'] }) {
   return <article className="panel mt-6 overflow-hidden rounded-2xl" data-export-id="promotoria-mensual">
     <div className="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
       <div><h3 className="font-display font-bold">Detalle mensual de cada promotor</h3>
-      <p className="mt-1 text-xs text-muted-foreground">Venta en soles, unidades colocadas y kilos movilizados</p></div>
+      <p className="mt-1 text-xs text-muted-foreground">Venta en soles, unidades vendidas y kilos movilizados</p></div>
       <ElementExportActions targetId="promotoria-mensual" fileName="promotores-mensual" rows={data} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
