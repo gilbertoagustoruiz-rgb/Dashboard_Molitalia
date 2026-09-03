@@ -308,7 +308,7 @@ function Dashboard() {
                 <input ref={fileInputRef} type="file" accept=".xlsx,.xls" onChange={handleFile} className="hidden" />
                 <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary hover:text-primary"><Upload className="h-3.5 w-3.5" /><span className="hidden sm:inline">Cargar Excel</span></button>
               </>}
-              <UserButton />
+              <Show when="signed-in"><UserButton /></Show>
             </div>
           </div>
         </header>
@@ -802,7 +802,7 @@ function LandingPage() {
       </div>
       <div className="flex flex-col justify-center p-8 sm:p-12">
         <h2 className="mt-2 font-display text-3xl font-bold">Ingresa al dashboard</h2>
-        <div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href="/sign-in" className="rounded-xl bg-primary px-5 py-3 text-center text-sm font-bold text-primary-foreground hover:bg-primary/90">Iniciar sesión</Link><Link href="/sign-up" className="rounded-xl border border-border bg-card px-5 py-3 text-center text-sm font-bold hover:border-primary hover:text-primary">Crear acceso</Link></div>
+        <div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href="/dashboard" className="rounded-xl bg-primary px-5 py-3 text-center text-sm font-bold text-primary-foreground hover:bg-primary/90">Ingreso Cliente</Link><Link href="/sign-in" className="rounded-xl border border-border bg-card px-5 py-3 text-center text-sm font-bold hover:border-primary hover:text-primary">Acceso Analista</Link></div>
       </div>
     </div>
   </div>;
@@ -821,7 +821,7 @@ function HomeRoute() {
 }
 
 function DashboardRoute() {
-  return <><Show when="signed-in"><Dashboard /></Show><Show when="signed-out"><Redirect to="/" /></Show></>;
+  return <Dashboard />;
 }
 
 function ClerkCacheInvalidator() {
