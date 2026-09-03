@@ -23,6 +23,37 @@ const fieldLabels: Record<keyof SalesRow, string> = {
   estado: 'Estado',
 };
 
+type ExportRow = Record<string, unknown>;
+
+function downloadElementExcel(rows: ExportRow[], fileName: string) {
+  const worksheet = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Estado: 'Sin datos para los filtros activos' }]);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Datos');
+  XLSX.writeFile(workbook, `${fileName}.xlsx`, { compression: true });
+}
+
+function printElementAsPdf(targetId: string) {
+  const target = document.querySelector(`[data-export-id="${targetId}"]`);
+  if (!target) return;
+  target.setAttribute('data-print-selected', 'true');
+  document.body.dataset.printTarget = 'element';
+  const cleanup = () => {
+    target.removeAttribute('data-print-selected');
+    delete document.body.dataset.printTarget;
+    window.removeEventListener('afterprint', cleanup);
+  };
+  window.addEventListener('afterprint', cleanup, { once: true });
+  window.print();
+  window.setTimeout(cleanup, 1000);
+}
+
+function ElementExportActions({ targetId, fileName, rows }: { targetId: string; fileName: string; rows: ExportRow[] }) {
+  return <div className="no-print flex shrink-0 items-center gap-1.5">
+    <button type="button" onClick={() => downloadElementExcel(rows, fileName)} className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1.5 text-[10px] font-bold text-muted-foreground transition-colors hover:border-primary hover:text-primary" title="Descargar este elemento en Excel"><FileSpreadsheet className="h-3.5 w-3.5" /> Excel</button>
+    <button type="button" onClick={() => printElementAsPdf(targetId)} className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1.5 text-[10px] font-bold text-muted-foreground transition-colors hover:border-primary hover:text-primary" title="Guardar este elemento como PDF a color"><FileText className="h-3.5 w-3.5" /> PDF</button>
+  </div>;
+}
+
 type ChartTooltipProps = { active?: boolean; payload?: Array<{ name?: string; value?: number; color?: string; dataKey?: string }>; label?: string };
 type DashboardView = 'resumen' | 'mercado' | 'kardex' | 'tendencias' | 'promotoria';
 
