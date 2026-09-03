@@ -560,12 +560,13 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     const key = `${row.promotor || 'Sin dato'}|${row.fecha}`;
     dailyPromoterMap.set(key, (dailyPromoterMap.get(key) ?? 0) + row.canjesRealizados);
   });
-  const promoterDaily = [...dailyPromoterMap.entries()].map(([key, canjes]) => {
-    const separator = key.lastIndexOf('|');
-    const promotor = key.slice(0, separator);
-    const date = key.slice(separator + 1);
-    return { promotor, date, label: periodLabel(date, 'daily'), canjes };
-  }).sort((left, right) => right.date.localeCompare(left.date) || left.promotor.localeCompare(right.promotor));
+  const recentDates = latestDate ? Array.from({ length: 30 }, (_, index) => addDays(latestDate, -index)) : [];
+  const promoterDaily = recentDates.flatMap((date) => promoterNames.map((promotor) => ({
+    promotor,
+    date,
+    label: periodLabel(date, 'daily'),
+    canjes: dailyPromoterMap.get(`${promotor}|${date}`) ?? 0,
+  })));
   const topPromoters = promoterNames.map((promotor) => ({
     promotor,
     canjes: sum(rows.filter((row) => (row.promotor || 'Sin dato') === promotor), 'canjesRealizados'),

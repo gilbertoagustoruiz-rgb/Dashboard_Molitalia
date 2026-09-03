@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { BarChart3, Check, ChevronDown, CircleAlert, Download, FileSpreadsheet, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, X } from 'lucide-react';
-import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type RegionalStockSummary, type SalesRow, type TrendChartPoint, type TrendTableRow } from '@/lib/sales';
+import { BarChart3, Check, ChevronDown, CircleAlert, Download, FileSpreadsheet, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
+import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type RegionalStockSummary, type SalesRow, type TrendChartPoint, type TrendTableRow } from '@/lib/sales';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -23,7 +23,7 @@ const fieldLabels: Record<keyof SalesRow, string> = {
 };
 
 type ChartTooltipProps = { active?: boolean; payload?: Array<{ name?: string; value?: number; color?: string; dataKey?: string }>; label?: string };
-type DashboardView = 'resumen' | 'mercado' | 'kardex' | 'tendencias';
+type DashboardView = 'resumen' | 'mercado' | 'kardex' | 'tendencias' | 'promotoria';
 
 function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
   if (!active || !payload?.length) return null;
@@ -194,6 +194,7 @@ function Dashboard() {
           <button onClick={() => navigateToView('mercado')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${activeView === 'mercado' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><BarChart3 className={`h-4 w-4 ${activeView === 'mercado' ? 'text-sidebar-primary' : ''}`} /> Detalle de mercado</button>
           <button onClick={() => navigateToView('kardex')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${activeView === 'kardex' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><PackageCheck className={`h-4 w-4 ${activeView === 'kardex' ? 'text-sidebar-primary' : ''}`} /> Kardex promocional</button>
           <button onClick={() => navigateToView('tendencias')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${activeView === 'tendencias' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><TrendingUp className={`h-4 w-4 ${activeView === 'tendencias' ? 'text-sidebar-primary' : ''}`} /> Tendencias</button>
+          <button onClick={() => navigateToView('promotoria')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${activeView === 'promotoria' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><Users className={`h-4 w-4 ${activeView === 'promotoria' ? 'text-sidebar-primary' : ''}`} /> Promotoria</button>
         </nav>
         <div className="mt-auto rounded-2xl border border-sidebar-border bg-sidebar-accent/70 p-4">
           <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-sidebar-primary">Fuente activa</p>
@@ -239,7 +240,7 @@ function Dashboard() {
               </section> : <section className="stagger-in">
                 <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(390px,0.7fr)] xl:items-start">
                   <div className="flex flex-col justify-between gap-4">
-                    <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Hoja independiente</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">{activeView === 'mercado' ? 'Detalle de mercado' : activeView === 'kardex' ? 'Kardex promocional' : 'Tendencias'}</h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{activeView === 'mercado' ? 'Ventas por mercado y ciudad con canjes, kilos vendidos y venta en soles.' : activeView === 'kardex' ? 'Movimiento de canjes y degustación por producto.' : 'Evolución de clientes y canjes realizados por mercado y período.'}</p></div>
+                    <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Hoja independiente</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">{activeView === 'mercado' ? 'Detalle de mercado' : activeView === 'kardex' ? 'Kardex promocional' : activeView === 'tendencias' ? 'Tendencias' : 'Promotoria'}</h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{activeView === 'mercado' ? 'Ventas por mercado y ciudad con canjes, kilos vendidos y venta en soles.' : activeView === 'kardex' ? 'Movimiento de canjes y degustación por producto.' : activeView === 'tendencias' ? 'Evolución de clientes y canjes realizados por mercado y período.' : 'Desempeño mensual, semanal y diario de promotores y embajadores.'}</p></div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" /> {fileName} <span className="text-border">•</span> {dateBounds.min || 'sin fecha'} — {dateBounds.max || 'sin fecha'}</div>
                   </div>
                   <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleCount={filteredRows.length} totalCount={rows.length} />
@@ -251,7 +252,9 @@ function Dashboard() {
                   ? <KardexView data={dashboard.kardex} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
                   : activeView === 'tendencias'
                     ? <TrendsView trends={dashboard.trends} />
-                    : <DashboardCharts dashboard={dashboard} applyChartFilter={applyChartFilter} />}
+                    : activeView === 'promotoria'
+                      ? <PromotoriaView data={dashboard.promotoria} onSelect={(name) => applyChartFilter('promotor', name)} />
+                      : <DashboardCharts dashboard={dashboard} applyChartFilter={applyChartFilter} />}
             </>
           )}
         </div>
@@ -387,6 +390,99 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
       <table className="w-full min-w-[920px] text-left text-xs">
         <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Nombre de mes</th><th className="px-4 py-3">Región</th><th className="px-4 py-3">Semana</th><th className="px-4 py-3">Ciudad</th><th className="px-4 py-3 text-right">Total de canjes</th><th className="px-4 py-3 text-right">Semana anterior</th><th className="px-4 py-3 text-right">Variación semanal</th></tr></thead>
         <tbody className="divide-y divide-border/70">{data.map((item, index) => <tr key={`${item.region}-${item.ciudad}-${item.semana}-${index}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 font-semibold capitalize">{item.mes}</td><td className="px-4 py-3">{item.region}</td><td className="px-4 py-3 whitespace-nowrap">{item.semana}</td><td className="px-4 py-3">{item.ciudad}</td><td className="px-4 py-3 text-right font-data font-semibold">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.semanaAnterior)}</td><td className={`px-4 py-3 text-right font-data font-bold ${item.variacionSemanal === null ? 'text-muted-foreground' : item.variacionSemanal >= 0 ? 'text-primary' : 'text-destructive'}`}>{item.variacionSemanal === null ? '—' : `${item.variacionSemanal > 0 ? '+' : ''}${formatNumber(item.variacionSemanal, 1)}%`}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </article>;
+}
+
+function PromotoriaView({ data, onSelect }: { data: PromotoriaData; onSelect: (name: string) => void }) {
+  return <section className="mt-8">
+    <SectionTitle eyebrow="Gestión de campo" title="Desempeño de promotores y embajadores" aside={<span className="text-xs text-muted-foreground">Resultados según los filtros activos</span>} />
+    <TopPromotersChart data={data.topPromoters} onSelect={onSelect} />
+    <PromoterMonthlyTable data={data.monthly} />
+    <PromoterWeeklyTable data={data.weekly} />
+    <PromoterDailyTable data={data.daily} dateRange={data.dateRange} />
+  </section>;
+}
+
+function TopPromotersChart({ data, onSelect }: { data: PromotoriaData['topPromoters']; onSelect: (name: string) => void }) {
+  return <article className="panel overflow-hidden rounded-2xl">
+    <div className="p-4 pb-1 sm:p-5 sm:pb-1">
+      <h3 className="font-display font-bold">Top 5 promotores por canjes</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Promotores con mayor cantidad de canjes realizados</p>
+      <div className="h-[320px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} layout="vertical" margin={{ top: 18, right: 28, left: 28, bottom: 12 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.promotor; if (name) onSelect(name); }}>
+            <CartesianGrid className="chart-grid" horizontal={false} />
+            <XAxis type="number" axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} />
+            <YAxis type="category" dataKey="promotor" axisLine={false} tickLine={false} width={150} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
+            <Tooltip content={<ChartTooltip />} />
+            <Bar dataKey="canjes" name="Canjes realizados" fill="#6fcfc2" radius={[0, 6, 6, 0]} maxBarSize={38} cursor="pointer" />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  </article>;
+}
+
+function PromoterMonthlyTable({ data }: { data: PromotoriaData['monthly'] }) {
+  return <article className="panel mt-6 overflow-hidden rounded-2xl">
+    <div className="border-b border-border p-4 sm:p-5">
+      <h3 className="font-display font-bold">Detalle mensual de cada promotor</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Venta en soles, unidades colocadas y kilos movilizados</p>
+    </div>
+    <div className="scrollbar-thin overflow-x-auto">
+      <table className="w-full min-w-[720px] text-left text-xs">
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Promotor</th><th className="px-4 py-3">Mes</th><th className="px-4 py-3 text-right">Venta en soles</th><th className="px-4 py-3 text-right">Unidades</th><th className="px-4 py-3 text-right">Kilos</th></tr></thead>
+        <tbody className="divide-y divide-border/70">{data.map((item, index) => <tr key={`${item.promotor}-${item.mes}-${index}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 font-semibold">{item.promotor}</td><td className="px-4 py-3 capitalize">{item.mes}</td><td className="px-4 py-3 text-right font-data font-semibold">{formatMoney(item.venta)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.kilos, 1)}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </article>;
+}
+
+function PromoterWeeklyTable({ data }: { data: PromotoriaData['weekly'] }) {
+  const weeks = data[0]?.weeks ?? [];
+  return <article className="panel mt-6 overflow-hidden rounded-2xl">
+    <div className="border-b border-border p-4 sm:p-5">
+      <h3 className="font-display font-bold">Detalle semanal por embajador</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Canjes realizados y tendencia lineal de las tres últimas semanas</p>
+    </div>
+    <div className="scrollbar-thin overflow-x-auto">
+      <table className="w-full min-w-[820px] text-left text-xs">
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Embajador / promotor</th>{weeks.map((week) => <th key={week.key} className="px-4 py-3 text-right">{week.label}</th>)}<th className="px-4 py-3 text-center">Tendencia 3 semanas</th></tr></thead>
+        <tbody className="divide-y divide-border/70">{data.map((item) => <tr key={item.promotor} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 font-semibold">{item.promotor}</td>{item.weeks.map((week) => <td key={week.key} className="px-4 py-3 text-right font-data">{formatNumber(week.canjes)}</td>)}<td className="px-4 py-2"><PromoterMiniTrend data={item.weeks} /></td></tr>)}</tbody>
+      </table>
+    </div>
+  </article>;
+}
+
+function PromoterMiniTrend({ data }: { data: PromotoriaData['weekly'][number]['weeks'] }) {
+  const width = 160;
+  const height = 44;
+  const padding = 7;
+  const maximum = Math.max(1, ...data.map((item) => item.canjes));
+  const points = data.map((item, index) => {
+    const x = padding + index * ((width - padding * 2) / Math.max(1, data.length - 1));
+    const y = height - padding - item.canjes / maximum * (height - padding * 2);
+    return { ...item, x, y };
+  });
+  return <svg viewBox={`0 0 ${width} ${height}`} className="mx-auto h-11 w-40" role="img" aria-label="Tendencia de canjes de las últimas tres semanas">
+    <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="hsl(var(--border))" strokeWidth="1" />
+    <polyline points={points.map((point) => `${point.x},${point.y}`).join(' ')} fill="none" stroke="#4968a0" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    {points.map((point) => <circle key={point.key} cx={point.x} cy={point.y} r="4" fill="#6fcfc2" stroke="#4968a0" strokeWidth="1.5"><title>{`${point.label}: ${formatNumber(point.canjes)} canjes`}</title></circle>)}
+  </svg>;
+}
+
+function PromoterDailyTable({ data, dateRange }: { data: PromotoriaData['daily']; dateRange: PromotoriaData['dateRange'] }) {
+  return <article className="panel mt-6 overflow-hidden rounded-2xl">
+    <div className="border-b border-border p-4 sm:p-5">
+      <h3 className="font-display font-bold">Resumen diario del promotor</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Canjes realizados por día durante los últimos 30 días de la base · {dateRange.from || 'sin fecha'} — {dateRange.to || 'sin fecha'}</p>
+    </div>
+    <div className="scrollbar-thin max-h-[520px] overflow-auto">
+      <table className="w-full min-w-[560px] text-left text-xs">
+        <thead className="sticky top-0 z-10 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Promotor</th><th className="px-4 py-3 text-right">Canjes realizados</th></tr></thead>
+        <tbody className="divide-y divide-border/70">{data.map((item) => <tr key={`${item.promotor}-${item.date}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 whitespace-nowrap">{item.label}</td><td className="px-4 py-3 font-semibold">{item.promotor}</td><td className="px-4 py-3 text-right font-data font-semibold">{formatNumber(item.canjes)}</td></tr>)}</tbody>
       </table>
     </div>
   </article>;
