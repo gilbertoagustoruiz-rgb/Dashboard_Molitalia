@@ -68,8 +68,10 @@ export type CommercialSummary = {
 
 export type MarketDetailSummary = CommercialSummary & {
   ciudad: string;
+  clientes: number;
   canjes: number;
   kilos: number;
+  weeklyTrend: { week: string; units: number }[];
 };
 
 export type MechanicsSummary = CommercialSummary & {
@@ -251,6 +253,14 @@ function sum(rows: SalesRow[], key: keyof SalesRow) {
   return rows.reduce((total, row) => total + Number(row[key] || 0), 0);
 }
 
+function weekStart(value: string) {
+  const date = new Date(`${value}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return '';
+  const daysSinceMonday = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - daysSinceMonday);
+  return date.toISOString().slice(0, 10);
+}
+
 function normalizeMechanicText(value: string) {
   return value.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 }
@@ -315,15 +325,24 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     });
   });
   const brands = [...brandMap.values()].sort((a, b) => b.unidades - a.unidades);
-  const marketDetails = [...groupBy(rows, 'mercado').entries()].map(([name, items]) => ({
-    name,
-    ciudad: [...new Set(items.map((item) => item.provincia).filter(Boolean))].join(', ') || 'Sin dato',
-    ingreso: sum(items, 'ingresoTotal'),
-    unidades: sum(items, 'unidadesTotales'),
-    registros: items.length,
-    canjes: sum(items, 'numeroCanjes'),
-    kilos: sum(items, 'peso'),
-  })).sort((a, b) => b.ingreso - a.ingreso);
+  const marketDetails = [...groupBy(rows, 'mercado').entries()].map(([name, items]) => {
+    const weeklyUnits = new Map<string, number>();
+    items.forEach((item) => {
+      const week = weekStart(item.fecha);
+      if (week) weeklyUnits.set(week, (weeklyUnits.get(week) ?? 0) + item.unidadesTotales);
+    });
+    return {
+      name,
+      ciudad: [...new Set(items.map((item) => item.provincia).filter(Boolean))].join(', ') || 'Sin dato',
+      clientes: new Set(items.map((item) => item.cliente).filter(Boolean)).size,
+      ingreso: sum(items, 'ingresoTotal'),
+      unidades: sum(items, 'unidadesTotales'),
+      registros: items.length,
+      canjes: sum(items, 'numeroCanjes'),
+      kilos: sum(items, 'peso'),
+      weeklyTrend: [...weeklyUnits.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([week, units]) => ({ week, units })),
+    };
+  }).sort((a, b) => b.ingreso - a.ingreso);
   const mechanicGroups = new Map<string, SalesRow[]>();
   MECHANIC_CATALOG.forEach(({ name }) => mechanicGroups.set(name, []));
   rows.forEach((row) => {
