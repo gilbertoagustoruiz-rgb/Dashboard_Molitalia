@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, Check, ChevronDown, CircleAlert, Download, FileSpreadsheet, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, X } from 'lucide-react';
-import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type SalesRow } from '@/lib/sales';
+import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type SalesRow, type TrendChartPoint, type TrendTableRow } from '@/lib/sales';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -23,6 +23,7 @@ const fieldLabels: Record<keyof SalesRow, string> = {
 };
 
 type ChartTooltipProps = { active?: boolean; payload?: Array<{ name?: string; value?: number; color?: string; dataKey?: string }>; label?: string };
+type DashboardView = 'resumen' | 'mercado' | 'kardex' | 'tendencias';
 
 function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
   if (!active || !payload?.length) return null;
@@ -97,7 +98,7 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filters, setFilters] = useState<FilterState>(emptyFilters);
-  const [activeView, setActiveView] = useState<'resumen' | 'mercado' | 'kardex'>('resumen');
+  const [activeView, setActiveView] = useState<DashboardView>('resumen');
   const [mobileNav, setMobileNav] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const loadVersion = useRef(0);
@@ -158,7 +159,7 @@ function Dashboard() {
   const updateFilter = (key: keyof FilterState, value: string) => setFilters((current) => ({ ...current, [key]: value }));
   const applyChartFilter = (key: keyof FilterState, value: string) => updateFilter(key, value);
   const clearFilters = () => setFilters(emptyFilters);
-  const navigateToView = (view: 'resumen' | 'mercado' | 'kardex', target?: string) => {
+  const navigateToView = (view: DashboardView, target?: string) => {
     setActiveView(view);
     setMobileNav(false);
     if (target) window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
@@ -192,6 +193,7 @@ function Dashboard() {
           <button onClick={() => navigateToView('resumen')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${activeView === 'resumen' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><LayoutDashboard className={`h-4 w-4 ${activeView === 'resumen' ? 'text-sidebar-primary' : ''}`} /> Resumen ejecutivo</button>
           <button onClick={() => navigateToView('mercado')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${activeView === 'mercado' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><BarChart3 className={`h-4 w-4 ${activeView === 'mercado' ? 'text-sidebar-primary' : ''}`} /> Detalle de mercado</button>
           <button onClick={() => navigateToView('kardex')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${activeView === 'kardex' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><PackageCheck className={`h-4 w-4 ${activeView === 'kardex' ? 'text-sidebar-primary' : ''}`} /> Kardex promocional</button>
+          <button onClick={() => navigateToView('tendencias')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-colors ${activeView === 'tendencias' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><TrendingUp className={`h-4 w-4 ${activeView === 'tendencias' ? 'text-sidebar-primary' : ''}`} /> Tendencias</button>
         </nav>
         <div className="mt-auto rounded-2xl border border-sidebar-border bg-sidebar-accent/70 p-4">
           <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-sidebar-primary">Fuente activa</p>
@@ -237,7 +239,7 @@ function Dashboard() {
               </section> : <section className="stagger-in">
                 <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(390px,0.7fr)] xl:items-start">
                   <div className="flex flex-col justify-between gap-4">
-                    <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Hoja independiente</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">{activeView === 'mercado' ? 'Detalle de mercado' : 'Kardex promocional'}</h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{activeView === 'mercado' ? 'Ventas por mercado y ciudad con canjes, kilos vendidos y venta en soles.' : 'Movimiento de canjes y degustación por producto.'}</p></div>
+                    <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Hoja independiente</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">{activeView === 'mercado' ? 'Detalle de mercado' : activeView === 'kardex' ? 'Kardex promocional' : 'Tendencias'}</h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{activeView === 'mercado' ? 'Ventas por mercado y ciudad con canjes, kilos vendidos y venta en soles.' : activeView === 'kardex' ? 'Movimiento de canjes y degustación por producto.' : 'Evolución de clientes y canjes realizados por mercado y período.'}</p></div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" /> {fileName} <span className="text-border">•</span> {dateBounds.min || 'sin fecha'} — {dateBounds.max || 'sin fecha'}</div>
                   </div>
                   <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleCount={filteredRows.length} totalCount={rows.length} />
@@ -247,7 +249,9 @@ function Dashboard() {
                 ? <MarketDetailView data={dashboard.marketDetails} onSelect={(name) => applyChartFilter('mercado', name)} />
                 : activeView === 'kardex'
                   ? <KardexView data={dashboard.kardex} applyChartFilter={applyChartFilter} />
-                  : <DashboardCharts dashboard={dashboard} applyChartFilter={applyChartFilter} />}
+                  : activeView === 'tendencias'
+                    ? <TrendsView trends={dashboard.trends} />
+                    : <DashboardCharts dashboard={dashboard} applyChartFilter={applyChartFilter} />}
             </>
           )}
         </div>
@@ -313,6 +317,78 @@ function KardexView({ data, applyChartFilter }: { data: KardexRow[]; applyChartF
     </div>
     <KardexGeneralTable data={data} onSelect={(name) => applyChartFilter('producto', name)} />
   </section>;
+}
+
+function TrendsView({ trends }: { trends: { daily: TrendChartPoint[]; weekly: TrendChartPoint[]; monthly: TrendChartPoint[]; table: TrendTableRow[]; markets: string[] } }) {
+  const [granularity, setGranularity] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
+  const [market, setMarket] = useState('');
+  const selectedMarket = trends.markets.includes(market) ? market : '';
+  const chartData = useMemo(() => trends[granularity].map((point) => {
+    if (!selectedMarket) return point;
+    const marketPoint = point.markets.find((item) => item.name === selectedMarket);
+    return { ...point, clientes: marketPoint?.clientes ?? 0, canjes: marketPoint?.canjes ?? 0 };
+  }), [granularity, selectedMarket, trends]);
+  const periods = [
+    { key: 'daily' as const, label: 'Tendencia diaria' },
+    { key: 'weekly' as const, label: 'Tendencia semanal' },
+    { key: 'monthly' as const, label: 'Tendencia mensual' },
+  ];
+  return <section className="mt-8">
+    <article className="panel overflow-hidden rounded-2xl">
+      <div className="border-b border-border p-4 sm:p-5">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Evolución comercial</p>
+            <h3 className="mt-1 font-display text-xl font-bold">Clientes por mercado y canjes realizados</h3>
+            <p className="mt-1 text-xs text-muted-foreground">Compara clientes únicos y canjes realizados a lo largo del tiempo.</p>
+          </div>
+          <label className="min-w-[220px]">
+            <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Mercado</span>
+            <span className="relative block">
+              <select value={selectedMarket} onChange={(event) => setMarket(event.target.value)} className="h-10 w-full appearance-none rounded-lg border border-input bg-background px-3 pr-8 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15">
+                <option value="">Todos los mercados</option>
+                {trends.markets.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-3 h-4 w-4 text-muted-foreground" />
+            </span>
+          </label>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {periods.map((period) => <button key={period.key} type="button" onClick={() => setGranularity(period.key)} className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors ${granularity === period.key ? 'bg-primary text-primary-foreground' : 'border border-border bg-card text-muted-foreground hover:border-primary hover:text-primary'}`}>{period.label}</button>)}
+        </div>
+      </div>
+      <div className="h-[390px] w-full p-3 sm:p-5">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={chartData} margin={{ top: 16, right: 18, left: 0, bottom: 12 }}>
+            <CartesianGrid className="chart-grid" vertical={false} />
+            <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} minTickGap={24} />
+            <YAxis yAxisId="clientes" axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} />
+            <YAxis yAxisId="canjes" orientation="right" axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} />
+            <Tooltip content={<ChartTooltip />} />
+            <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px' }} />
+            <Line yAxisId="clientes" type="monotone" dataKey="clientes" name="Clientes" stroke="#4968a0" strokeWidth={3} dot={{ r: 3, fill: '#4968a0' }} activeDot={{ r: 5 }} />
+            <Line yAxisId="canjes" type="monotone" dataKey="canjes" name="Canjes realizados" stroke="#ee8062" strokeWidth={3} dot={{ r: 3, fill: '#ee8062' }} activeDot={{ r: 5 }} />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </article>
+    <TrendComparisonTable data={trends.table} />
+  </section>;
+}
+
+function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
+  return <article className="panel mt-6 overflow-hidden rounded-2xl">
+    <div className="border-b border-border p-4 sm:p-5">
+      <h3 className="font-display font-bold">Comparativo semanal de canjes</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Canjes realizados por región y ciudad frente a la semana anterior</p>
+    </div>
+    <div className="scrollbar-thin overflow-x-auto">
+      <table className="w-full min-w-[920px] text-left text-xs">
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Nombre de mes</th><th className="px-4 py-3">Región</th><th className="px-4 py-3">Semana</th><th className="px-4 py-3">Ciudad</th><th className="px-4 py-3 text-right">Total de canjes</th><th className="px-4 py-3 text-right">Semana anterior</th><th className="px-4 py-3 text-right">Variación semanal</th></tr></thead>
+        <tbody className="divide-y divide-border/70">{data.map((item, index) => <tr key={`${item.region}-${item.ciudad}-${item.semana}-${index}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 font-semibold capitalize">{item.mes}</td><td className="px-4 py-3">{item.region}</td><td className="px-4 py-3 whitespace-nowrap">{item.semana}</td><td className="px-4 py-3">{item.ciudad}</td><td className="px-4 py-3 text-right font-data font-semibold">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.semanaAnterior)}</td><td className={`px-4 py-3 text-right font-data font-bold ${item.variacionSemanal === null ? 'text-muted-foreground' : item.variacionSemanal >= 0 ? 'text-primary' : 'text-destructive'}`}>{item.variacionSemanal === null ? '—' : `${item.variacionSemanal > 0 ? '+' : ''}${formatNumber(item.variacionSemanal, 1)}%`}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </article>;
 }
 
 function MechanicsPanel({ data, onSelect }: { data: MechanicsSummary[]; onSelect: (name: string) => void }) {
