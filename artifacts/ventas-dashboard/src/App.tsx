@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { ClerkProvider, SignIn, SignUp, Show, UserButton, useClerk, useUser } from '@clerk/react';
+import { publishableKeyFromHost } from '@clerk/react/internal';
+import { shadcn } from '@clerk/themes';
 import * as XLSX from 'xlsx';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, Check, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
@@ -8,9 +11,74 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
-import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
+import { Link, Redirect, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 
 const queryClient = new QueryClient();
+const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
+const clerkPubKey = publishableKeyFromHost(
+  window.location.hostname,
+  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
+);
+const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+
+function stripBase(path: string): string {
+  return basePath && path.startsWith(basePath)
+    ? path.slice(basePath.length) || '/'
+    : path;
+}
+
+if (!clerkPubKey) {
+  throw new Error('Falta VITE_CLERK_PUBLISHABLE_KEY.');
+}
+
+const clerkAppearance = {
+  theme: shadcn,
+  cssLayerName: 'clerk',
+  options: {
+    logoPlacement: 'inside' as const,
+    logoLinkUrl: basePath || '/',
+    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+  },
+  variables: {
+    colorPrimary: '#42b9ab',
+    colorForeground: '#233142',
+    colorMutedForeground: '#64748b',
+    colorDanger: '#dc2626',
+    colorBackground: '#ffffff',
+    colorInput: '#f8fafc',
+    colorInputForeground: '#233142',
+    colorNeutral: '#d8e0e8',
+    fontFamily: '"DM Sans", sans-serif',
+    borderRadius: '0.85rem',
+  },
+  elements: {
+    rootBox: 'w-full flex justify-center',
+    cardBox: 'bg-white rounded-2xl w-[440px] max-w-full overflow-hidden shadow-xl border border-border',
+    card: '!shadow-none !border-0 !bg-transparent !rounded-none',
+    footer: '!shadow-none !border-0 !bg-transparent !rounded-none',
+    headerTitle: 'text-foreground font-display font-bold',
+    headerSubtitle: 'text-muted-foreground',
+    socialButtonsBlockButtonText: 'text-foreground font-semibold',
+    formFieldLabel: 'text-foreground font-semibold',
+    footerActionLink: 'text-primary font-bold',
+    footerActionText: 'text-muted-foreground',
+    dividerText: 'text-muted-foreground',
+    identityPreviewEditButton: 'text-primary',
+    formFieldSuccessText: 'text-primary',
+    alertText: 'text-destructive',
+    logoBox: 'h-14',
+    logoImage: 'max-h-12',
+    socialButtonsBlockButton: 'border-border bg-white hover:bg-secondary',
+    formButtonPrimary: 'bg-primary text-primary-foreground hover:bg-primary/90',
+    formFieldInput: 'border-border bg-secondary/40 text-foreground',
+    footerAction: 'bg-secondary/35',
+    dividerLine: 'bg-border',
+    alert: 'border-destructive/20 bg-destructive/5',
+    otpCodeFieldInput: 'border-border text-foreground',
+    formFieldRow: 'text-foreground',
+    main: 'gap-5',
+  },
+};
 
 type ExportRow = Record<string, unknown>;
 
@@ -117,6 +185,9 @@ function EmptyFiltered({ onClear }: { onClear: () => void }) {
 }
 
 function Dashboard() {
+  const { user } = useUser();
+  const isAdmin = user?.publicMetadata?.role === 'admin';
+  const accessLabel = isAdmin ? 'Administrador' : 'Cliente';
   const [rows, setRows] = useState<SalesRow[]>([]);
   const [fileName, setFileName] = useState('ventas-base.xlsx');
   const [loading, setLoading] = useState(true);
@@ -189,6 +260,10 @@ function Dashboard() {
     if (target) window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
   };
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    if (!isAdmin) {
+      setError('Tu acceso de Cliente no permite cargar ni reemplazar la base Excel.');
+      return;
+    }
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
@@ -216,7 +291,7 @@ function Dashboard() {
           <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-sidebar-primary">Fuente activa</p>
           <p className="mt-2 truncate text-xs font-medium text-sidebar-foreground">{fileName}</p>
           <p className="mt-1 text-[11px] leading-relaxed text-sidebar-foreground/55">Datos procesados localmente en tu navegador.</p>
-          <button onClick={() => fileInputRef.current?.click()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-sidebar-border px-3 py-2 text-xs font-semibold transition-colors hover:bg-sidebar"><Upload className="h-3.5 w-3.5" /> Reemplazar base</button>
+          {isAdmin && <button onClick={() => fileInputRef.current?.click()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-sidebar-border px-3 py-2 text-xs font-semibold transition-colors hover:bg-sidebar"><Upload className="h-3.5 w-3.5" /> Reemplazar base</button>}
         </div>
       </aside>
       {mobileNav && <button aria-label="Cerrar menú" onClick={() => setMobileNav(false)} className="fixed inset-0 z-30 bg-foreground/30 lg:hidden" />}
@@ -228,14 +303,18 @@ function Dashboard() {
               <div><p className="text-xs font-semibold text-muted-foreground">Power BI · Reporte de campaña</p><h1 className="mt-0.5 font-display text-xl font-bold tracking-tight sm:text-2xl">Control comercial de panetones</h1></div>
             </div>
             <div className="flex items-center gap-2">
-              <input ref={fileInputRef} type="file" accept=".xlsx,.xls" onChange={handleFile} className="hidden" />
-              <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary hover:text-primary"><Upload className="h-3.5 w-3.5" /><span className="hidden sm:inline">Cargar Excel</span></button>
+              <span className="hidden rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary sm:inline">{accessLabel}</span>
+              {isAdmin && <>
+                <input ref={fileInputRef} type="file" accept=".xlsx,.xls" onChange={handleFile} className="hidden" />
+                <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary hover:text-primary"><Upload className="h-3.5 w-3.5" /><span className="hidden sm:inline">Cargar Excel</span></button>
+              </>}
+              <UserButton />
             </div>
           </div>
         </header>
         <div className="mx-auto max-w-[1500px] px-4 py-6 sm:px-7 lg:px-10 lg:py-8">
           {error && <div className="mb-5 flex items-start gap-3 rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-3 text-sm text-destructive"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /><div className="flex-1"><p className="font-bold">No pudimos actualizar la base</p><p className="mt-0.5 text-xs text-destructive/80">{error}</p></div><button aria-label="Cerrar error" onClick={() => setError('')}><X className="h-4 w-4" /></button></div>}
-          {loading ? <LoadingState /> : rows.length === 0 ? <NoDataState onLoad={() => fileInputRef.current?.click()} /> : (
+          {loading ? <LoadingState /> : rows.length === 0 ? <NoDataState canManageData={isAdmin} onLoad={() => fileInputRef.current?.click()} /> : (
             <>
               {activeView === 'resumen' ? <section id="resumen" className="stagger-in">
                 <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(390px,0.7fr)] xl:items-start">
@@ -708,16 +787,86 @@ function LoadingState() {
   return <div className="space-y-5"><div className="h-36 animate-pulse rounded-2xl bg-muted" /><div className="grid grid-cols-1 gap-3 sm:grid-cols-4">{[1, 2, 3, 4].map((item) => <div key={item} className="h-36 animate-pulse rounded-2xl bg-muted" />)}</div><div className="h-[420px] animate-pulse rounded-2xl bg-muted" /></div>;
 }
 
-function NoDataState({ onLoad }: { onLoad: () => void }) {
-  return <div className="flex min-h-[60vh] flex-col items-center justify-center text-center"><div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-primary"><FileSpreadsheet className="h-7 w-7" /></div><h2 className="font-display text-2xl font-bold">Tu tablero está listo para una base</h2><p className="mt-2 max-w-md text-sm text-muted-foreground">Carga un Excel con las columnas de ventas para convertirlo en señales accionables. Todo el procesamiento ocurre en este navegador.</p><button onClick={onLoad} className="mt-6 flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:-translate-y-0.5"><Upload className="h-4 w-4" /> Cargar archivo Excel</button></div>;
+function NoDataState({ onLoad, canManageData }: { onLoad: () => void; canManageData: boolean }) {
+  return <div className="flex min-h-[60vh] flex-col items-center justify-center text-center"><div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-primary"><FileSpreadsheet className="h-7 w-7" /></div><h2 className="font-display text-2xl font-bold">{canManageData ? 'Tu tablero está listo para una base' : 'La base todavía no está disponible'}</h2><p className="mt-2 max-w-md text-sm text-muted-foreground">{canManageData ? 'Carga un Excel con las columnas de ventas para convertirlo en señales accionables. Todo el procesamiento ocurre en este navegador.' : 'Solicita a un Administrador que cargue la base Excel para visualizar el reporte.'}</p>{canManageData && <button onClick={onLoad} className="mt-6 flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:-translate-y-0.5"><Upload className="h-4 w-4" /> Cargar archivo Excel</button>}</div>;
 }
 
-function Router() {
-  return <Switch><Route path="/" component={Dashboard} /><Route component={NotFound} /></Switch>;
+function LandingPage() {
+  return <div className="flex min-h-[100dvh] items-center justify-center bg-background px-5 py-10">
+    <div className="grid w-full max-w-5xl overflow-hidden rounded-[28px] border border-border bg-card shadow-2xl lg:grid-cols-[1.05fr_0.95fr]">
+      <div className="bg-sidebar p-8 text-sidebar-foreground sm:p-12">
+        <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground"><TrendingUp className="h-5 w-5" /></div><div><p className="font-display text-xl font-bold">Pulso</p><p className="text-[10px] uppercase tracking-[0.2em] opacity-55">comercial</p></div></div>
+        <p className="mt-16 text-[10px] font-bold uppercase tracking-[0.22em] text-sidebar-primary">Reporte ejecutivo</p>
+        <h1 className="mt-3 max-w-lg font-display text-4xl font-bold tracking-[-0.04em] sm:text-5xl">Decisiones comerciales en una sola vista.</h1>
+        <p className="mt-5 max-w-lg text-sm leading-7 text-sidebar-foreground/65">Consulta ventas, mercados, stock, tendencias y desempeño de promotoria con acceso protegido.</p>
+      </div>
+      <div className="flex flex-col justify-center p-8 sm:p-12">
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Acceso seguro</p>
+        <h2 className="mt-2 font-display text-3xl font-bold">Ingresa al dashboard</h2>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">El acceso Cliente permite consultar y descargar reportes. El Administrador también puede cargar o reemplazar la base Excel.</p>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row"><Link href="/sign-in" className="rounded-xl bg-primary px-5 py-3 text-center text-sm font-bold text-primary-foreground hover:bg-primary/90">Iniciar sesión</Link><Link href="/sign-up" className="rounded-xl border border-border bg-card px-5 py-3 text-center text-sm font-bold hover:border-primary hover:text-primary">Crear acceso</Link></div>
+      </div>
+    </div>
+  </div>;
+}
+
+function SignInPage() {
+  return <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10"><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></div>;
+}
+
+function SignUpPage() {
+  return <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10"><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /></div>;
+}
+
+function HomeRoute() {
+  return <><Show when="signed-in"><Redirect to="/dashboard" /></Show><Show when="signed-out"><LandingPage /></Show></>;
+}
+
+function DashboardRoute() {
+  return <><Show when="signed-in"><Dashboard /></Show><Show when="signed-out"><Redirect to="/" /></Show></>;
+}
+
+function ClerkCacheInvalidator() {
+  const { addListener } = useClerk();
+  const previousUserId = useRef<string | null | undefined>(undefined);
+  useEffect(() => addListener(({ user }) => {
+    const userId = user?.id ?? null;
+    if (previousUserId.current !== undefined && previousUserId.current !== userId) queryClient.clear();
+    previousUserId.current = userId;
+  }), [addListener]);
+  return null;
+}
+
+function ClerkProviderWithRoutes() {
+  const [, setLocation] = useLocation();
+  return <ClerkProvider
+    publishableKey={clerkPubKey}
+    proxyUrl={clerkProxyUrl}
+    appearance={clerkAppearance}
+    signInUrl={`${basePath}/sign-in`}
+    signUpUrl={`${basePath}/sign-up`}
+    localization={{
+      signIn: { start: { title: 'Bienvenido nuevamente', subtitle: 'Inicia sesión para acceder al reporte' } },
+      signUp: { start: { title: 'Crea tu acceso', subtitle: 'Regístrate para consultar el dashboard' } },
+    }}
+    routerPush={(to) => setLocation(stripBase(to))}
+    routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
+  >
+    <ClerkCacheInvalidator />
+    <ErrorBoundary>
+      <Switch>
+        <Route path="/" component={HomeRoute} />
+        <Route path="/sign-in/*?" component={SignInPage} />
+        <Route path="/sign-up/*?" component={SignUpPage} />
+        <Route path="/dashboard" component={DashboardRoute} />
+        <Route component={NotFound} />
+      </Switch>
+    </ErrorBoundary>
+  </ClerkProvider>;
 }
 
 function App() {
-  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}><ErrorBoundary><Router /></ErrorBoundary></WouterRouter><Toaster /></TooltipProvider></QueryClientProvider>;
+  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={basePath}><ClerkProviderWithRoutes /></WouterRouter><Toaster /></TooltipProvider></QueryClientProvider>;
 }
 
 export default App;
