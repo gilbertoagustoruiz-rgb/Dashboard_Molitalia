@@ -66,6 +66,11 @@ export type CommercialSummary = {
   registros: number;
 };
 
+export type MarketDetailSummary = CommercialSummary & {
+  canjes: number;
+  kilos: number;
+};
+
 export type MechanicsSummary = CommercialSummary & {
   canjes: number;
   canjesRealizados: number;
@@ -109,6 +114,7 @@ export type DashboardData = {
   brands: CommercialSummary[];
   regions: CommercialSummary[];
   markets: CommercialSummary[];
+  marketDetails: MarketDetailSummary[];
   cities: CommercialSummary[];
   departments: { name: string; ingreso: number; registros: number }[];
   promoters: { name: string; ingreso: number; unidades: number; registros: number }[];
@@ -308,6 +314,14 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     });
   });
   const brands = [...brandMap.values()].sort((a, b) => b.unidades - a.unidades);
+  const marketDetails = [...groupBy(rows, 'mercado').entries()].map(([name, items]) => ({
+    name,
+    ingreso: sum(items, 'ingresoTotal'),
+    unidades: sum(items, 'unidadesTotales'),
+    registros: items.length,
+    canjes: sum(items, 'numeroCanjes'),
+    kilos: sum(items, 'peso'),
+  })).sort((a, b) => b.ingreso - a.ingreso);
   const mechanicGroups = new Map<string, SalesRow[]>();
   MECHANIC_CATALOG.forEach(({ name }) => mechanicGroups.set(name, []));
   rows.forEach((row) => {
@@ -356,6 +370,7 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     brands,
     regions: aggregate('region'),
     markets: aggregate('mercado'),
+    marketDetails,
     cities: aggregate('provincia'),
     departments: aggregate('departamento'),
     promoters: aggregate('promotor'),
