@@ -277,7 +277,7 @@ function Dashboard() {
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-[250px] flex-col bg-sidebar px-4 py-5 text-sidebar-foreground transition-transform duration-200 lg:translate-x-0 ${mobileNav ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex items-center gap-3 px-3">
           <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground"><TrendingUp className="h-5 w-5" /><span className="absolute -bottom-1 -right-1 h-2.5 w-2.5 rounded-full border-2 border-sidebar bg-accent" /></div>
-          <div><p className="font-display text-lg font-bold tracking-tight">Pulso</p><p className="text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/55">comercial</p></div>
+          <div><p className="font-display text-lg font-bold tracking-tight">BELOW TRADE</p><p className="text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/55">comercial</p></div>
         </div>
         <div className="mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-sidebar-foreground/40">Centro de decisiones</div>
         <nav className="mt-3 space-y-1">
@@ -795,16 +795,14 @@ function LandingPage() {
   return <div className="flex min-h-[100dvh] items-center justify-center bg-background px-5 py-10">
     <div className="grid w-full max-w-5xl overflow-hidden rounded-[28px] border border-border bg-card shadow-2xl lg:grid-cols-[1.05fr_0.95fr]">
       <div className="bg-sidebar p-8 text-sidebar-foreground sm:p-12">
-        <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground"><TrendingUp className="h-5 w-5" /></div><div><p className="font-display text-xl font-bold">Pulso</p><p className="text-[10px] uppercase tracking-[0.2em] opacity-55">comercial</p></div></div>
+        <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground"><TrendingUp className="h-5 w-5" /></div><div><p className="font-display text-xl font-bold">BELOW TRADE</p><p className="text-[10px] uppercase tracking-[0.2em] opacity-55">comercial</p></div></div>
         <p className="mt-16 text-[10px] font-bold uppercase tracking-[0.22em] text-sidebar-primary">Reporte ejecutivo</p>
         <h1 className="mt-3 max-w-lg font-display text-4xl font-bold tracking-[-0.04em] sm:text-5xl">Decisiones comerciales en una sola vista.</h1>
         <p className="mt-5 max-w-lg text-sm leading-7 text-sidebar-foreground/65">Consulta ventas, mercados, stock, tendencias y desempeño de promotoria con acceso protegido.</p>
       </div>
       <div className="flex flex-col justify-center p-8 sm:p-12">
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Acceso seguro</p>
         <h2 className="mt-2 font-display text-3xl font-bold">Ingresa al dashboard</h2>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">El acceso Cliente permite consultar y descargar reportes. El Administrador también puede cargar o reemplazar la base Excel.</p>
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row"><Link href="/sign-in" className="rounded-xl bg-primary px-5 py-3 text-center text-sm font-bold text-primary-foreground hover:bg-primary/90">Iniciar sesión</Link><Link href="/sign-up" className="rounded-xl border border-border bg-card px-5 py-3 text-center text-sm font-bold hover:border-primary hover:text-primary">Crear acceso</Link></div>
+        <div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href="/sign-in" className="rounded-xl bg-primary px-5 py-3 text-center text-sm font-bold text-primary-foreground hover:bg-primary/90">Iniciar sesión</Link><Link href="/sign-up" className="rounded-xl border border-border bg-card px-5 py-3 text-center text-sm font-bold hover:border-primary hover:text-primary">Crear acceso</Link></div>
       </div>
     </div>
   </div>;
