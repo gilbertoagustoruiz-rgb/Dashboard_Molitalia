@@ -288,7 +288,7 @@ export function parseWorkbook(data: ArrayBuffer): SalesRow[] {
   const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
   if (!firstSheet) throw new Error('El archivo no contiene una primera hoja utilizable.');
   const matrix = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, { header: 1, defval: '' });
-  if (!matrix.length || !matrix[0]?.length) throw new Error('La hoja está vacía. Carga una base con encabezados y registros.');
+  if (!matrix.length || !matrix[0]?.length) throw new Error('La hoja está vacía. Carga una base con encabezados y unidades vendidas.');
   const sourceHeaders = matrix[0].map(cleanKey);
   const indexes = headers.map((header) => {
     const aliases = [cleanKey(header), ...(headerAliases[header] ?? []).map(cleanKey)];
