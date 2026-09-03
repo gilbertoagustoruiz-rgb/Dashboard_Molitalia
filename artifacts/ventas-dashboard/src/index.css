@@ -463,4 +463,21 @@
   svg {
     max-width: 100% !important;
   }
+
+  body[data-print-target='element'] > #root {
+    display: none !important;
+  }
+
+  #print-export-root {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  #print-export-root .no-print {
+    display: none !important;
+  }
+}
+
+#print-export-root {
+  display: none;
 }
