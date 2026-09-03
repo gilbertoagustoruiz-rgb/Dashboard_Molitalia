@@ -131,6 +131,34 @@ export type RegionalStockSummary = {
   stockFinal: number;
 };
 
+export type PromoterMonthlyRow = {
+  promotor: string;
+  mes: string;
+  venta: number;
+  unidades: number;
+  kilos: number;
+};
+
+export type PromoterWeeklyRow = {
+  promotor: string;
+  weeks: { key: string; label: string; canjes: number }[];
+};
+
+export type PromoterDailyRow = {
+  promotor: string;
+  date: string;
+  label: string;
+  canjes: number;
+};
+
+export type PromotoriaData = {
+  monthly: PromoterMonthlyRow[];
+  weekly: PromoterWeeklyRow[];
+  daily: PromoterDailyRow[];
+  topPromoters: { promotor: string; canjes: number }[];
+  dateRange: { from: string; to: string };
+};
+
 export type DashboardData = {
   rows: SalesRow[];
   metrics: {
@@ -158,6 +186,7 @@ export type DashboardData = {
   stock: { name: string; entregado: number; utilizado: number; restante: number }[];
   kardex: KardexRow[];
   regionalStock: RegionalStockSummary[];
+  promotoria: PromotoriaData;
   trends: {
     daily: TrendChartPoint[];
     weekly: TrendChartPoint[];
@@ -498,6 +527,50 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     table: trendsTable,
     markets: [...new Set(rows.map((row) => row.mercado).filter(Boolean))].sort(),
   };
+  const promoterNames = [...new Set(rows.map((row) => row.promotor || 'Sin dato'))].sort();
+  const monthlyPromoterMap = new Map<string, SalesRow[]>();
+  rows.forEach((row) => {
+    const key = `${row.promotor || 'Sin dato'}|${monthKey(row.fecha)}`;
+    monthlyPromoterMap.set(key, [...(monthlyPromoterMap.get(key) ?? []), row]);
+  });
+  const promoterMonthly = [...monthlyPromoterMap.entries()].map(([key, items]) => {
+    const separator = key.lastIndexOf('|');
+    const promotor = key.slice(0, separator);
+    const month = key.slice(separator + 1);
+    return { promotor, mes: periodLabel(month, 'monthly'), venta: sum(items, 'ingresoTotal'), unidades: sum(items, 'unidadesTotales'), kilos: sum(items, 'peso'), month };
+  }).sort((left, right) => right.month.localeCompare(left.month) || left.promotor.localeCompare(right.promotor)).map(({ month: _month, ...row }) => row);
+  const latestDate = [...new Set(rows.map((row) => row.fecha).filter(Boolean))].sort().at(-1) ?? '';
+  const latestWeek = latestDate ? weekStart(latestDate) : '';
+  const recentWeekKeys = latestWeek ? [addDays(latestWeek, -14), addDays(latestWeek, -7), latestWeek] : [];
+  const promoterWeeklyMap = new Map<string, number>();
+  rows.forEach((row) => {
+    const week = weekStart(row.fecha);
+    if (!week || !recentWeekKeys.includes(week)) return;
+    const key = `${row.promotor || 'Sin dato'}|${week}`;
+    promoterWeeklyMap.set(key, (promoterWeeklyMap.get(key) ?? 0) + row.canjesRealizados);
+  });
+  const promoterWeekly = promoterNames.map((promotor) => ({
+    promotor,
+    weeks: recentWeekKeys.map((week) => ({ key: week, label: periodLabel(week, 'weekly'), canjes: promoterWeeklyMap.get(`${promotor}|${week}`) ?? 0 })),
+  }));
+  const dailyPromoterMap = new Map<string, number>();
+  const dailyStart = latestDate ? addDays(latestDate, -29) : '';
+  rows.forEach((row) => {
+    if (!row.fecha || (dailyStart && row.fecha < dailyStart) || (latestDate && row.fecha > latestDate)) return;
+    const key = `${row.promotor || 'Sin dato'}|${row.fecha}`;
+    dailyPromoterMap.set(key, (dailyPromoterMap.get(key) ?? 0) + row.canjesRealizados);
+  });
+  const promoterDaily = [...dailyPromoterMap.entries()].map(([key, canjes]) => {
+    const separator = key.lastIndexOf('|');
+    const promotor = key.slice(0, separator);
+    const date = key.slice(separator + 1);
+    return { promotor, date, label: periodLabel(date, 'daily'), canjes };
+  }).sort((left, right) => right.date.localeCompare(left.date) || left.promotor.localeCompare(right.promotor));
+  const topPromoters = promoterNames.map((promotor) => ({
+    promotor,
+    canjes: sum(rows.filter((row) => (row.promotor || 'Sin dato') === promotor), 'canjesRealizados'),
+  })).sort((left, right) => right.canjes - left.canjes).slice(0, 5);
+  const promotoria = { monthly: promoterMonthly, weekly: promoterWeekly, daily: promoterDaily, topPromoters, dateRange: { from: dailyStart, to: latestDate } };
   return {
     rows,
     metrics: {
@@ -525,6 +598,7 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     stock,
     kardex,
     regionalStock,
+    promotoria,
     trends,
   };
 }
