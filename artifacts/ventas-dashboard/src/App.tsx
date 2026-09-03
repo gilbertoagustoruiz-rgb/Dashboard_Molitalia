@@ -267,7 +267,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
               </section> : <section>
                 <div className="flex flex-col gap-6">
                   <div className="flex flex-col justify-between gap-4">
-                    <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Hoja independiente</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">{activeView === 'mercado' ? 'Detalle de mercado' : activeView === 'kardex' ? 'Kardex promocional' : activeView === 'tendencias' ? 'Tendencias' : 'Promotoria'}</h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{activeView === 'mercado' ? 'Ventas por mercado y ciudad con canjes, kilos vendidos y venta en soles.' : activeView === 'kardex' ? 'Movimiento de canjes y degustación por producto.' : activeView === 'tendencias' ? 'Evolución de clientes y canjes realizados por mercado y período.' : 'Desempeño mensual, semanal y diario de promotores y embajadores.'}</p></div>
+                    <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Hoja independiente</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">{activeView === 'mercado' ? 'Detalle de mercado' : activeView === 'kardex' ? 'Kardex promocional' : activeView === 'tendencias' ? 'Tendencias' : 'Promotoria'}</h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{activeView === 'mercado' ? 'Ventas por mercado y ciudad con canjes, kilos vendidos y venta en soles.' : activeView === 'kardex' ? 'Movimiento de canjes y degustación por producto.' : activeView === 'tendencias' ? 'Evolución de clientes y unidades de canje entregadas por mercado y período.' : 'Desempeño mensual, semanal y diario de promotores y embajadores.'}</p></div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" /> {fileName} <span className="text-border">•</span> {dateBounds.min || 'sin fecha'} — {dateBounds.max || 'sin fecha'}</div>
                   </div>
                    <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} isOpen={filterPanelOpen} onToggle={() => setFilterPanelOpen((current) => !current)} />
@@ -361,7 +361,7 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
 
 function KardexView({ data, regionalStock, applyChartFilter }: { data: KardexRow[]; regionalStock: RegionalStockSummary[]; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   return <section className="mt-8">
-    <SectionTitle eyebrow="Hoja independiente" title="Kardex de canjes y degustación por producto" aside={<span className="text-xs text-muted-foreground">Entregado, utilizado y saldo según los filtros activos</span>} />
+    <SectionTitle eyebrow="Hoja independiente" title="Kardex de canjes y degustación por producto" aside={<span className="text-xs text-muted-foreground">Unidades entregadas, utilizadas y saldo según los filtros activos</span>} />
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <KardexPanel title="Canjes por producto" data={data} kind="canjes" onSelect={(name) => applyChartFilter('producto', name)} />
       <KardexPanel title="Degustación por producto" data={data} kind="degustacion" onSelect={(name) => applyChartFilter('producto', name)} />
@@ -391,8 +391,8 @@ function TrendsView({ trends }: { trends: { daily: TrendChartPoint[]; weekly: Tr
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Evolución comercial</p>
-            <h3 className="mt-1 font-display text-xl font-bold">Clientes por mercado y canjes realizados</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Compara clientes únicos y canjes realizados a lo largo del tiempo.</p>
+            <h3 className="mt-1 font-display text-xl font-bold">Clientes por mercado y unidades entregadas</h3>
+            <p className="mt-1 text-xs text-muted-foreground">Compara clientes únicos y unidades de canje entregadas a lo largo del tiempo.</p>
           </div>
           <div className="flex flex-col items-end gap-2">
           <ElementExportActions targetId="tendencias-grafico" fileName={`tendencia-${granularity}`} rows={chartData.map(({ markets: _markets, ...item }) => item)} />
@@ -421,7 +421,7 @@ function TrendsView({ trends }: { trends: { daily: TrendChartPoint[]; weekly: Tr
             <Tooltip content={<ChartTooltip />} />
             <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px' }} />
             <Line yAxisId="clientes" type="monotone" dataKey="clientes" name="Clientes" stroke="#4968a0" strokeWidth={3} dot={{ r: 3, fill: '#4968a0' }} activeDot={{ r: 5 }} />
-            <Line yAxisId="canjes" type="monotone" dataKey="canjes" name="Canjes realizados" stroke="#ee8062" strokeWidth={3} dot={{ r: 3, fill: '#ee8062' }} activeDot={{ r: 5 }} />
+            <Line yAxisId="canjes" type="monotone" dataKey="canjes" name="Unidades de canje entregadas" stroke="#ee8062" strokeWidth={3} dot={{ r: 3, fill: '#ee8062' }} activeDot={{ r: 5 }} />
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -434,7 +434,7 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
   return <article className="panel mt-6 overflow-hidden rounded-2xl" data-export-id="tendencias-comparativo">
     <div className="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
       <div><h3 className="font-display font-bold">Comparativo semanal de canjes</h3>
-      <p className="mt-1 text-xs text-muted-foreground">Canjes realizados por región y ciudad frente a la semana anterior</p></div>
+      <p className="mt-1 text-xs text-muted-foreground">Unidades de canje entregadas por región y ciudad frente a la semana anterior</p></div>
       <ElementExportActions targetId="tendencias-comparativo" fileName="comparativo-semanal-canjes" rows={data} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
@@ -460,7 +460,7 @@ function TopPromotersChart({ data, onSelect }: { data: PromotoriaData['topPromot
   return <article className="panel overflow-hidden rounded-2xl" data-export-id="promotoria-top-promotores">
     <div className="p-4 pb-1 sm:p-5 sm:pb-1">
       <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">Top 5 promotores por canjes</h3>
-      <p className="mt-1 text-xs text-muted-foreground">Promotores con mayor cantidad de canjes realizados</p></div>
+      <p className="mt-1 text-xs text-muted-foreground">Promotores con mayor cantidad de unidades de canje entregadas</p></div>
       <ElementExportActions targetId="promotoria-top-promotores" fileName="top-promotores-canjes" rows={data} /></div>
       <div className="h-[320px] w-full">
         <ResponsiveContainer width="100%" height="100%">
@@ -469,7 +469,7 @@ function TopPromotersChart({ data, onSelect }: { data: PromotoriaData['topPromot
             <XAxis type="number" axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} />
             <YAxis type="category" dataKey="promotor" axisLine={false} tickLine={false} width={150} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
             <Tooltip content={<ChartTooltip />} />
-            <Bar dataKey="canjes" name="Canjes realizados" fill="#6fcfc2" radius={[0, 6, 6, 0]} maxBarSize={38} cursor="pointer" />
+            <Bar dataKey="canjes" name="Unidades de canje entregadas" fill="#6fcfc2" radius={[0, 6, 6, 0]} maxBarSize={38} cursor="pointer" />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -499,7 +499,7 @@ function PromoterWeeklyTable({ data }: { data: PromotoriaData['weekly'] }) {
   return <article className="panel mt-6 overflow-hidden rounded-2xl" data-export-id="promotoria-semanal">
     <div className="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
       <div><h3 className="font-display font-bold">Detalle semanal por embajador</h3>
-      <p className="mt-1 text-xs text-muted-foreground">Canjes realizados y tendencia lineal de las tres últimas semanas</p></div>
+      <p className="mt-1 text-xs text-muted-foreground">Unidades de canje entregadas y tendencia lineal de las tres últimas semanas</p></div>
       <ElementExportActions targetId="promotoria-semanal" fileName="promotores-semanal" rows={exportRows} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
@@ -565,7 +565,7 @@ function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['
 }
 
 function MechanicsPanel({ data, onSelect }: { data: MechanicsSummary[]; onSelect: (name: string) => void }) {
-  return <article className="panel overflow-hidden rounded-2xl" data-export-id="resumen-mecanicas" data-chart-title="Resultados por mecánica" data-chart-data-count={data.length}><div className="p-4 pb-1 sm:p-5 sm:pb-1"><div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">Resultados por mecánica</h3><p className="mt-1 text-xs text-muted-foreground">Canjes agrupados por combinación promocional</p></div><ElementExportActions targetId="resumen-mecanicas" fileName="resultados-mecanicas" rows={data.map(({ registros: _registros, ...item }) => item)} /></div><div className="h-[250px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 18, right: 10, left: 0, bottom: 20 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} tickFormatter={(value) => String(value).split(' + ')[0]} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="canjes" name="Canjes" fill="#4968a0" radius={[5, 5, 0, 0]} maxBarSize={52} cursor="pointer" /></BarChart></ResponsiveContainer></div></div><div className="scrollbar-thin overflow-x-auto border-t border-border"><table className="w-full min-w-[720px] text-left text-xs"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Mecánica</th><th className="px-4 py-3 text-right">Canjes</th><th className="px-4 py-3 text-right">Realizados</th><th className="px-4 py-3 text-right">Unidades Vendidas</th></tr></thead><tbody className="divide-y divide-border/70">{data.map((item) => <tr key={item.name}><td className="px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.canjes)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.unidades)}</td></tr>)}</tbody></table></div></article>;
+  return <article className="panel overflow-hidden rounded-2xl" data-export-id="resumen-mecanicas" data-chart-title="Resultados por mecánica" data-chart-data-count={data.length}><div className="p-4 pb-1 sm:p-5 sm:pb-1"><div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">Resultados por mecánica</h3><p className="mt-1 text-xs text-muted-foreground">Canjes registrados y unidades de canje entregadas por combinación promocional</p></div><ElementExportActions targetId="resumen-mecanicas" fileName="resultados-mecanicas" rows={data.map(({ registros: _registros, ...item }) => item)} /></div><div className="h-[250px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 18, right: 10, left: 0, bottom: 20 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} tickFormatter={(value) => String(value).split(' + ')[0]} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="canjes" name="Canjes registrados" fill="#4968a0" radius={[5, 5, 0, 0]} maxBarSize={52} cursor="pointer" /></BarChart></ResponsiveContainer></div></div><div className="scrollbar-thin overflow-x-auto border-t border-border"><table className="w-full min-w-[720px] text-left text-xs"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Mecánica</th><th className="px-4 py-3 text-right">Canjes registrados</th><th className="px-4 py-3 text-right">Unidades de canje entregadas</th><th className="px-4 py-3 text-right">Unidades Vendidas</th></tr></thead><tbody className="divide-y divide-border/70">{data.map((item) => <tr key={item.name}><td className="px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.canjes)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.unidades)}</td></tr>)}</tbody></table></div></article>;
 }
 
 function BrandPiePanel({ data, onSelect }: { data: CommercialSummary[]; onSelect: (name: string) => void }) {
