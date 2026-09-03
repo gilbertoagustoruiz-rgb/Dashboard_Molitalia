@@ -239,7 +239,7 @@ function Dashboard() {
 function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, hasFilters }: { filters: FilterState; options: Record<string, string[]>; dateBounds: { min: string; max: string }; updateFilter: (key: keyof FilterState, value: string) => void; clearFilters: () => void; hasFilters: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   return (
-    <div className="panel rounded-2xl p-4">
+    <div className={`panel rounded-2xl p-4 transition-shadow duration-300 ${isOpen ? 'shadow-md ring-1 ring-primary/10' : ''}`}>
       <div className="flex items-center justify-between gap-3">
         <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen((current) => !current)} className="flex items-center gap-2 text-sm font-bold">
           <SlidersHorizontal className="h-4 w-4 text-primary" /> Explorar base
@@ -247,7 +247,8 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
         </button>
         {hasFilters && <button onClick={clearFilters} className="flex items-center gap-1 text-xs font-bold text-primary hover:underline"><RefreshCw className="h-3 w-3" /> Limpiar todo</button>}
       </div>
-      {isOpen && <div className="mt-3 grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2">
+      <div aria-hidden={!isOpen} className={`overflow-hidden transition-[max-height,opacity] duration-300 ease-out ${isOpen ? 'max-h-[720px] opacity-100' : 'pointer-events-none max-h-0 opacity-0'}`}>
+        <div className="mt-3 grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2">
           <label><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Desde</span><input type="date" min={dateBounds.min} max={dateBounds.max} value={filters.from} onChange={(event) => updateFilter('from', event.target.value)} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
           <label><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Hasta</span><input type="date" min={dateBounds.min} max={dateBounds.max} value={filters.to} onChange={(event) => updateFilter('to', event.target.value)} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
           <SelectFilter label="Región" value={filters.region} options={options.region} onChange={(value) => updateFilter('region', value)} />
@@ -258,7 +259,8 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
           <SelectFilter label="Tipo" value={filters.tipo} options={options.tipo} onChange={(value) => updateFilter('tipo', value)} />
           <SelectFilter label="Marca" value={filters.marca} options={options.marca} onChange={(value) => updateFilter('marca', value)} />
           <SelectFilter label="Presentación" value={filters.producto} options={options.producto} onChange={(value) => updateFilter('producto', value)} />
-        </div>}
+        </div>
+      </div>
     </div>
   );
 }
