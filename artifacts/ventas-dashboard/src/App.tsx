@@ -401,7 +401,7 @@ function PromotoriaView({ data, onSelect }: { data: PromotoriaData; onSelect: (n
     <TopPromotersChart data={data.topPromoters} onSelect={onSelect} />
     <PromoterMonthlyTable data={data.monthly} />
     <PromoterWeeklyTable data={data.weekly} />
-    <PromoterDailyTable data={data.daily} dateRange={data.dateRange} />
+    <PromoterDailyTable data={data.daily} dates={data.dailyDates} dateRange={data.dateRange} />
   </section>;
 }
 
@@ -473,16 +473,35 @@ function PromoterMiniTrend({ data }: { data: PromotoriaData['weekly'][number]['w
   </svg>;
 }
 
-function PromoterDailyTable({ data, dateRange }: { data: PromotoriaData['daily']; dateRange: PromotoriaData['dateRange'] }) {
+function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['daily']; dates: PromotoriaData['dailyDates']; dateRange: PromotoriaData['dateRange'] }) {
+  const maximum = Math.max(1, ...data.flatMap((item) => Object.values(item.canjesPorFecha)));
   return <article className="panel mt-6 overflow-hidden rounded-2xl">
     <div className="border-b border-border p-4 sm:p-5">
-      <h3 className="font-display font-bold">Resumen diario del promotor</h3>
-      <p className="mt-1 text-xs text-muted-foreground">Canjes realizados por día durante los últimos 30 días de la base · {dateRange.from || 'sin fecha'} — {dateRange.to || 'sin fecha'}</p>
+      <h3 className="font-display font-bold">Resumen diario por Embajador</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Cantidad de canjes diarios por ciudad, categoría y vendedor · {dateRange.from || 'sin fecha'} — {dateRange.to || 'sin fecha'}</p>
     </div>
-    <div className="scrollbar-thin max-h-[520px] overflow-auto">
-      <table className="w-full min-w-[560px] text-left text-xs">
-        <thead className="sticky top-0 z-10 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Promotor</th><th className="px-4 py-3 text-right">Canjes realizados</th></tr></thead>
-        <tbody className="divide-y divide-border/70">{data.map((item) => <tr key={`${item.promotor}-${item.date}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 whitespace-nowrap">{item.label}</td><td className="px-4 py-3 font-semibold">{item.promotor}</td><td className="px-4 py-3 text-right font-data font-semibold">{formatNumber(item.canjes)}</td></tr>)}</tbody>
+    <div className="scrollbar-thin max-h-[620px] overflow-auto">
+      <table className="w-max min-w-full border-separate border-spacing-0 text-left text-xs">
+        <thead className="sticky top-0 z-20 bg-secondary text-[9px] uppercase tracking-[0.08em] text-muted-foreground">
+          <tr>
+            <th className="sticky left-0 z-30 min-w-[120px] border-b border-r border-border bg-secondary px-3 py-2">Ciudad</th>
+            <th className="sticky left-[120px] z-30 min-w-[160px] border-b border-r border-border bg-secondary px-3 py-2">Categoría</th>
+            <th className="sticky left-[280px] z-30 min-w-[240px] border-b border-r border-border bg-secondary px-3 py-2">Nombre de usuario</th>
+            {dates.map((date) => <th key={date.date} title={date.date} className="min-w-[46px] border-b border-r border-border px-1 py-2 text-center"><span className="block font-data text-[10px] font-bold text-foreground">{date.day}</span><span className="mt-0.5 block text-[8px] font-semibold">{date.weekday}</span></th>)}
+            <th className="sticky right-0 z-30 min-w-[70px] border-b border-l border-border bg-secondary px-3 py-2 text-right">Total</th>
+          </tr>
+        </thead>
+        <tbody>{data.map((item) => <tr key={`${item.ciudad}-${item.categoria}-${item.promotor}`} className="group">
+          <td className="sticky left-0 z-10 border-b border-r border-border/70 bg-card px-3 py-2 font-semibold group-hover:bg-secondary">{item.ciudad}</td>
+          <td className="sticky left-[120px] z-10 border-b border-r border-border/70 bg-card px-3 py-2 group-hover:bg-secondary">{item.categoria}</td>
+          <td className="sticky left-[280px] z-10 border-b border-r border-border/70 bg-card px-3 py-2 font-semibold group-hover:bg-secondary">{item.promotor}</td>
+          {dates.map((date) => {
+            const canjes = item.canjesPorFecha[date.date] ?? 0;
+            const intensity = canjes / maximum;
+            return <td key={date.date} title={`${date.date}: ${formatNumber(canjes)} canjes`} className="border-b border-r border-border/70 px-1 py-2 text-center font-data font-bold text-foreground" style={{ backgroundColor: canjes ? `hsl(102 45% ${Math.round(94 - intensity * 48)}%)` : 'hsl(var(--card))' }}>{formatNumber(canjes)}</td>;
+          })}
+          <td className="sticky right-0 z-10 border-b border-l border-border/70 bg-card px-3 py-2 text-right font-data font-bold group-hover:bg-secondary">{formatNumber(item.totalCanjes)}</td>
+        </tr>)}</tbody>
       </table>
     </div>
   </article>;

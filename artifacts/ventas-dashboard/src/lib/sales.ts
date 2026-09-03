@@ -146,15 +146,17 @@ export type PromoterWeeklyRow = {
 
 export type PromoterDailyRow = {
   promotor: string;
-  date: string;
-  label: string;
-  canjes: number;
+  ciudad: string;
+  categoria: string;
+  canjesPorFecha: Record<string, number>;
+  totalCanjes: number;
 };
 
 export type PromotoriaData = {
   monthly: PromoterMonthlyRow[];
   weekly: PromoterWeeklyRow[];
   daily: PromoterDailyRow[];
+  dailyDates: { date: string; day: string; weekday: string }[];
   topPromoters: { promotor: string; canjes: number }[];
   dateRange: { from: string; to: string };
 };
@@ -553,25 +555,31 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     promotor,
     weeks: recentWeekKeys.map((week) => ({ key: week, label: periodLabel(week, 'weekly'), canjes: promoterWeeklyMap.get(`${promotor}|${week}`) ?? 0 })),
   }));
-  const dailyPromoterMap = new Map<string, number>();
   const dailyStart = latestDate ? addDays(latestDate, -29) : '';
+  const dailyPromoterMap = new Map<string, PromoterDailyRow>();
   rows.forEach((row) => {
     if (!row.fecha || (dailyStart && row.fecha < dailyStart) || (latestDate && row.fecha > latestDate)) return;
-    const key = `${row.promotor || 'Sin dato'}|${row.fecha}`;
-    dailyPromoterMap.set(key, (dailyPromoterMap.get(key) ?? 0) + row.canjesRealizados);
+    const promotor = row.promotor || 'Sin dato';
+    const ciudad = row.provincia || 'Sin dato';
+    const categoria = row.rolPromotor || 'Sin dato';
+    const key = `${ciudad}|${categoria}|${promotor}`;
+    const current = dailyPromoterMap.get(key) ?? { promotor, ciudad, categoria, canjesPorFecha: {}, totalCanjes: 0 };
+    current.canjesPorFecha[row.fecha] = (current.canjesPorFecha[row.fecha] ?? 0) + row.canjesRealizados;
+    current.totalCanjes += row.canjesRealizados;
+    dailyPromoterMap.set(key, current);
   });
-  const recentDates = latestDate ? Array.from({ length: 30 }, (_, index) => addDays(latestDate, -index)) : [];
-  const promoterDaily = recentDates.flatMap((date) => promoterNames.map((promotor) => ({
-    promotor,
+  const recentDates = latestDate ? Array.from({ length: 30 }, (_, index) => addDays(latestDate, index - 29)) : [];
+  const dailyDates = recentDates.map((date) => ({
     date,
-    label: periodLabel(date, 'daily'),
-    canjes: dailyPromoterMap.get(`${promotor}|${date}`) ?? 0,
-  })));
+    day: date.slice(8),
+    weekday: new Intl.DateTimeFormat('es-PE', { weekday: 'short' }).format(new Date(`${date}T12:00:00`)).replace('.', ''),
+  }));
+  const promoterDaily = [...dailyPromoterMap.values()].sort((left, right) => left.ciudad.localeCompare(right.ciudad) || left.categoria.localeCompare(right.categoria) || left.promotor.localeCompare(right.promotor));
   const topPromoters = promoterNames.map((promotor) => ({
     promotor,
     canjes: sum(rows.filter((row) => (row.promotor || 'Sin dato') === promotor), 'canjesRealizados'),
   })).sort((left, right) => right.canjes - left.canjes).slice(0, 5);
-  const promotoria = { monthly: promoterMonthly, weekly: promoterWeekly, daily: promoterDaily, topPromoters, dateRange: { from: dailyStart, to: latestDate } };
+  const promotoria = { monthly: promoterMonthly, weekly: promoterWeekly, daily: promoterDaily, dailyDates, topPromoters, dateRange: { from: dailyStart, to: latestDate } };
   return {
     rows,
     metrics: {
