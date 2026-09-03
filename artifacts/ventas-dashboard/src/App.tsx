@@ -286,14 +286,14 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
   );
 }
 
-function ReportNavigation({ activeView, navigate }: { activeView: 'resumen' | 'mercado'; navigate: (view: 'resumen' | 'mercado', target?: string) => void }) {
+function ReportNavigation({ activeView, navigate }: { activeView: 'resumen' | 'mercado' | 'kardex'; navigate: (view: 'resumen' | 'mercado' | 'kardex', target?: string) => void }) {
   const base = 'rounded-lg px-4 py-2 text-xs font-bold shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md';
   const active = 'bg-primary text-primary-foreground';
   const inactive = 'border border-border bg-card text-foreground hover:border-primary hover:text-primary';
   return <div className="mt-8 flex flex-wrap gap-2">
     <button onClick={() => navigate('mercado')} className={`${base} ${activeView === 'mercado' ? active : inactive}`}>Detalle de mercado</button>
     <button onClick={() => navigate('resumen', 'lectura')} className={`${base} ${activeView === 'resumen' ? active : inactive}`}>Marcas y regiones</button>
-    <button onClick={() => navigate('resumen', 'kardex')} className={`${base} ${inactive}`}>Kardex promocional</button>
+    <button onClick={() => navigate('kardex')} className={`${base} ${activeView === 'kardex' ? active : inactive}`}>Kardex promocional</button>
   </div>;
 }
 
@@ -309,15 +309,18 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
         <SummaryPanel title="Resultados por producto" subtitle="Ingreso por presentación comercial" data={dashboard.products} metric="ingreso" color="#4968a0" onSelect={(name) => applyChartFilter('producto', name)} money />
         <SummaryPanel title="Resultados por ciudad" subtitle="Ingreso por provincia / ciudad" data={dashboard.cities} metric="ingreso" color="#d5a638" onSelect={(name) => applyChartFilter('provincia', name)} money />
       </div>
-      <div id="kardex" className="mt-8 scroll-mt-24">
-        <SectionTitle eyebrow="Control promocional" title="Kardex de canjes y degustación por producto" aside={<span className="text-xs text-muted-foreground">Entregado, utilizado y saldo según los filtros activos</span>} />
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <KardexPanel title="Canjes por producto" data={dashboard.kardex} kind="canjes" onSelect={(name) => applyChartFilter('producto', name)} />
-          <KardexPanel title="Degustación por producto" data={dashboard.kardex} kind="degustacion" onSelect={(name) => applyChartFilter('producto', name)} />
-        </div>
-      </div>
     </section>
   );
+}
+
+function KardexView({ data, applyChartFilter }: { data: KardexRow[]; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
+  return <section className="mt-8">
+    <SectionTitle eyebrow="Hoja independiente" title="Kardex de canjes y degustación por producto" aside={<span className="text-xs text-muted-foreground">Entregado, utilizado y saldo según los filtros activos</span>} />
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <KardexPanel title="Canjes por producto" data={data} kind="canjes" onSelect={(name) => applyChartFilter('producto', name)} />
+      <KardexPanel title="Degustación por producto" data={data} kind="degustacion" onSelect={(name) => applyChartFilter('producto', name)} />
+    </div>
+  </section>;
 }
 
 function MechanicsPanel({ data, onSelect }: { data: MechanicsSummary[]; onSelect: (name: string) => void }) {
