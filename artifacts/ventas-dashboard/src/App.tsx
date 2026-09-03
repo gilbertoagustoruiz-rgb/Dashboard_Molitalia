@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowDown, ArrowUp, BarChart3, Check, ChevronDown, CircleAlert, Download, FileSpreadsheet, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, X } from 'lucide-react';
+import { BarChart3, Check, ChevronDown, CircleAlert, Download, FileSpreadsheet, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, X } from 'lucide-react';
 import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MechanicsSummary, type SalesRow } from '@/lib/sales';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -21,12 +21,6 @@ const fieldLabels: Record<keyof SalesRow, string> = {
   canjesRealizados: 'Canjes realizados', stockCanjesRestante: 'Stock canjes restante', detalleStockCanjesRestante: 'Detalle stock canjes restante',
   estado: 'Estado',
 };
-
-const numericKeys = new Set<keyof SalesRow>([
-  'montoUnitario', 'unidadesTotales', 'peso', 'ingresoTotal', 'numeroCanjes',
-  'stockDegustacionEntregado', 'degustacionUtilizada', 'stockDegustacionRestante', 'canjesEntregados',
-  'canjesRealizados', 'stockCanjesRestante',
-]);
 
 type ChartTooltipProps = { active?: boolean; payload?: Array<{ name?: string; value?: number; color?: string; dataKey?: string }>; label?: string };
 
@@ -103,14 +97,9 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filters, setFilters] = useState<FilterState>(emptyFilters);
-  const [search, setSearch] = useState('');
-  const [sortKey, setSortKey] = useState<keyof SalesRow>('fecha');
-  const [sortAsc, setSortAsc] = useState(false);
-  const [page, setPage] = useState(1);
   const [mobileNav, setMobileNav] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const loadVersion = useRef(0);
-  const pageSize = 12;
 
   const loadBuffer = async (buffer: ArrayBuffer, name: string) => {
     setLoading(true);
@@ -121,8 +110,6 @@ function Dashboard() {
       setRows(parsed);
       setFileName(name);
       setFilters(emptyFilters);
-      setSearch('');
-      setPage(1);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'No se pudo leer el archivo.');
     } finally {
@@ -160,26 +147,15 @@ function Dashboard() {
     }))].sort(),
     producto: [...new Set(rows.map((row) => row.producto).filter(Boolean))].sort(),
   }), [rows]);
-  const visibleRows = useMemo(() => {
-    const searched = search.trim().toLowerCase();
-    const result = filteredRows.filter((row) => !searched || Object.values(row).some((value) => String(value).toLowerCase().includes(searched)));
-    return [...result].sort((a, b) => {
-      const left = a[sortKey]; const right = b[sortKey];
-      const comparison = numericKeys.has(sortKey) ? Number(left) - Number(right) : String(left).localeCompare(String(right), 'es');
-      return sortAsc ? comparison : -comparison;
-    });
-  }, [filteredRows, search, sortAsc, sortKey]);
-  const totalPages = Math.max(1, Math.ceil(visibleRows.length / pageSize));
-  const pageRows = visibleRows.slice((page - 1) * pageSize, page * pageSize);
   const dateBounds = useMemo(() => {
     const dates = rows.map((row) => row.fecha).filter(Boolean).sort();
     return { min: dates[0] ?? '', max: dates[dates.length - 1] ?? '' };
   }, [rows]);
   const hasFilters = Object.values(filters).some(Boolean);
 
-  const updateFilter = (key: keyof FilterState, value: string) => { setFilters((current) => ({ ...current, [key]: value })); setPage(1); };
+  const updateFilter = (key: keyof FilterState, value: string) => setFilters((current) => ({ ...current, [key]: value }));
   const applyChartFilter = (key: keyof FilterState, value: string) => updateFilter(key, value);
-  const clearFilters = () => { setFilters(emptyFilters); setPage(1); };
+  const clearFilters = () => setFilters(emptyFilters);
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -190,13 +166,12 @@ function Dashboard() {
   };
   const exportCsv = () => {
     const columns = Object.keys(fieldLabels) as Array<keyof SalesRow>;
-    const csv = [columns.map((key) => fieldLabels[key]), ...visibleRows.map((row) => columns.map((key) => row[key]))]
+    const csv = [columns.map((key) => fieldLabels[key]), ...filteredRows.map((row) => columns.map((key) => row[key]))]
       .map((line) => line.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
     const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob); const anchor = document.createElement('a');
     anchor.href = url; anchor.download = `ventas-filtradas-${new Date().toISOString().slice(0, 10)}.csv`; anchor.click(); URL.revokeObjectURL(url);
   };
-  const sortBy = (key: keyof SalesRow) => { if (sortKey === key) setSortAsc((current) => !current); else { setSortKey(key); setSortAsc(true); } };
   const scrollTo = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setMobileNav(false); };
 
   return (
@@ -211,7 +186,6 @@ function Dashboard() {
           <button onClick={() => scrollTo('resumen')} className="flex w-full items-center gap-3 rounded-xl bg-sidebar-accent px-3 py-2.5 text-left text-sm font-semibold text-sidebar-accent-foreground"><LayoutDashboard className="h-4 w-4 text-sidebar-primary" /> Resumen ejecutivo</button>
           <button onClick={() => scrollTo('lectura')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><BarChart3 className="h-4 w-4" /> Marcas y regiones</button>
           <button onClick={() => scrollTo('kardex')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><PackageCheck className="h-4 w-4" /> Kardex promocional</button>
-          <button onClick={() => scrollTo('detalle')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><FileSpreadsheet className="h-4 w-4" /> Base de ventas</button>
         </nav>
         <div className="mt-auto rounded-2xl border border-sidebar-border bg-sidebar-accent/70 p-4">
           <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-sidebar-primary">Fuente activa</p>
@@ -231,7 +205,7 @@ function Dashboard() {
             <div className="flex items-center gap-2">
               <input ref={fileInputRef} type="file" accept=".xlsx,.xls" onChange={handleFile} className="hidden" />
               <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary hover:text-primary"><Upload className="h-3.5 w-3.5" /><span className="hidden sm:inline">Cargar Excel</span></button>
-              <button onClick={exportCsv} disabled={!visibleRows.length} className="flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"><Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Exportar CSV</span><span className="sm:hidden">CSV</span></button>
+              <button onClick={exportCsv} disabled={!filteredRows.length} className="flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"><Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Exportar CSV</span><span className="sm:hidden">CSV</span></button>
             </div>
           </div>
         </header>
@@ -254,7 +228,6 @@ function Dashboard() {
                 </div>
               </section>
               {filteredRows.length === 0 ? <div className="mt-6"><EmptyFiltered onClear={clearFilters} /></div> : <DashboardCharts dashboard={dashboard} applyChartFilter={applyChartFilter} />}
-              <DetailTable rows={pageRows} total={visibleRows.length} search={search} setSearch={(value) => { setSearch(value); setPage(1); }} sortKey={sortKey} sortAsc={sortAsc} sortBy={sortBy} page={page} totalPages={totalPages} setPage={setPage} />
             </>
           )}
         </div>
@@ -332,25 +305,6 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
   const shortName = (name: string) => name.includes('|') ? 'Multimarca' : name.split('·')[0].trim();
   const chartData = data.map((item) => ({ ...item, label: shortName(item.name) }));
   return <article className="panel overflow-hidden rounded-2xl"><div className="p-4 pb-1 sm:p-5 sm:pb-1"><h3 className="font-display font-bold">{title}</h3><p className="mt-1 text-xs text-muted-foreground">Movimiento de productos promocionales</p><div className="h-[270px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData} margin={{ top: 18, right: 8, left: -12, bottom: 22 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} /><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '11px' }} /><Bar dataKey={keys.entregado} name="Entregado" fill="#4968a0" radius={[4, 4, 0, 0]} maxBarSize={30} /><Bar dataKey={keys.utilizado} name="Utilizado" fill="#268f7e" radius={[4, 4, 0, 0]} maxBarSize={30} /><Bar dataKey={keys.restante} name="Restante" fill="#d5a638" radius={[4, 4, 0, 0]} maxBarSize={30} /></BarChart></ResponsiveContainer></div></div><div className="scrollbar-thin overflow-x-auto border-t border-border"><table className="w-full min-w-[520px] text-left text-xs"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Producto</th><th className="px-4 py-3 text-right">Entregado</th><th className="px-4 py-3 text-right">Utilizado</th><th className="px-4 py-3 text-right">Restante</th><th className="px-4 py-3 text-right">% uso</th></tr></thead><tbody className="divide-y divide-border/70">{data.map((item) => { const delivered = item[keys.entregado]; const used = item[keys.utilizado]; return <tr key={item.name}><td className="max-w-[220px] px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3 text-right font-data">{formatNumber(delivered)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(used)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item[keys.restante])}</td><td className="px-4 py-3 text-right font-data">{formatNumber(delivered ? used / delivered * 100 : 0, 1)}%</td></tr>; })}</tbody></table></div></article>;
-}
-
-function DetailTable({ rows, total, search, setSearch, sortKey, sortAsc, sortBy, page, totalPages, setPage }: { rows: SalesRow[]; total: number; search: string; setSearch: (value: string) => void; sortKey: keyof SalesRow; sortAsc: boolean; sortBy: (key: keyof SalesRow) => void; page: number; totalPages: number; setPage: (value: number) => void }) {
-  const columns = Object.keys(fieldLabels) as Array<keyof SalesRow>;
-  const renderCell = (row: SalesRow, column: keyof SalesRow) => {
-    const value = row[column];
-    if (numericKeys.has(column)) return column === 'ingresoTotal' || column === 'montoUnitario' ? formatMoney(Number(value)) : formatNumber(Number(value), column === 'peso' ? 1 : 0);
-    return String(value || '—');
-  };
-  return (
-    <section id="detalle" className="mt-8">
-      <SectionTitle eyebrow="Base completa" title="Detalle de ventas" aside={<span className="text-xs text-muted-foreground">{formatNumber(total)} registros en vista</span>} />
-      <div className="panel overflow-hidden rounded-2xl">
-        <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div><h3 className="font-display font-bold">Registro a registro</h3><p className="mt-1 text-xs text-muted-foreground">Todas las columnas clave de la primera hoja.</p></div><label className="relative block sm:w-64"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar en la base..." className="h-9 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label></div>
-        <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[2100px] text-left text-xs"><thead className="bg-secondary/65 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr>{columns.map((column) => <th key={column} className="whitespace-nowrap px-4 py-3 font-bold"><button onClick={() => sortBy(column)} className="inline-flex items-center gap-1 hover:text-primary">{fieldLabels[column]} {sortKey === column && (sortAsc ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}</button></th>)}</tr></thead><tbody className="divide-y divide-border/70">{rows.map((row, index) => <tr key={`${row.codigoVenta}-${index}`} className="transition-colors hover:bg-primary/[0.035]">{columns.map((column) => <td key={column} className={`max-w-[175px] truncate px-4 py-3 ${numericKeys.has(column) ? 'font-data text-right' : ''} ${column === 'codigoVenta' ? 'font-data font-semibold text-primary' : ''} ${column === 'ingresoTotal' ? 'font-semibold' : ''}`}>{column === 'estado' ? <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${row.estado.toLowerCase().includes('real') || row.estado.toLowerCase().includes('complet') ? 'bg-primary/12 text-primary' : 'bg-secondary text-muted-foreground'}`}>{row.estado || 'Sin estado'}</span> : renderCell(row, column)}</td>)}</tr>)}</tbody></table>{!rows.length && <div className="px-6 py-12 text-center text-sm text-muted-foreground">No hay filas que coincidan con tu búsqueda.</div>}</div>
-        <div className="flex flex-col gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><span>Mostrando {rows.length ? (page - 1) * 12 + 1 : 0}–{Math.min(page * 12, total)} de {formatNumber(total)}</span><div className="flex items-center gap-2"><button onClick={() => setPage(Math.max(1, page - 1))} disabled={page <= 1} className="rounded-lg border border-input px-3 py-1.5 font-semibold text-foreground disabled:opacity-35">Anterior</button><span className="font-data">{page} / {totalPages}</span><button onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page >= totalPages} className="rounded-lg border border-input px-3 py-1.5 font-semibold text-foreground disabled:opacity-35">Siguiente</button></div></div>
-      </div>
-    </section>
-  );
 }
 
 function LoadingState() {
