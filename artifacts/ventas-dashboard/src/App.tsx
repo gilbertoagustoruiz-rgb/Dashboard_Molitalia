@@ -276,6 +276,9 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
         <button onClick={() => jumpTo('kardex')} className="rounded-lg border border-border bg-card px-4 py-2 text-xs font-bold text-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary">
           Kardex promocional
         </button>
+        <button onClick={() => jumpTo('mercado')} className="rounded-lg border border-border bg-card px-4 py-2 text-xs font-bold text-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary">
+          Detalle de mercado
+        </button>
       </div>
       <SectionTitle eyebrow="Resumen ejecutivo" title="Resultados de la campaña" aside={<span className="text-xs text-muted-foreground">Haz clic en una barra o segmento para filtrar todo el reporte</span>} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -292,6 +295,10 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
           <KardexPanel title="Canjes por producto" data={dashboard.kardex} kind="canjes" onSelect={(name) => applyChartFilter('producto', name)} />
           <KardexPanel title="Degustación por producto" data={dashboard.kardex} kind="degustacion" onSelect={(name) => applyChartFilter('producto', name)} />
         </div>
+      </div>
+      <div id="mercado" className="mt-8 scroll-mt-24">
+        <SectionTitle eyebrow="Nueva hoja" title="Detalle de mercado" aside={<span className="text-xs text-muted-foreground">Lectura comercial por mercado según los filtros activos</span>} />
+        <MarketDetailPanel data={dashboard.markets} onSelect={(name) => applyChartFilter('mercado', name)} />
       </div>
     </section>
   );
@@ -314,6 +321,25 @@ function BasicSummaryTable({ data, money }: { data: CommercialSummary[]; money?:
 
 function SummaryPanel({ title, subtitle, data, metric, color, onSelect, money }: { title: string; subtitle: string; data: CommercialSummary[]; metric: 'ingreso' | 'unidades'; color: string; onSelect: (name: string) => void; money?: boolean }) {
   return <article className="panel overflow-hidden rounded-2xl"><div className="p-4 pb-1 sm:p-5 sm:pb-1"><h3 className="font-display font-bold">{title}</h3><p className="mt-1 text-xs text-muted-foreground">{subtitle}</p><div className="h-[250px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 18, right: 10, left: 0, bottom: 20 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(value) => money ? `S/${Math.round(value / 1000)}k` : formatNumber(value)} /><Tooltip content={<ChartTooltip />} /><Bar dataKey={metric} name={money ? 'Ingreso' : 'Unidades'} fill={color} radius={[5, 5, 0, 0]} maxBarSize={52} cursor="pointer" /></BarChart></ResponsiveContainer></div></div><BasicSummaryTable data={data} money={money} /></article>;
+}
+
+function MarketDetailPanel({ data, onSelect }: { data: CommercialSummary[]; onSelect: (name: string) => void }) {
+  const totalIncome = data.reduce((sum, item) => sum + item.ingreso, 0);
+  return <article className="panel overflow-hidden rounded-2xl">
+    <div className="grid grid-cols-1 gap-3 border-b border-border p-4 sm:grid-cols-3 sm:p-5">
+      {data.slice(0, 3).map((item) => <button key={item.name} onClick={() => onSelect(item.name)} className="rounded-xl border border-border/80 bg-secondary/35 p-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/[0.04]">
+        <p className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{item.name}</p>
+        <p className="mt-2 font-display text-xl font-bold">{formatMoney(item.ingreso)}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{formatNumber(item.unidades)} unidades · {formatNumber(item.registros)} registros</p>
+      </button>)}
+    </div>
+    <div className="scrollbar-thin overflow-x-auto">
+      <table className="w-full min-w-[620px] text-left text-xs">
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Mercado</th><th className="px-4 py-3 text-right">Ingreso</th><th className="px-4 py-3 text-right">Unidades</th><th className="px-4 py-3 text-right">Registros</th><th className="px-4 py-3 text-right">Participación</th></tr></thead>
+        <tbody className="divide-y divide-border/70">{data.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3 text-right font-data">{formatMoney(item.ingreso)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.registros)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(totalIncome ? item.ingreso / totalIncome * 100 : 0, 1)}%</td></tr>)}</tbody>
+      </table>
+    </div>
+  </article>;
 }
 
 function KardexPanel({ title, data, kind, onSelect }: { title: string; data: KardexRow[]; kind: 'canjes' | 'degustacion'; onSelect: (name: string) => void }) {
