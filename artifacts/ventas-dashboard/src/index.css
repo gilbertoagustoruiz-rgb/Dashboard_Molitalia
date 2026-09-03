@@ -401,3 +401,66 @@
     inset: -1px;
   }
 }
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 8mm;
+  }
+
+  *,
+  *::before,
+  *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body,
+  #root,
+  .dashboard-shell {
+    min-height: auto !important;
+    background: white !important;
+  }
+
+  aside,
+  main > header,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    padding-left: 0 !important;
+  }
+
+  main > div {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .panel {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  .overflow-hidden,
+  .overflow-auto,
+  .overflow-x-auto {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .sticky {
+    position: static !important;
+  }
+
+  table {
+    width: 100% !important;
+    min-width: 0 !important;
+    font-size: 7pt !important;
+  }
+
+  svg {
+    max-width: 100% !important;
+  }
+}

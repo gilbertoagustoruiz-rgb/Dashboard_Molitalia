@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import * as XLSX from 'xlsx';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { BarChart3, Check, ChevronDown, CircleAlert, Download, FileSpreadsheet, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
+import { BarChart3, Check, ChevronDown, CircleAlert, Download, FileSpreadsheet, FileText, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
 import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type RegionalStockSummary, type SalesRow, type TrendChartPoint, type TrendTableRow } from '@/lib/sales';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -172,13 +173,51 @@ function Dashboard() {
     loadVersion.current += 1;
     await loadBuffer(await file.arrayBuffer(), file.name);
   };
-  const exportCsv = () => {
+  const exportExcel = () => {
     const columns = Object.keys(fieldLabels) as Array<keyof SalesRow>;
-    const csv = [columns.map((key) => fieldLabels[key]), ...filteredRows.map((row) => columns.map((key) => row[key]))]
-      .map((line) => line.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
-    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob); const anchor = document.createElement('a');
-    anchor.href = url; anchor.download = `ventas-filtradas-${new Date().toISOString().slice(0, 10)}.csv`; anchor.click(); URL.revokeObjectURL(url);
+    const workbook = XLSX.utils.book_new();
+    const appendSheet = (name: string, data: unknown[]) => {
+      const safeData = data.length ? data : [{ Estado: 'Sin datos para los filtros activos' }];
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(safeData as Record<string, unknown>[]), name.slice(0, 31));
+    };
+    appendSheet('Base filtrada', filteredRows.map((row) => Object.fromEntries(columns.map((key) => [fieldLabels[key], row[key]]))));
+    appendSheet('Resumen ejecutivo', [
+      { Indicador: 'Registros', Valor: dashboard.metrics.registros },
+      { Indicador: 'Ingreso total', Valor: dashboard.metrics.ingreso },
+      { Indicador: 'Unidades colocadas', Valor: dashboard.metrics.unidades },
+      { Indicador: 'Kilos movilizados', Valor: dashboard.metrics.peso },
+      { Indicador: 'Canjes', Valor: dashboard.metrics.canjes },
+      { Indicador: 'Uso de stock (%)', Valor: dashboard.metrics.utilizacion },
+    ]);
+    appendSheet('Mecánicas', dashboard.types.map((item) => ({ Mecánica: item.name, Canjes: item.canjes, Realizados: item.canjesRealizados, Registros: item.registros })));
+    appendSheet('Marcas', dashboard.brands.map((item) => ({ Marca: item.name, Venta: item.ingreso, Unidades: item.unidades, Registros: item.registros })));
+    appendSheet('Regiones', dashboard.regions.map((item) => ({ Región: item.name, Venta: item.ingreso, Unidades: item.unidades, Registros: item.registros })));
+    appendSheet('Mercados', dashboard.marketDetails.map((item) => ({ Mercado: item.name, Ciudad: item.ciudad, Clientes: item.clientes, Venta: item.ingreso, Unidades: item.unidades, Kilos: item.kilos, Canjes: item.canjes })));
+    appendSheet('Productos', dashboard.products.map((item) => ({ Producto: item.name, Venta: item.ingreso, Unidades: item.unidades, Registros: item.registros })));
+    appendSheet('Ciudades', dashboard.cities.map((item) => ({ Ciudad: item.name, Venta: item.ingreso, Unidades: item.unidades, Registros: item.registros })));
+    appendSheet('Kardex', dashboard.kardex.map((item) => ({ Producto: item.name, 'Canjes entregados': item.canjesEntregados, 'Canjes realizados': item.canjesRealizados, 'Canjes restantes': item.canjesRestantes, 'Degustación entregada': item.degustacionEntregada, 'Degustación utilizada': item.degustacionUtilizada, 'Degustación restante': item.degustacionRestante })));
+    appendSheet('Stock regional', dashboard.regionalStock.map((item) => ({ Región: item.region, Ciudad: item.ciudad, 'Stock inicial': item.stockInicial, 'Salidas totales': item.salidasTotales, 'Stock final': item.stockFinal })));
+    appendSheet('Tendencia diaria', dashboard.trends.daily.map(({ markets: _markets, ...item }) => item));
+    appendSheet('Tendencia semanal', dashboard.trends.weekly.map(({ markets: _markets, ...item }) => item));
+    appendSheet('Tendencia mensual', dashboard.trends.monthly.map(({ markets: _markets, ...item }) => item));
+    appendSheet('Comparativo semanal', dashboard.trends.table);
+    appendSheet('Promotores mensual', dashboard.promotoria.monthly.map((item) => ({ Promotor: item.promotor, Mes: item.mes, Venta: item.venta, Unidades: item.unidades, Kilos: item.kilos })));
+    appendSheet('Promotores semanal', dashboard.promotoria.weekly.map((item) => Object.fromEntries([['Promotor', item.promotor], ...item.weeks.map((week) => [week.label, week.canjes])])));
+    appendSheet('Promotores diario', dashboard.promotoria.daily.map((item) => Object.fromEntries([
+      ['Ciudad', item.ciudad],
+      ['Categoría', item.categoria],
+      ['Promotor', item.promotor],
+      ...dashboard.promotoria.dailyDates.map((date) => [date.date, item.canjesPorFecha[date.date] ?? 0]),
+      ['Total', item.totalCanjes],
+    ])));
+    appendSheet('Top promotores', dashboard.promotoria.topPromoters.map((item) => ({ Promotor: item.promotor, 'Canjes realizados': item.canjes })));
+    XLSX.writeFile(workbook, `reporte-ejecutivo-${new Date().toISOString().slice(0, 10)}.xlsx`, { compression: true });
+  };
+  const exportPdf = () => {
+    const previousTitle = document.title;
+    document.title = `Reporte ejecutivo - ${activeView}`;
+    window.print();
+    window.setTimeout(() => { document.title = previousTitle; }, 500);
   };
 
   return (
@@ -214,7 +253,8 @@ function Dashboard() {
             <div className="flex items-center gap-2">
               <input ref={fileInputRef} type="file" accept=".xlsx,.xls" onChange={handleFile} className="hidden" />
               <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary hover:text-primary"><Upload className="h-3.5 w-3.5" /><span className="hidden sm:inline">Cargar Excel</span></button>
-              <button onClick={exportCsv} disabled={!filteredRows.length} className="flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"><Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Exportar CSV</span><span className="sm:hidden">CSV</span></button>
+              <button onClick={exportPdf} disabled={!filteredRows.length} className="no-print flex items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-40" title="Guardar la hoja actual como PDF a color"><FileText className="h-3.5 w-3.5" /><span className="hidden sm:inline">PDF a color</span><span className="sm:hidden">PDF</span></button>
+              <button onClick={exportExcel} disabled={!filteredRows.length} className="no-print flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground transition-all hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40" title="Descargar todas las tablas del reporte en Excel"><Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Descargar Excel</span><span className="sm:hidden">Excel</span></button>
             </div>
           </div>
         </header>
@@ -230,7 +270,7 @@ function Dashboard() {
                   </div>
                   <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleCount={filteredRows.length} totalCount={rows.length} />
                 </div>
-                {hasFilters && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Filter className="h-3.5 w-3.5 text-primary" /> Filtros activos: {Object.entries(filters).filter(([, value]) => value).map(([key, value]) => <button key={key} onClick={() => updateFilter(key as keyof FilterState, '')} className="group flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary hover:bg-primary/15">{value}<X className="h-3 w-3 opacity-60 group-hover:opacity-100" /></button>)}</div>}
+                {hasFilters && <div className="no-print mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Filter className="h-3.5 w-3.5 text-primary" /> Filtros activos: {Object.entries(filters).filter(([, value]) => value).map(([key, value]) => <button key={key} onClick={() => updateFilter(key as keyof FilterState, '')} className="group flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary hover:bg-primary/15">{value}<X className="h-3 w-3 opacity-60 group-hover:opacity-100" /></button>)}</div>}
                 <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   <MetricCard label="Ingreso total" value={formatMoney(dashboard.metrics.ingreso)} detail={`${formatNumber(dashboard.metrics.registros)} registros filtrados`} accent="bg-primary/12 text-primary" icon={<TrendingUp className="h-5 w-5" />} />
                   <MetricCard label="Unidades colocadas" value={formatNumber(dashboard.metrics.unidades)} detail={`${formatNumber(dashboard.metrics.peso, 1)} kg movilizados`} accent="bg-accent/15 text-accent-foreground" icon={<PackageCheck className="h-5 w-5" />} className="stagger-2" />
@@ -267,7 +307,7 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
   const [isOpen, setIsOpen] = useState(false);
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
   return (
-    <div className={`panel rounded-2xl p-4 transition-shadow duration-300 ${isOpen ? 'shadow-md ring-1 ring-primary/10' : ''}`}>
+    <div className={`no-print panel rounded-2xl p-4 transition-shadow duration-300 ${isOpen ? 'shadow-md ring-1 ring-primary/10' : ''}`}>
       <div className="flex items-center justify-between gap-3">
         <button data-testid="filter-toggle" type="button" aria-expanded={isOpen} onClick={() => setIsOpen((current) => !current)} className="flex items-center gap-2 text-sm font-bold">
           <SlidersHorizontal className="h-4 w-4 text-primary" /> Explorar base
