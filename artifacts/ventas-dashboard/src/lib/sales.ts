@@ -99,6 +99,30 @@ export type KardexRow = {
   degustacionRestante: number;
 };
 
+export type TrendMarketPoint = {
+  name: string;
+  clientes: number;
+  canjes: number;
+};
+
+export type TrendChartPoint = {
+  key: string;
+  label: string;
+  clientes: number;
+  canjes: number;
+  markets: TrendMarketPoint[];
+};
+
+export type TrendTableRow = {
+  mes: string;
+  region: string;
+  semana: string;
+  ciudad: string;
+  totalCanjes: number;
+  semanaAnterior: number;
+  variacionSemanal: number | null;
+};
+
 export type DashboardData = {
   rows: SalesRow[];
   metrics: {
@@ -125,6 +149,13 @@ export type DashboardData = {
   types: MechanicsSummary[];
   stock: { name: string; entregado: number; utilizado: number; restante: number }[];
   kardex: KardexRow[];
+  trends: {
+    daily: TrendChartPoint[];
+    weekly: TrendChartPoint[];
+    monthly: TrendChartPoint[];
+    table: TrendTableRow[];
+    markets: string[];
+  };
 };
 
 const headers: Array<keyof SalesRow> = [
@@ -261,6 +292,27 @@ function weekStart(value: string) {
   return date.toISOString().slice(0, 10);
 }
 
+function monthKey(value: string) {
+  return value.slice(0, 7);
+}
+
+function periodLabel(key: string, granularity: 'daily' | 'weekly' | 'monthly') {
+  if (granularity === 'monthly') return new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric' }).format(new Date(`${key}-01T12:00:00`));
+  if (granularity === 'weekly') {
+    const start = new Date(`${key}T12:00:00`);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 6);
+    return `${new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short' }).format(start)} – ${new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short' }).format(end)}`;
+  }
+  return new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short' }).format(new Date(`${key}T12:00:00`));
+}
+
+function addDays(value: string, days: number) {
+  const date = new Date(`${value}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 function normalizeMechanicText(value: string) {
   return value.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 }
@@ -373,6 +425,58 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
   ];
   const stockEntregado = stock.reduce((n, item) => n + item.entregado, 0);
   const stockUtilizado = stock.reduce((n, item) => n + item.utilizado, 0);
+  const buildTrend = (granularity: 'daily' | 'weekly' | 'monthly'): TrendChartPoint[] => {
+    const periodMap = new Map<string, SalesRow[]>();
+    rows.forEach((row) => {
+      const key = granularity === 'daily' ? row.fecha : granularity === 'weekly' ? weekStart(row.fecha) : monthKey(row.fecha);
+      if (key) periodMap.set(key, [...(periodMap.get(key) ?? []), row]);
+    });
+    return [...periodMap.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([key, periodRows]) => {
+      const marketMap = new Map<string, SalesRow[]>();
+      periodRows.forEach((row) => marketMap.set(row.mercado || 'Sin dato', [...(marketMap.get(row.mercado || 'Sin dato') ?? []), row]));
+      const markets = [...marketMap.entries()].map(([name, marketRows]) => ({
+        name,
+        clientes: new Set(marketRows.map((row) => row.cliente).filter(Boolean)).size,
+        canjes: sum(marketRows, 'canjesRealizados'),
+      })).sort((left, right) => right.canjes - left.canjes);
+      return {
+        key,
+        label: periodLabel(key, granularity),
+        clientes: new Set(periodRows.map((row) => row.cliente).filter(Boolean)).size,
+        canjes: sum(periodRows, 'canjesRealizados'),
+        markets,
+      };
+    });
+  };
+  const weeklyLocationMap = new Map<string, number>();
+  rows.forEach((row) => {
+    const week = weekStart(row.fecha);
+    if (!week) return;
+    const key = `${week}|${row.region || 'Sin dato'}|${row.provincia || 'Sin dato'}`;
+    weeklyLocationMap.set(key, (weeklyLocationMap.get(key) ?? 0) + row.canjesRealizados);
+  });
+  const trendsTable = [...weeklyLocationMap.entries()].map(([key, totalCanjes]) => {
+    const [week, region, ciudad] = key.split('|');
+    const previousKey = `${addDays(week, -7)}|${region}|${ciudad}`;
+    const semanaAnterior = weeklyLocationMap.get(previousKey) ?? 0;
+    return {
+      mes: periodLabel(monthKey(week), 'monthly'),
+      region,
+      semana: periodLabel(week, 'weekly'),
+      ciudad,
+      totalCanjes,
+      semanaAnterior,
+      variacionSemanal: semanaAnterior ? ((totalCanjes - semanaAnterior) / semanaAnterior) * 100 : null,
+      week,
+    };
+  }).sort((left, right) => right.week.localeCompare(left.week) || left.region.localeCompare(right.region) || left.ciudad.localeCompare(right.ciudad)).map(({ week: _week, ...row }) => row);
+  const trends = {
+    daily: buildTrend('daily'),
+    weekly: buildTrend('weekly'),
+    monthly: buildTrend('monthly'),
+    table: trendsTable,
+    markets: [...new Set(rows.map((row) => row.mercado).filter(Boolean))].sort(),
+  };
   return {
     rows,
     metrics: {
@@ -399,6 +503,7 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     types: mechanics,
     stock,
     kardex,
+    trends,
   };
 }
 
