@@ -99,7 +99,7 @@ async function handleApi(request, response, pathname) {
   }
 
   if (pathname === `${apiPrefix}/session` && request.method === 'GET') {
-    sendJson(response, hasValidSession(request) ? 200 : 401, { authenticated: hasValidSession(request) });
+    sendJson(response, 200, { authenticated: hasValidSession(request) });
     return;
   }
 

@@ -795,7 +795,8 @@ function AppRouter() {
 
   useEffect(() => {
     fetch(analystApi('session'), { credentials: 'include' })
-      .then((response) => setAnalystAuthenticated(response.ok))
+      .then((response) => response.json())
+      .then((result) => setAnalystAuthenticated(result.authenticated === true))
       .catch(() => setAnalystAuthenticated(false))
       .finally(() => setSessionReady(true));
   }, []);
