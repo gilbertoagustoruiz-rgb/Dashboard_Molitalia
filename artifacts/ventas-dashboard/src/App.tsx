@@ -433,13 +433,13 @@ function TrendsView({ trends }: { trends: { daily: TrendChartPoint[]; weekly: Tr
 function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
   return <article className="panel mt-6 overflow-hidden rounded-2xl" data-export-id="tendencias-comparativo">
     <div className="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
-      <div><h3 className="font-display font-bold">Comparativo semanal de canjes</h3>
+      <div><h3 className="font-display font-bold">Comparativo semanal de unidades de canje</h3>
       <p className="mt-1 text-xs text-muted-foreground">Unidades de canje entregadas por región y ciudad frente a la semana anterior</p></div>
       <ElementExportActions targetId="tendencias-comparativo" fileName="comparativo-semanal-canjes" rows={data} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
       <table className="w-full min-w-[920px] text-left text-xs">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Nombre de mes</th><th className="px-4 py-3">Región</th><th className="px-4 py-3">Semana</th><th className="px-4 py-3">Ciudad</th><th className="px-4 py-3 text-right">Total de canjes</th><th className="px-4 py-3 text-right">Semana anterior</th><th className="px-4 py-3 text-right">Variación semanal</th></tr></thead>
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Nombre de mes</th><th className="px-4 py-3">Región</th><th className="px-4 py-3">Semana</th><th className="px-4 py-3">Ciudad</th><th className="px-4 py-3 text-right">Unidades de canje entregadas</th><th className="px-4 py-3 text-right">Semana anterior</th><th className="px-4 py-3 text-right">Variación semanal</th></tr></thead>
         <tbody className="divide-y divide-border/70">{data.map((item, index) => <tr key={`${item.region}-${item.ciudad}-${item.semana}-${index}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 font-semibold capitalize">{item.mes}</td><td className="px-4 py-3">{item.region}</td><td className="px-4 py-3 whitespace-nowrap">{item.semana}</td><td className="px-4 py-3">{item.ciudad}</td><td className="px-4 py-3 text-right font-data font-semibold">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.semanaAnterior)}</td><td className={`px-4 py-3 text-right font-data font-bold ${item.variacionSemanal === null ? 'text-muted-foreground' : item.variacionSemanal >= 0 ? 'text-primary' : 'text-destructive'}`}>{item.variacionSemanal === null ? '—' : `${item.variacionSemanal > 0 ? '+' : ''}${formatNumber(item.variacionSemanal, 1)}%`}</td></tr>)}</tbody>
       </table>
     </div>
@@ -459,7 +459,7 @@ function PromotoriaView({ data, onSelect }: { data: PromotoriaData; onSelect: (n
 function TopPromotersChart({ data, onSelect }: { data: PromotoriaData['topPromoters']; onSelect: (name: string) => void }) {
   return <article className="panel overflow-hidden rounded-2xl" data-export-id="promotoria-top-promotores">
     <div className="p-4 pb-1 sm:p-5 sm:pb-1">
-      <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">Top 5 promotores por canjes</h3>
+      <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">Top 5 promotores por unidades entregadas</h3>
       <p className="mt-1 text-xs text-muted-foreground">Promotores con mayor cantidad de unidades de canje entregadas</p></div>
       <ElementExportActions targetId="promotoria-top-promotores" fileName="top-promotores-canjes" rows={data} /></div>
       <div className="h-[320px] w-full">
@@ -521,10 +521,10 @@ function PromoterMiniTrend({ data }: { data: PromotoriaData['weekly'][number]['w
     const y = height - padding - item.canjes / maximum * (height - padding * 2);
     return { ...item, x, y };
   });
-  return <svg viewBox={`0 0 ${width} ${height}`} className="mx-auto h-11 w-40" role="img" aria-label="Tendencia de canjes de las últimas tres semanas">
+  return <svg viewBox={`0 0 ${width} ${height}`} className="mx-auto h-11 w-40" role="img" aria-label="Tendencia de unidades de canje entregadas durante las últimas tres semanas">
     <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="hsl(var(--border))" strokeWidth="1" />
     <polyline points={points.map((point) => `${point.x},${point.y}`).join(' ')} fill="none" stroke="#4968a0" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-    {points.map((point) => <circle key={point.key} cx={point.x} cy={point.y} r="4" fill="#6fcfc2" stroke="#4968a0" strokeWidth="1.5"><title>{`${point.label}: ${formatNumber(point.canjes)} canjes`}</title></circle>)}
+    {points.map((point) => <circle key={point.key} cx={point.x} cy={point.y} r="4" fill="#6fcfc2" stroke="#4968a0" strokeWidth="1.5"><title>{`${point.label}: ${formatNumber(point.canjes)} unidades de canje entregadas`}</title></circle>)}
   </svg>;
 }
 
@@ -534,7 +534,7 @@ function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['
   return <article className="panel mt-6 overflow-hidden rounded-2xl" data-export-id="promotoria-diario">
     <div className="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
       <div><h3 className="font-display font-bold">Resumen diario por Embajador</h3>
-      <p className="mt-1 text-xs text-muted-foreground">Cantidad de canjes diarios por ciudad, categoría y vendedor · {dateRange.from || 'sin fecha'} — {dateRange.to || 'sin fecha'}</p></div>
+      <p className="mt-1 text-xs text-muted-foreground">Unidades de canje entregadas por día, ciudad, categoría y vendedor · {dateRange.from || 'sin fecha'} — {dateRange.to || 'sin fecha'}</p></div>
       <ElementExportActions targetId="promotoria-diario" fileName="promotores-diario" rows={exportRows} />
     </div>
     <div className="scrollbar-thin max-h-[620px] overflow-auto">
@@ -555,7 +555,7 @@ function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['
           {dates.map((date) => {
             const canjes = item.canjesPorFecha[date.date] ?? 0;
             const intensity = canjes / maximum;
-            return <td key={date.date} title={`${date.date}: ${formatNumber(canjes)} canjes`} className="border-b border-r border-border/70 px-1 py-2 text-center font-data font-bold text-foreground" style={{ backgroundColor: canjes ? `hsl(102 45% ${Math.round(94 - intensity * 48)}%)` : 'hsl(var(--card))' }}>{formatNumber(canjes)}</td>;
+            return <td key={date.date} title={`${date.date}: ${formatNumber(canjes)} unidades de canje entregadas`} className="border-b border-r border-border/70 px-1 py-2 text-center font-data font-bold text-foreground" style={{ backgroundColor: canjes ? `hsl(102 45% ${Math.round(94 - intensity * 48)}%)` : 'hsl(var(--card))' }}>{formatNumber(canjes)}</td>;
           })}
           <td className="sticky right-0 z-10 border-b border-l border-border/70 bg-card px-3 py-2 text-right font-data font-bold group-hover:bg-secondary">{formatNumber(item.totalCanjes)}</td>
         </tr>)}</tbody>
