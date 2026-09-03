@@ -243,7 +243,6 @@ function Dashboard() {
                   <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} />
                 </div>
               </section>}
-              <ReportNavigation activeView={activeView} navigate={navigateToView} />
               {filteredRows.length === 0 ? <div className="mt-6"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
                 ? <MarketDetailView data={dashboard.marketDetails} onSelect={(name) => applyChartFilter('mercado', name)} />
                 : activeView === 'kardex'
@@ -284,17 +283,6 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
       </div>
     </div>
   );
-}
-
-function ReportNavigation({ activeView, navigate }: { activeView: 'resumen' | 'mercado' | 'kardex'; navigate: (view: 'resumen' | 'mercado' | 'kardex', target?: string) => void }) {
-  const base = 'rounded-lg px-4 py-2 text-xs font-bold shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md';
-  const active = 'bg-primary text-primary-foreground';
-  const inactive = 'border border-border bg-card text-foreground hover:border-primary hover:text-primary';
-  return <div className="mt-8 flex flex-wrap gap-2">
-    <button onClick={() => navigate('mercado')} className={`${base} ${activeView === 'mercado' ? active : inactive}`}>Detalle de mercado</button>
-    <button onClick={() => navigate('resumen', 'lectura')} className={`${base} ${activeView === 'resumen' ? active : inactive}`}>Marcas y regiones</button>
-    <button onClick={() => navigate('kardex')} className={`${base} ${activeView === 'kardex' ? active : inactive}`}>Kardex promocional</button>
-  </div>;
 }
 
 function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
