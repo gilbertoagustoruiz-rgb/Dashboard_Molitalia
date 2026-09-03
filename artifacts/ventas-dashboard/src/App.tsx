@@ -184,8 +184,6 @@ function Dashboard() {
         <div className="mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-sidebar-foreground/40">Centro de decisiones</div>
         <nav className="mt-3 space-y-1">
           <button onClick={() => scrollTo('resumen')} className="flex w-full items-center gap-3 rounded-xl bg-sidebar-accent px-3 py-2.5 text-left text-sm font-semibold text-sidebar-accent-foreground"><LayoutDashboard className="h-4 w-4 text-sidebar-primary" /> Resumen ejecutivo</button>
-          <button onClick={() => scrollTo('lectura')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><BarChart3 className="h-4 w-4" /> Marcas y regiones</button>
-          <button onClick={() => scrollTo('kardex')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><PackageCheck className="h-4 w-4" /> Kardex promocional</button>
         </nav>
         <div className="mt-auto rounded-2xl border border-sidebar-border bg-sidebar-accent/70 p-4">
           <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-sidebar-primary">Fuente activa</p>
