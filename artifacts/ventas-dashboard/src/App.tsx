@@ -127,6 +127,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   const [filters, setFilters] = useState<FilterState>(emptyFilters);
   const [activeView, setActiveView] = useState<DashboardView>('resumen');
   const [mobileNav, setMobileNav] = useState(false);
+  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const loadVersion = useRef(0);
 
@@ -228,7 +229,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
         </div>
       </aside>
       {mobileNav && <button aria-label="Cerrar menú" onClick={() => setMobileNav(false)} className="fixed inset-0 z-30 bg-foreground/30 lg:hidden" />}
-      <main className="min-w-0 lg:pl-[250px] xl:pr-[310px]">
+      <main className={`min-w-0 lg:pl-[250px] ${filterPanelOpen ? 'xl:pr-[310px]' : ''}`}>
         <header className="sticky top-0 z-20 border-b border-border/80 bg-background/90 px-4 py-4 backdrop-blur-md sm:px-7 lg:px-10">
           <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -255,7 +256,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                     <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Resumen ejecutivo</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">Campaña de panetones <span className="text-primary">en una vista.</span></h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Lectura comercial sobre {formatNumber(dashboard.metrics.unidades)} unidades vendidas. Filtra por marca, región y producto para presentar el resultado de la campaña.</p></div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" /> {fileName} <span className="text-border">•</span> {dateBounds.min || 'sin fecha'} — {dateBounds.max || 'sin fecha'}</div>
                   </div>
-                  <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} />
+                   <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} isOpen={filterPanelOpen} onToggle={() => setFilterPanelOpen((current) => !current)} />
                 </div>
                 <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
                   <MetricCard label="Total Venta en Soles" value={formatMoney(dashboard.metrics.ingreso)} detail={<span className="flex flex-col gap-1"><span><strong className="text-foreground">Con canje:</strong> {formatMoney(dashboard.metrics.ingresoConCanje)}</span><span><strong className="text-foreground">Sin canje:</strong> {formatMoney(dashboard.metrics.ingresoSinCanje)}</span></span>} accent="bg-primary/12 text-primary" icon={<TrendingUp className="h-5 w-5" />} />
@@ -269,7 +270,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                     <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Hoja independiente</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">{activeView === 'mercado' ? 'Detalle de mercado' : activeView === 'kardex' ? 'Kardex promocional' : activeView === 'tendencias' ? 'Tendencias' : 'Promotoria'}</h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{activeView === 'mercado' ? 'Ventas por mercado y ciudad con canjes, kilos vendidos y venta en soles.' : activeView === 'kardex' ? 'Movimiento de canjes y degustación por producto.' : activeView === 'tendencias' ? 'Evolución de clientes y canjes realizados por mercado y período.' : 'Desempeño mensual, semanal y diario de promotores y embajadores.'}</p></div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" /> {fileName} <span className="text-border">•</span> {dateBounds.min || 'sin fecha'} — {dateBounds.max || 'sin fecha'}</div>
                   </div>
-                  <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} />
+                   <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} isOpen={filterPanelOpen} onToggle={() => setFilterPanelOpen((current) => !current)} />
                 </div>
               </section>}
               {filteredRows.length === 0 ? <div className="mt-6"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
@@ -289,15 +290,14 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   );
 }
 
-function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, hasFilters, visibleUnits, totalUnits }: { filters: FilterState; options: Record<string, string[]>; dateBounds: { min: string; max: string }; updateFilter: (key: keyof FilterState, value: string) => void; clearFilters: () => void; hasFilters: boolean; visibleUnits: number; totalUnits: number }) {
-  const [isOpen, setIsOpen] = useState(false);
+function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, hasFilters, visibleUnits, totalUnits, isOpen, onToggle }: { filters: FilterState; options: Record<string, string[]>; dateBounds: { min: string; max: string }; updateFilter: (key: keyof FilterState, value: string) => void; clearFilters: () => void; hasFilters: boolean; visibleUnits: number; totalUnits: number; isOpen: boolean; onToggle: () => void }) {
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
   const activeFilters = Object.entries(filters).filter(([, value]) => value);
   const filterLabels: Record<keyof FilterState, string> = { from: 'Desde', to: 'Hasta', region: 'Región', departamento: 'Departamento', provincia: 'Ciudad', mercado: 'Mercado', promotor: 'Promotor', tipo: 'Tipo', mecanica: 'Mecánica', marca: 'Marca', producto: 'Presentación' };
   return (
     <div className={`no-print overflow-hidden rounded-2xl border border-border/80 bg-card/95 p-3 shadow-sm transition-all duration-300 sm:p-4 ${isOpen ? 'shadow-lg ring-1 ring-primary/15' : 'hover:shadow-md'} xl:fixed xl:right-0 xl:z-30 xl:flex xl:flex-col xl:border-border xl:bg-card xl:shadow-[-8px_0_24px_rgba(32,55,72,0.06)] ${isOpen ? 'xl:bottom-0 xl:top-[82px] xl:w-[310px] xl:rounded-none xl:border-y-0 xl:border-r-0 xl:border-l xl:p-5' : 'xl:top-[145px] xl:w-[58px] xl:rounded-l-2xl xl:rounded-r-none xl:p-2'}`}>
       <div className="flex items-center justify-between gap-3">
-        <button data-testid="filter-toggle" type="button" aria-label={isOpen ? 'Ocultar filtros' : 'Mostrar filtros'} aria-expanded={isOpen} onClick={() => setIsOpen((current) => !current)} className={`group flex min-w-0 items-center gap-2.5 text-left ${!isOpen ? 'xl:flex-col xl:gap-1' : ''}`}>
+        <button data-testid="filter-toggle" type="button" aria-label={isOpen ? 'Ocultar filtros' : 'Mostrar filtros'} aria-expanded={isOpen} onClick={onToggle} className={`group flex min-w-0 items-center gap-2.5 text-left ${!isOpen ? 'xl:flex-col xl:gap-1' : ''}`}>
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary/15"><SlidersHorizontal className="h-4 w-4" /></span>
           <span className={`flex items-center gap-2 whitespace-nowrap text-sm font-bold text-foreground ${!isOpen ? 'xl:hidden' : ''}`}>Explorar base <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} /></span>
           {!isOpen && <span className="hidden text-[9px] font-bold uppercase tracking-[0.12em] text-primary [writing-mode:vertical-rl] xl:block">Filtros</span>}
