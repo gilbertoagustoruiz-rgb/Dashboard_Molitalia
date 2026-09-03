@@ -40,6 +40,7 @@ export type FilterState = {
   mercado: string;
   promotor: string;
   tipo: string;
+  mecanica: string;
   marca: string;
   producto: string;
 };
@@ -53,6 +54,7 @@ export const emptyFilters: FilterState = {
   mercado: '',
   promotor: '',
   tipo: '',
+  mecanica: '',
   marca: '',
   producto: '',
 };
@@ -68,6 +70,15 @@ export type MechanicsSummary = CommercialSummary & {
   canjes: number;
   canjesRealizados: number;
 };
+
+const MECHANIC_CATALOG = [
+  { name: '1 UN AVENA CLÁSICA', avena: 1, spaguetti: 0, mandil: 0 },
+  { name: '3 UN AVENA CLÁSICA + 1 UN SPAGUETTI', avena: 3, spaguetti: 1, mandil: 0 },
+  { name: '12 UN AVENA CLÁSICA + 3 UN SPAGUETTI', avena: 12, spaguetti: 3, mandil: 0 },
+  { name: '24 UN AVENA CLÁSICA + 10 UN SPAGUETTI + 1 UN MANDIL', avena: 24, spaguetti: 10, mandil: 1 },
+  { name: '144 UN AVENA CLÁSICA + 100 UN SPAGUETTI + 4 MANDILES', avena: 144, spaguetti: 100, mandil: 4 },
+  { name: '2 UN AVENA CLÁSICA', avena: 2, spaguetti: 0, mandil: 0 },
+] as const;
 
 export type KardexRow = {
   name: string;
@@ -233,6 +244,25 @@ function sum(rows: SalesRow[], key: keyof SalesRow) {
   return rows.reduce((total, row) => total + Number(row[key] || 0), 0);
 }
 
+function normalizeMechanicText(value: string) {
+  return value.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function mechanicQuantity(value: string, product: 'AVENA' | 'SPAGUETTI' | 'MANDIL') {
+  const variants = product === 'SPAGUETTI' ? 'SPAG(?:H)?ETTIS?' : product === 'MANDIL' ? 'MANDILES?' : 'AVENAS?';
+  const match = value.match(new RegExp(`(\\d+)\\s*(?:UN(?:IDAD(?:ES)?)?\\s*)?${variants}`));
+  return match ? Number(match[1]) : 0;
+}
+
+export function getMechanicName(row: SalesRow) {
+  const source = normalizeMechanicText(row.bonificacion);
+  if (!source || source.includes('SIN CANJE')) return '';
+  const avena = mechanicQuantity(source, 'AVENA');
+  const spaguetti = mechanicQuantity(source, 'SPAGUETTI');
+  const mandil = mechanicQuantity(source, 'MANDIL');
+  return MECHANIC_CATALOG.find((item) => item.avena === avena && item.spaguetti === spaguetti && item.mandil === mandil)?.name ?? '';
+}
+
 function parseBrandUnits(row: SalesRow) {
   const product = row.producto.trim();
   const rawBrands = product.includes('|')
@@ -278,14 +308,20 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     });
   });
   const brands = [...brandMap.values()].sort((a, b) => b.unidades - a.unidades);
-  const mechanics = [...groupBy(rows, 'tipo').entries()].map(([name, items]) => ({
+  const mechanicGroups = new Map<string, SalesRow[]>();
+  MECHANIC_CATALOG.forEach(({ name }) => mechanicGroups.set(name, []));
+  rows.forEach((row) => {
+    const mechanic = getMechanicName(row);
+    if (mechanic) mechanicGroups.get(mechanic)?.push(row);
+  });
+  const mechanics = [...mechanicGroups.entries()].map(([name, items]) => ({
     name,
     ingreso: sum(items, 'ingresoTotal'),
     unidades: sum(items, 'unidadesTotales'),
     registros: items.length,
     canjes: sum(items, 'numeroCanjes'),
     canjesRealizados: sum(items, 'canjesRealizados'),
-  })).sort((a, b) => b.canjes - a.canjes);
+  }));
   const kardex = [...groupBy(rows, 'producto').entries()].map(([name, items]) => ({
     name,
     canjes: sum(items, 'numeroCanjes'),
@@ -340,6 +376,7 @@ export function filterRows(rows: SalesRow[], filters: FilterState) {
       && (!filters.mercado || row.mercado === filters.mercado)
       && (!filters.promotor || row.promotor === filters.promotor)
       && (!filters.tipo || row.tipo === filters.tipo)
+      && (!filters.mecanica || getMechanicName(row) === filters.mecanica)
       && (!filters.marca || rowHasBrand(row, filters.marca))
       && (!filters.producto || row.producto === filters.producto);
   });
