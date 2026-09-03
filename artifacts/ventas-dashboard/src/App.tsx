@@ -1,84 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { ClerkProvider, SignIn, SignUp, Show, UserButton, useClerk, useUser } from '@clerk/react';
-import { publishableKeyFromHost } from '@clerk/react/internal';
-import { shadcn } from '@clerk/themes';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import * as XLSX from 'xlsx';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { BarChart3, Check, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
+import { BarChart3, Check, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
 import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type RegionalStockSummary, type SalesRow, type TrendChartPoint, type TrendTableRow } from '@/lib/sales';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
-import { Link, Redirect, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
+import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
-const clerkPubKey = publishableKeyFromHost(
-  window.location.hostname,
-  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
-);
-const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
-
-function stripBase(path: string): string {
-  return basePath && path.startsWith(basePath)
-    ? path.slice(basePath.length) || '/'
-    : path;
-}
-
-if (!clerkPubKey) {
-  throw new Error('Falta VITE_CLERK_PUBLISHABLE_KEY.');
-}
-
-const clerkAppearance = {
-  theme: shadcn,
-  cssLayerName: 'clerk',
-  options: {
-    logoPlacement: 'inside' as const,
-    logoLinkUrl: basePath || '/',
-    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
-  },
-  variables: {
-    colorPrimary: '#42b9ab',
-    colorForeground: '#233142',
-    colorMutedForeground: '#64748b',
-    colorDanger: '#dc2626',
-    colorBackground: '#ffffff',
-    colorInput: '#f8fafc',
-    colorInputForeground: '#233142',
-    colorNeutral: '#d8e0e8',
-    fontFamily: '"DM Sans", sans-serif',
-    borderRadius: '0.85rem',
-  },
-  elements: {
-    rootBox: 'w-full flex justify-center',
-    cardBox: 'bg-white rounded-2xl w-[440px] max-w-full overflow-hidden shadow-xl border border-border',
-    card: '!shadow-none !border-0 !bg-transparent !rounded-none',
-    footer: '!shadow-none !border-0 !bg-transparent !rounded-none',
-    headerTitle: 'text-foreground font-display font-bold',
-    headerSubtitle: 'text-muted-foreground',
-    socialButtonsBlockButtonText: 'text-foreground font-semibold',
-    formFieldLabel: 'text-foreground font-semibold',
-    footerActionLink: 'text-primary font-bold',
-    footerActionText: 'text-muted-foreground',
-    dividerText: 'text-muted-foreground',
-    identityPreviewEditButton: 'text-primary',
-    formFieldSuccessText: 'text-primary',
-    alertText: 'text-destructive',
-    logoBox: 'h-14',
-    logoImage: 'max-h-12',
-    socialButtonsBlockButton: 'border-border bg-white hover:bg-secondary',
-    formButtonPrimary: 'bg-primary text-primary-foreground hover:bg-primary/90',
-    formFieldInput: 'border-border bg-secondary/40 text-foreground',
-    footerAction: 'bg-secondary/35',
-    dividerLine: 'bg-border',
-    alert: 'border-destructive/20 bg-destructive/5',
-    otpCodeFieldInput: 'border-border text-foreground',
-    formFieldRow: 'text-foreground',
-    main: 'gap-5',
-  },
-};
+const analystApi = (path: string) => `${import.meta.env.BASE_URL}api/analyst/${path}`;
 
 type ExportRow = Record<string, unknown>;
 
@@ -184,10 +118,8 @@ function EmptyFiltered({ onClear }: { onClear: () => void }) {
   );
 }
 
-function Dashboard() {
-  const { user } = useUser();
-  const isAdmin = user?.publicMetadata?.role === 'admin';
-  const accessLabel = isAdmin ? 'Administrador' : 'Cliente';
+function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }) {
+  const accessLabel = isAdmin ? 'Analista' : 'Cliente';
   const [rows, setRows] = useState<SalesRow[]>([]);
   const [fileName, setFileName] = useState('ventas-base.xlsx');
   const [loading, setLoading] = useState(true);
@@ -308,7 +240,7 @@ function Dashboard() {
                 <input ref={fileInputRef} type="file" accept=".xlsx,.xls" onChange={handleFile} className="hidden" />
                 <button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary hover:text-primary"><Upload className="h-3.5 w-3.5" /><span className="hidden sm:inline">Cargar Excel</span></button>
               </>}
-              <Show when="signed-in"><UserButton /></Show>
+              <button type="button" onClick={onExit} className="flex items-center gap-1.5 rounded-lg border border-input bg-card px-2.5 py-2 text-xs font-bold text-muted-foreground transition-colors hover:border-primary hover:text-primary"><LogOut className="h-3.5 w-3.5" /><span className="hidden sm:inline">Salir</span></button>
             </div>
           </div>
         </header>
@@ -788,7 +720,7 @@ function LoadingState() {
 }
 
 function NoDataState({ onLoad, canManageData }: { onLoad: () => void; canManageData: boolean }) {
-  return <div className="flex min-h-[60vh] flex-col items-center justify-center text-center"><div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-primary"><FileSpreadsheet className="h-7 w-7" /></div><h2 className="font-display text-2xl font-bold">{canManageData ? 'Tu tablero está listo para una base' : 'La base todavía no está disponible'}</h2><p className="mt-2 max-w-md text-sm text-muted-foreground">{canManageData ? 'Carga un Excel con las columnas de ventas para convertirlo en señales accionables. Todo el procesamiento ocurre en este navegador.' : 'Solicita a un Administrador que cargue la base Excel para visualizar el reporte.'}</p>{canManageData && <button onClick={onLoad} className="mt-6 flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:-translate-y-0.5"><Upload className="h-4 w-4" /> Cargar archivo Excel</button>}</div>;
+  return <div className="flex min-h-[60vh] flex-col items-center justify-center text-center"><div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-primary"><FileSpreadsheet className="h-7 w-7" /></div><h2 className="font-display text-2xl font-bold">{canManageData ? 'Tu tablero está listo para una base' : 'La base todavía no está disponible'}</h2><p className="mt-2 max-w-md text-sm text-muted-foreground">{canManageData ? 'Carga un Excel con las columnas de ventas para convertirlo en señales accionables. Todo el procesamiento ocurre en este navegador.' : 'Solicita al Analista que cargue la base Excel para visualizar el reporte.'}</p>{canManageData && <button onClick={onLoad} className="mt-6 flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:-translate-y-0.5"><Upload className="h-4 w-4" /> Cargar archivo Excel</button>}</div>;
 }
 
 function LandingPage() {
@@ -802,69 +734,91 @@ function LandingPage() {
       </div>
       <div className="flex flex-col justify-center p-8 sm:p-12">
         <h2 className="mt-2 font-display text-3xl font-bold">Ingresa al dashboard</h2>
-        <div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href="/dashboard" className="rounded-xl bg-primary px-5 py-3 text-center text-sm font-bold text-primary-foreground hover:bg-primary/90">Ingreso Cliente</Link><Link href="/sign-in" className="rounded-xl border border-border bg-card px-5 py-3 text-center text-sm font-bold hover:border-primary hover:text-primary">Acceso Analista</Link></div>
+        <div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href="/dashboard" className="rounded-xl bg-primary px-5 py-3 text-center text-sm font-bold text-primary-foreground hover:bg-primary/90">Ingreso Cliente</Link><Link href="/analista" className="rounded-xl border border-border bg-card px-5 py-3 text-center text-sm font-bold hover:border-primary hover:text-primary">Acceso Analista</Link></div>
       </div>
     </div>
   </div>;
 }
 
-function SignInPage() {
-  return <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10"><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} /></div>;
-}
-
-function SignUpPage() {
-  return <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10"><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /></div>;
-}
-
-function HomeRoute() {
-  return <><Show when="signed-in"><Redirect to="/dashboard" /></Show><Show when="signed-out"><LandingPage /></Show></>;
-}
-
-function DashboardRoute() {
-  return <Dashboard />;
-}
-
-function ClerkCacheInvalidator() {
-  const { addListener } = useClerk();
-  const previousUserId = useRef<string | null | undefined>(undefined);
-  useEffect(() => addListener(({ user }) => {
-    const userId = user?.id ?? null;
-    if (previousUserId.current !== undefined && previousUserId.current !== userId) queryClient.clear();
-    previousUserId.current = userId;
-  }), [addListener]);
-  return null;
-}
-
-function ClerkProviderWithRoutes() {
+function AnalystLoginPage({ onAuthenticated }: { onAuthenticated: () => void }) {
   const [, setLocation] = useLocation();
-  return <ClerkProvider
-    publishableKey={clerkPubKey}
-    proxyUrl={clerkProxyUrl}
-    appearance={clerkAppearance}
-    signInUrl={`${basePath}/sign-in`}
-    signUpUrl={`${basePath}/sign-up`}
-    localization={{
-      signIn: { start: { title: 'Bienvenido nuevamente', subtitle: 'Inicia sesión para acceder al reporte' } },
-      signUp: { start: { title: 'Crea tu acceso', subtitle: 'Regístrate para consultar el dashboard' } },
-    }}
-    routerPush={(to) => setLocation(stripBase(to))}
-    routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
-  >
-    <ClerkCacheInvalidator />
-    <ErrorBoundary>
-      <Switch>
-        <Route path="/" component={HomeRoute} />
-        <Route path="/sign-in/*?" component={SignInPage} />
-        <Route path="/sign-up/*?" component={SignUpPage} />
-        <Route path="/dashboard" component={DashboardRoute} />
-        <Route component={NotFound} />
-      </Switch>
-    </ErrorBoundary>
-  </ClerkProvider>;
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setError('');
+    try {
+      const response = await fetch(analystApi('login'), {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || 'No se pudo iniciar sesión.');
+      }
+      onAuthenticated();
+      setLocation('/dashboard');
+    } catch (loginError) {
+      setError(loginError instanceof Error ? loginError.message : 'No se pudo iniciar sesión.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10">
+    <div className="w-full max-w-md rounded-[26px] border border-border bg-card p-7 shadow-2xl sm:p-9">
+      <Link href="/" className="mb-8 flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground"><TrendingUp className="h-5 w-5" /></div><div><p className="font-display text-lg font-bold">BELOW TRADE</p><p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">comercial</p></div></Link>
+      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-primary"><LockKeyhole className="h-5 w-5" /></div>
+      <h1 className="mt-5 font-display text-3xl font-bold tracking-tight">Acceso Analista</h1>
+      <p className="mt-2 text-sm text-muted-foreground">Ingresa tus credenciales para administrar la base Excel.</p>
+      <form onSubmit={submit} className="mt-7 space-y-4">
+        <label className="block"><span className="mb-1.5 block text-xs font-bold text-foreground">Usuario</span><input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" inputMode="numeric" required className="w-full rounded-xl border border-input bg-background px-3.5 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
+        <label className="block"><span className="mb-1.5 block text-xs font-bold text-foreground">Contraseña</span><input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required className="w-full rounded-xl border border-input bg-background px-3.5 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
+        {error && <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 px-3 py-2.5 text-xs font-semibold text-destructive">{error}</p>}
+        <button disabled={submitting} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-wait disabled:opacity-60"><LockKeyhole className="h-4 w-4" />{submitting ? 'Verificando…' : 'Ingresar como Analista'}</button>
+      </form>
+      <Link href="/" className="mt-5 block text-center text-xs font-semibold text-muted-foreground hover:text-primary">Volver al inicio</Link>
+    </div>
+  </div>;
+}
+
+function AppRouter() {
+  const [, setLocation] = useLocation();
+  const [analystAuthenticated, setAnalystAuthenticated] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
+
+  useEffect(() => {
+    fetch(analystApi('session'), { credentials: 'include' })
+      .then((response) => setAnalystAuthenticated(response.ok))
+      .catch(() => setAnalystAuthenticated(false))
+      .finally(() => setSessionReady(true));
+  }, []);
+
+  const exitDashboard = async () => {
+    if (analystAuthenticated) {
+      await fetch(analystApi('logout'), { method: 'POST', credentials: 'include' }).catch(() => undefined);
+      setAnalystAuthenticated(false);
+      queryClient.clear();
+    }
+    setLocation('/');
+  };
+
+  return <ErrorBoundary><Switch>
+    <Route path="/" component={LandingPage} />
+    <Route path="/analista"><AnalystLoginPage onAuthenticated={() => setAnalystAuthenticated(true)} /></Route>
+    <Route path="/dashboard">{sessionReady ? <Dashboard isAdmin={analystAuthenticated} onExit={exitDashboard} /> : <LoadingState />}</Route>
+    <Route component={NotFound} />
+  </Switch></ErrorBoundary>;
 }
 
 function App() {
-  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={basePath}><ClerkProviderWithRoutes /></WouterRouter><Toaster /></TooltipProvider></QueryClientProvider>;
+  return <QueryClientProvider client={queryClient}><TooltipProvider><WouterRouter base={basePath}><AppRouter /></WouterRouter><Toaster /></TooltipProvider></QueryClientProvider>;
 }
 
 export default App;

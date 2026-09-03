@@ -1,0 +1,203 @@
+import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const appDir = path.dirname(fileURLToPath(import.meta.url));
+const port = Number(process.env.PORT);
+const basePath = `/${String(process.env.BASE_PATH || '/').replace(/^\/+|\/+$/g, '')}`.replace(/^\/$/, '');
+const apiPrefix = `${basePath}/api/analyst`;
+const isProduction = process.env.NODE_ENV === 'production';
+const sessionCookie = 'below_trade_analyst';
+const sessionLifetimeSeconds = 8 * 60 * 60;
+const loginAttempts = new Map();
+
+if (!Number.isInteger(port) || port <= 0) {
+  throw new Error('PORT debe ser un número válido.');
+}
+
+function digest(value) {
+  return createHash('sha256').update(String(value)).digest();
+}
+
+function valuesMatch(left, right) {
+  return timingSafeEqual(digest(left), digest(right));
+}
+
+function signSession(expiresAt) {
+  const payload = `analyst:${expiresAt}`;
+  const signature = createHmac('sha256', process.env.SESSION_SECRET || '').update(payload).digest('base64url');
+  return `${expiresAt}.${signature}`;
+}
+
+function hasValidSession(request) {
+  if (!process.env.SESSION_SECRET) return false;
+  const cookieHeader = request.headers.cookie || '';
+  const cookieValue = cookieHeader
+    .split(';')
+    .map((part) => part.trim().split('='))
+    .find(([name]) => name === sessionCookie)?.[1];
+  if (!cookieValue) return false;
+  const [expiresText, providedSignature] = cookieValue.split('.');
+  const expiresAt = Number(expiresText);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() || !providedSignature) return false;
+  const expected = signSession(expiresAt).split('.')[1];
+  return valuesMatch(providedSignature, expected);
+}
+
+function sendJson(response, status, body, extraHeaders = {}) {
+  response.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...extraHeaders,
+  });
+  response.end(JSON.stringify(body));
+}
+
+function isSameOrigin(request) {
+  const origin = request.headers.origin;
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === request.headers.host;
+  } catch {
+    return false;
+  }
+}
+
+async function readJson(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > 10_000) throw new Error('PAYLOAD_TOO_LARGE');
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+}
+
+function clientKey(request) {
+  return String(request.headers['x-forwarded-for'] || request.socket.remoteAddress || 'unknown').split(',')[0].trim();
+}
+
+function rateLimitState(request) {
+  const key = clientKey(request);
+  const now = Date.now();
+  const current = loginAttempts.get(key);
+  if (!current || current.resetAt <= now) {
+    const fresh = { failures: 0, resetAt: now + 15 * 60 * 1000 };
+    loginAttempts.set(key, fresh);
+    return fresh;
+  }
+  return current;
+}
+
+async function handleApi(request, response, pathname) {
+  if (!isSameOrigin(request)) {
+    sendJson(response, 403, { error: 'Solicitud no permitida.' });
+    return;
+  }
+
+  if (pathname === `${apiPrefix}/session` && request.method === 'GET') {
+    sendJson(response, hasValidSession(request) ? 200 : 401, { authenticated: hasValidSession(request) });
+    return;
+  }
+
+  if (pathname === `${apiPrefix}/logout` && request.method === 'POST') {
+    sendJson(response, 200, { ok: true }, {
+      'Set-Cookie': `${sessionCookie}=; Path=${basePath || '/'}; HttpOnly; SameSite=Strict; Max-Age=0${isProduction ? '; Secure' : ''}`,
+    });
+    return;
+  }
+
+  if (pathname === `${apiPrefix}/login` && request.method === 'POST') {
+    if (!process.env.ANALYST_USERNAME || !process.env.ANALYST_PASSWORD || !process.env.SESSION_SECRET) {
+      sendJson(response, 503, { error: 'El acceso Analista todavía no está configurado.' });
+      return;
+    }
+    const state = rateLimitState(request);
+    if (state.failures >= 5) {
+      sendJson(response, 429, { error: 'Demasiados intentos. Espera 15 minutos antes de volver a intentar.' });
+      return;
+    }
+    try {
+      const body = await readJson(request);
+      const usernameOk = valuesMatch(body.username || '', process.env.ANALYST_USERNAME);
+      const passwordOk = valuesMatch(body.password || '', process.env.ANALYST_PASSWORD);
+      if (!usernameOk || !passwordOk) {
+        state.failures += 1;
+        sendJson(response, 401, { error: 'Usuario o contraseña incorrectos.' });
+        return;
+      }
+      loginAttempts.delete(clientKey(request));
+      const expiresAt = Date.now() + sessionLifetimeSeconds * 1000;
+      sendJson(response, 200, { ok: true }, {
+        'Set-Cookie': `${sessionCookie}=${signSession(expiresAt)}; Path=${basePath || '/'}; HttpOnly; SameSite=Strict; Max-Age=${sessionLifetimeSeconds}${isProduction ? '; Secure' : ''}`,
+      });
+    } catch {
+      sendJson(response, 400, { error: 'Solicitud de acceso inválida.' });
+    }
+    return;
+  }
+
+  sendJson(response, 404, { error: 'Ruta no encontrada.' });
+}
+
+function applySecurityHeaders(response) {
+  response.setHeader('X-Content-Type-Options', 'nosniff');
+  response.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+}
+
+const server = createServer();
+let vite;
+
+server.on('request', async (request, response) => {
+  applySecurityHeaders(response);
+  const pathname = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`).pathname.replace(/\/$/, '') || '/';
+
+  if (pathname === apiPrefix || pathname.startsWith(`${apiPrefix}/`)) {
+    await handleApi(request, response, pathname);
+    return;
+  }
+
+  if (!isProduction) {
+    vite.middlewares(request, response, () => {
+      response.writeHead(404);
+      response.end('No encontrado');
+    });
+    return;
+  }
+
+  const publicDir = path.join(appDir, 'dist', 'public');
+  const relativePath = pathname.startsWith(basePath) ? pathname.slice(basePath.length) : pathname;
+  const requestedFile = path.resolve(publicDir, `.${relativePath === '/' ? '/index.html' : relativePath}`);
+  const safeFile = requestedFile.startsWith(publicDir) && existsSync(requestedFile) && statSync(requestedFile).isFile()
+    ? requestedFile
+    : path.join(publicDir, 'index.html');
+  const extension = path.extname(safeFile);
+  const contentTypes = {
+    '.css': 'text/css; charset=utf-8',
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  };
+  response.setHeader('Content-Type', contentTypes[extension] || 'application/octet-stream');
+  response.setHeader('Cache-Control', extension === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable');
+  createReadStream(safeFile).pipe(response);
+});
+
+if (!isProduction) {
+  const { createServer: createViteServer } = await import('vite');
+  vite = await createViteServer({
+    configFile: path.join(appDir, 'vite.config.ts'),
+    server: { middlewareMode: true, hmr: { server } },
+    appType: 'spa',
+  });
+}
+
+server.listen(port, '0.0.0.0', () => {
+  console.log(`BELOW TRADE disponible en el puerto ${port}`);
+});

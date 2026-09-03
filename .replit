@@ -26,3 +26,8 @@ packages = ["glib", "nss", "nspr", "atk", "cups", "dbus", "expat", "fontconfig",
 [[ports]]
 localPort = 20172
 externalPort = 80
+
+[userenv]
+
+[userenv.shared]
+ANALYST_USERNAME = "46335760"
