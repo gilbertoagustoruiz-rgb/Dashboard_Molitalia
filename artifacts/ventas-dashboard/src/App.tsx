@@ -333,20 +333,27 @@ function SummaryPanel({ title, subtitle, data, metric, color, onSelect, money }:
 function MarketDetailView({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
   return <section className="mt-8">
     <SectionTitle eyebrow="Hoja independiente" title="Detalle de mercado" aside={<span className="text-xs text-muted-foreground">Ventas por mercado y ciudad según los filtros activos</span>} />
-    <MarketDetailPanel data={data} onSelect={onSelect} />
+    <MarketSummaryCards data={data} onSelect={onSelect} />
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      <MarketDetailPanel data={data} onSelect={onSelect} />
+      <MarketClientTable data={data} onSelect={onSelect} />
+    </div>
   </section>;
 }
 
-function MarketDetailPanel({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
-  return <article className="panel overflow-hidden rounded-2xl">
-    <div className="grid grid-cols-1 gap-3 border-b border-border p-4 sm:grid-cols-3 sm:p-5">
-      {data.slice(0, 3).map((item) => <button key={item.name} onClick={() => onSelect(item.name)} className="rounded-xl border border-border/80 bg-secondary/35 p-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/[0.04]">
+function MarketSummaryCards({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
+  return <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+    {data.slice(0, 3).map((item) => <button key={item.name} onClick={() => onSelect(item.name)} className="panel rounded-xl border border-border/80 bg-secondary/35 p-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/[0.04]">
         <p className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{item.name}</p>
         <p className="mt-1 text-xs text-muted-foreground">{item.ciudad}</p>
         <p className="mt-2 font-display text-xl font-bold">{formatMoney(item.ingreso)}</p>
         <p className="mt-1 text-xs text-muted-foreground">{formatNumber(item.canjes)} canjes · {formatNumber(item.kilos, 1)} kg vendidos</p>
       </button>)}
-    </div>
+  </div>;
+}
+
+function MarketDetailPanel({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
+  return <article className="panel overflow-hidden rounded-2xl">
     <div className="scrollbar-thin overflow-x-auto">
       <table className="w-full min-w-[720px] text-left text-xs">
         <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Nombre de mercado</th><th className="px-4 py-3">Ciudad / provincia</th><th className="px-4 py-3 text-right">Detalle de canjes (und)</th><th className="px-4 py-3 text-right">Kilos vendidos</th><th className="px-4 py-3 text-right">Venta en soles</th></tr></thead>
@@ -354,6 +361,34 @@ function MarketDetailPanel({ data, onSelect }: { data: MarketDetailSummary[]; on
       </table>
     </div>
   </article>;
+}
+
+function MarketClientTable({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
+  return <article className="panel overflow-hidden rounded-2xl">
+    <div className="border-b border-border p-4 sm:p-5">
+      <h3 className="font-display font-bold">Detalle de mercado</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Clientes, ciudad, unidades y evolución semanal</p>
+    </div>
+    <div className="scrollbar-thin overflow-x-auto">
+      <table className="w-full min-w-[720px] text-left text-xs">
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Nombre de mercado</th><th className="px-4 py-3 text-right">Cantidad de clientes</th><th className="px-4 py-3">Ciudad</th><th className="px-4 py-3 text-right">Unidades</th><th className="px-4 py-3">Tendencia semanal</th></tr></thead>
+        <tbody className="divide-y divide-border/70">{data.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.clientes)}</td><td className="px-4 py-3">{item.ciudad}</td><td className="px-4 py-3 text-right font-data font-semibold">{formatNumber(item.unidades)}</td><td className="px-4 py-3"><WeeklyTrend trend={item.weeklyTrend} /></td></tr>)}</tbody>
+      </table>
+    </div>
+  </article>;
+}
+
+function WeeklyTrend({ trend }: { trend: MarketDetailSummary['weeklyTrend'] }) {
+  const maximum = Math.max(1, ...trend.map((point) => point.units));
+  const first = trend[0]?.units ?? 0;
+  const last = trend.at(-1)?.units ?? 0;
+  const change = first ? ((last - first) / first) * 100 : 0;
+  return <div className="flex min-w-[180px] items-center gap-2">
+    <div className="flex h-8 w-28 items-end gap-0.5" aria-label="Unidades vendidas por semana">
+      {trend.map((point) => <span key={point.week} title={`Semana del ${point.week}: ${formatNumber(point.units)} unidades`} className="min-w-1 flex-1 rounded-t-sm bg-primary/75" style={{ height: `${Math.max(12, point.units / maximum * 100)}%` }} />)}
+    </div>
+    <span className={`min-w-12 text-right font-data text-[10px] font-bold ${change >= 0 ? 'text-primary' : 'text-destructive'}`}>{change > 0 ? '+' : ''}{formatNumber(change, 1)}%</span>
+  </div>;
 }
 
 function KardexPanel({ title, data, kind, onSelect }: { title: string; data: KardexRow[]; kind: 'canjes' | 'degustacion'; onSelect: (name: string) => void }) {
