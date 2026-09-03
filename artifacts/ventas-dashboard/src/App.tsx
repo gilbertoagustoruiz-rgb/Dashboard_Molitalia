@@ -212,11 +212,13 @@ function Dashboard() {
           {loading ? <LoadingState /> : rows.length === 0 ? <NoDataState onLoad={() => fileInputRef.current?.click()} /> : (
             <>
               <section id="resumen" className="stagger-in">
-                <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-                   <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Resumen ejecutivo</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">Campaña de panetones <span className="text-primary">en una vista.</span></h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Lectura comercial sobre {formatNumber(dashboard.metrics.registros)} registros. Filtra por marca, región y producto para presentar el resultado de la campaña.</p></div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" /> {fileName} <span className="text-border">•</span> {dateBounds.min || 'sin fecha'} — {dateBounds.max || 'sin fecha'}</div>
+                <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(390px,0.7fr)] xl:items-start">
+                  <div className="flex flex-col justify-between gap-4">
+                    <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Resumen ejecutivo</p><h2 className="mt-1 font-display text-3xl font-bold tracking-[-0.04em] sm:text-4xl">Campaña de panetones <span className="text-primary">en una vista.</span></h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Lectura comercial sobre {formatNumber(dashboard.metrics.registros)} registros. Filtra por marca, región y producto para presentar el resultado de la campaña.</p></div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" /> {fileName} <span className="text-border">•</span> {dateBounds.min || 'sin fecha'} — {dateBounds.max || 'sin fecha'}</div>
+                  </div>
+                  <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} />
                 </div>
-                <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} />
                 {hasFilters && <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Filter className="h-3.5 w-3.5 text-primary" /> Filtros activos: {Object.entries(filters).filter(([, value]) => value).map(([key, value]) => <button key={key} onClick={() => updateFilter(key as keyof FilterState, '')} className="group flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary hover:bg-primary/15">{value}<X className="h-3 w-3 opacity-60 group-hover:opacity-100" /></button>)}</div>}
                 <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   <MetricCard label="Ingreso total" value={formatMoney(dashboard.metrics.ingreso)} detail={`${formatNumber(dashboard.metrics.registros)} registros filtrados`} accent="bg-primary/12 text-primary" icon={<TrendingUp className="h-5 w-5" />} />
@@ -235,21 +237,28 @@ function Dashboard() {
 }
 
 function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, hasFilters }: { filters: FilterState; options: Record<string, string[]>; dateBounds: { min: string; max: string }; updateFilter: (key: keyof FilterState, value: string) => void; clearFilters: () => void; hasFilters: boolean }) {
+  const [isOpen, setIsOpen] = useState(false);
   return (
     <div className="panel rounded-2xl p-4">
-      <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-sm font-bold"><SlidersHorizontal className="h-4 w-4 text-primary" /> Explorar base</div>{hasFilters && <button onClick={clearFilters} className="flex items-center gap-1 text-xs font-bold text-primary hover:underline"><RefreshCw className="h-3 w-3" /> Limpiar todo</button>}</div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <label><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Desde</span><input type="date" min={dateBounds.min} max={dateBounds.max} value={filters.from} onChange={(event) => updateFilter('from', event.target.value)} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
-        <label><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Hasta</span><input type="date" min={dateBounds.min} max={dateBounds.max} value={filters.to} onChange={(event) => updateFilter('to', event.target.value)} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
-        <SelectFilter label="Región" value={filters.region} options={options.region} onChange={(value) => updateFilter('region', value)} />
-        <SelectFilter label="Departamento" value={filters.departamento} options={options.departamento} onChange={(value) => updateFilter('departamento', value)} />
-        <SelectFilter label="Ciudad" value={filters.provincia} options={options.provincia} onChange={(value) => updateFilter('provincia', value)} />
-        <SelectFilter label="Mercado" value={filters.mercado} options={options.mercado} onChange={(value) => updateFilter('mercado', value)} />
-        <SelectFilter label="Promotor" value={filters.promotor} options={options.promotor} onChange={(value) => updateFilter('promotor', value)} />
-        <SelectFilter label="Tipo" value={filters.tipo} options={options.tipo} onChange={(value) => updateFilter('tipo', value)} />
-        <SelectFilter label="Marca" value={filters.marca} options={options.marca} onChange={(value) => updateFilter('marca', value)} />
-        <SelectFilter label="Presentación" value={filters.producto} options={options.producto} onChange={(value) => updateFilter('producto', value)} />
+      <div className="flex items-center justify-between gap-3">
+        <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen((current) => !current)} className="flex items-center gap-2 text-sm font-bold">
+          <SlidersHorizontal className="h-4 w-4 text-primary" /> Explorar base
+          <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        </button>
+        {hasFilters && <button onClick={clearFilters} className="flex items-center gap-1 text-xs font-bold text-primary hover:underline"><RefreshCw className="h-3 w-3" /> Limpiar todo</button>}
       </div>
+      {isOpen && <div className="mt-3 grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2">
+          <label><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Desde</span><input type="date" min={dateBounds.min} max={dateBounds.max} value={filters.from} onChange={(event) => updateFilter('from', event.target.value)} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
+          <label><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Hasta</span><input type="date" min={dateBounds.min} max={dateBounds.max} value={filters.to} onChange={(event) => updateFilter('to', event.target.value)} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
+          <SelectFilter label="Región" value={filters.region} options={options.region} onChange={(value) => updateFilter('region', value)} />
+          <SelectFilter label="Departamento" value={filters.departamento} options={options.departamento} onChange={(value) => updateFilter('departamento', value)} />
+          <SelectFilter label="Ciudad" value={filters.provincia} options={options.provincia} onChange={(value) => updateFilter('provincia', value)} />
+          <SelectFilter label="Mercado" value={filters.mercado} options={options.mercado} onChange={(value) => updateFilter('mercado', value)} />
+          <SelectFilter label="Promotor" value={filters.promotor} options={options.promotor} onChange={(value) => updateFilter('promotor', value)} />
+          <SelectFilter label="Tipo" value={filters.tipo} options={options.tipo} onChange={(value) => updateFilter('tipo', value)} />
+          <SelectFilter label="Marca" value={filters.marca} options={options.marca} onChange={(value) => updateFilter('marca', value)} />
+          <SelectFilter label="Presentación" value={filters.producto} options={options.producto} onChange={(value) => updateFilter('producto', value)} />
+        </div>}
     </div>
   );
 }
