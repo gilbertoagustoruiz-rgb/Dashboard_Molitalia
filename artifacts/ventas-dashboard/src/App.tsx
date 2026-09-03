@@ -525,6 +525,27 @@ function KardexGeneralTable({ data, onSelect }: { data: KardexRow[]; onSelect: (
   </article>;
 }
 
+function RegionalStockTable({ data }: { data: RegionalStockSummary[] }) {
+  const totals = data.reduce((summary, item) => ({
+    stockInicial: summary.stockInicial + item.stockInicial,
+    salidasTotales: summary.salidasTotales + item.salidasTotales,
+    stockFinal: summary.stockFinal + item.stockFinal,
+  }), { stockInicial: 0, salidasTotales: 0, stockFinal: 0 });
+  return <article className="panel mt-6 overflow-hidden rounded-2xl">
+    <div className="border-b border-border p-4 sm:p-5">
+      <h3 className="font-display font-bold">Detalle de stock por región y ciudad</h3>
+      <p className="mt-1 text-xs text-muted-foreground">Stock inicial, salidas de canjes y degustación, y stock final según los filtros activos</p>
+    </div>
+    <div className="scrollbar-thin overflow-x-auto">
+      <table className="w-full min-w-[680px] text-left text-xs">
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Región</th><th className="px-4 py-3">Ciudad</th><th className="px-4 py-3 text-right">Stock inicial</th><th className="px-4 py-3 text-right">Salidas totales</th><th className="px-4 py-3 text-right">Stock final</th></tr></thead>
+        <tbody className="divide-y divide-border/70">{data.map((item) => <tr key={`${item.region}-${item.ciudad}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 font-semibold">{item.region}</td><td className="px-4 py-3">{item.ciudad}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.stockInicial)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.salidasTotales)}</td><td className="px-4 py-3 text-right font-data font-semibold">{formatNumber(item.stockFinal)}</td></tr>)}</tbody>
+        <tfoot className="border-t border-border bg-secondary/35"><tr><td colSpan={2} className="px-4 py-3 font-bold">Total general</td><td className="px-4 py-3 text-right font-data font-bold">{formatNumber(totals.stockInicial)}</td><td className="px-4 py-3 text-right font-data font-bold">{formatNumber(totals.salidasTotales)}</td><td className="px-4 py-3 text-right font-data font-bold">{formatNumber(totals.stockFinal)}</td></tr></tfoot>
+      </table>
+    </div>
+  </article>;
+}
+
 function LoadingState() {
   return <div className="space-y-5"><div className="h-36 animate-pulse rounded-2xl bg-muted" /><div className="grid grid-cols-1 gap-3 sm:grid-cols-4">{[1, 2, 3, 4].map((item) => <div key={item} className="h-36 animate-pulse rounded-2xl bg-muted" />)}</div><div className="h-[420px] animate-pulse rounded-2xl bg-muted" /></div>;
 }
