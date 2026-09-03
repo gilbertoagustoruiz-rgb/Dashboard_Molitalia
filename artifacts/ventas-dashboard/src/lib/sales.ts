@@ -67,6 +67,7 @@ export type CommercialSummary = {
 };
 
 export type MarketDetailSummary = CommercialSummary & {
+  ciudad: string;
   canjes: number;
   kilos: number;
 };
@@ -316,6 +317,7 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
   const brands = [...brandMap.values()].sort((a, b) => b.unidades - a.unidades);
   const marketDetails = [...groupBy(rows, 'mercado').entries()].map(([name, items]) => ({
     name,
+    ciudad: [...new Set(items.map((item) => item.provincia).filter(Boolean))].join(', ') || 'Sin dato',
     ingreso: sum(items, 'ingresoTotal'),
     unidades: sum(items, 'unidadesTotales'),
     registros: items.length,

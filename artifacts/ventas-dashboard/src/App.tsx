@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, Check, ChevronDown, CircleAlert, Download, FileSpreadsheet, Filter, LayoutDashboard, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, X } from 'lucide-react';
-import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MechanicsSummary, type SalesRow } from '@/lib/sales';
+import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type SalesRow } from '@/lib/sales';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -97,6 +97,7 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filters, setFilters] = useState<FilterState>(emptyFilters);
+  const [activeView, setActiveView] = useState<'resumen' | 'mercado'>('resumen');
   const [mobileNav, setMobileNav] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const loadVersion = useRef(0);
@@ -110,6 +111,7 @@ function Dashboard() {
       setRows(parsed);
       setFileName(name);
       setFilters(emptyFilters);
+      setActiveView('resumen');
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'No se pudo leer el archivo.');
     } finally {
@@ -156,6 +158,10 @@ function Dashboard() {
   const updateFilter = (key: keyof FilterState, value: string) => setFilters((current) => ({ ...current, [key]: value }));
   const applyChartFilter = (key: keyof FilterState, value: string) => updateFilter(key, value);
   const clearFilters = () => setFilters(emptyFilters);
+  const navigateToView = (view: 'resumen' | 'mercado', target?: string) => {
+    setActiveView(view);
+    if (target) window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  };
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -227,7 +233,10 @@ function Dashboard() {
                   <MetricCard label="Uso de stock" value={`${formatNumber(dashboard.metrics.utilizacion, 1)}%`} detail={`${formatNumber(dashboard.metrics.stockUtilizado)} de ${formatNumber(dashboard.metrics.stockEntregado)} unidades`} accent="bg-chart-4/15 text-chart-4" icon={<Check className="h-5 w-5" />} className="stagger-4" />
                 </div>
               </section>
-              {filteredRows.length === 0 ? <div className="mt-6"><EmptyFiltered onClear={clearFilters} /></div> : <DashboardCharts dashboard={dashboard} applyChartFilter={applyChartFilter} />}
+              <ReportNavigation activeView={activeView} navigate={navigateToView} />
+              {filteredRows.length === 0 ? <div className="mt-6"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
+                ? <MarketDetailView data={dashboard.marketDetails} onSelect={(name) => applyChartFilter('mercado', name)} />
+                : <DashboardCharts dashboard={dashboard} applyChartFilter={applyChartFilter} />}
             </>
           )}
         </div>
@@ -265,21 +274,20 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
   );
 }
 
+function ReportNavigation({ activeView, navigate }: { activeView: 'resumen' | 'mercado'; navigate: (view: 'resumen' | 'mercado', target?: string) => void }) {
+  const base = 'rounded-lg px-4 py-2 text-xs font-bold shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md';
+  const active = 'bg-primary text-primary-foreground';
+  const inactive = 'border border-border bg-card text-foreground hover:border-primary hover:text-primary';
+  return <div className="mt-8 flex flex-wrap gap-2">
+    <button onClick={() => navigate('mercado')} className={`${base} ${activeView === 'mercado' ? active : inactive}`}>Detalle de mercado</button>
+    <button onClick={() => navigate('resumen', 'lectura')} className={`${base} ${activeView === 'resumen' ? active : inactive}`}>Marcas y regiones</button>
+    <button onClick={() => navigate('resumen', 'kardex')} className={`${base} ${inactive}`}>Kardex promocional</button>
+  </div>;
+}
+
 function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
-  const jumpTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return (
     <section id="lectura" className="mt-8">
-      <div className="mb-4 flex flex-wrap gap-2">
-        <button onClick={() => jumpTo('lectura')} className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-          Marcas y regiones
-        </button>
-        <button onClick={() => jumpTo('kardex')} className="rounded-lg border border-border bg-card px-4 py-2 text-xs font-bold text-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary">
-          Kardex promocional
-        </button>
-        <button onClick={() => jumpTo('mercado')} className="rounded-lg border border-border bg-card px-4 py-2 text-xs font-bold text-foreground shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary">
-          Detalle de mercado
-        </button>
-      </div>
       <SectionTitle eyebrow="Resumen ejecutivo" title="Resultados de la campaña" aside={<span className="text-xs text-muted-foreground">Haz clic en una barra o segmento para filtrar todo el reporte</span>} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <MechanicsPanel data={dashboard.types} onSelect={(name) => applyChartFilter('mecanica', name)} />
@@ -295,10 +303,6 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
           <KardexPanel title="Canjes por producto" data={dashboard.kardex} kind="canjes" onSelect={(name) => applyChartFilter('producto', name)} />
           <KardexPanel title="Degustación por producto" data={dashboard.kardex} kind="degustacion" onSelect={(name) => applyChartFilter('producto', name)} />
         </div>
-      </div>
-      <div id="mercado" className="mt-8 scroll-mt-24">
-        <SectionTitle eyebrow="Nueva hoja" title="Detalle de mercado" aside={<span className="text-xs text-muted-foreground">Lectura comercial por mercado según los filtros activos</span>} />
-        <MarketDetailPanel data={dashboard.markets} onSelect={(name) => applyChartFilter('mercado', name)} />
       </div>
     </section>
   );
@@ -323,20 +327,27 @@ function SummaryPanel({ title, subtitle, data, metric, color, onSelect, money }:
   return <article className="panel overflow-hidden rounded-2xl"><div className="p-4 pb-1 sm:p-5 sm:pb-1"><h3 className="font-display font-bold">{title}</h3><p className="mt-1 text-xs text-muted-foreground">{subtitle}</p><div className="h-[250px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 18, right: 10, left: 0, bottom: 20 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }} tickFormatter={(value) => money ? `S/${Math.round(value / 1000)}k` : formatNumber(value)} /><Tooltip content={<ChartTooltip />} /><Bar dataKey={metric} name={money ? 'Ingreso' : 'Unidades'} fill={color} radius={[5, 5, 0, 0]} maxBarSize={52} cursor="pointer" /></BarChart></ResponsiveContainer></div></div><BasicSummaryTable data={data} money={money} /></article>;
 }
 
-function MarketDetailPanel({ data, onSelect }: { data: CommercialSummary[]; onSelect: (name: string) => void }) {
-  const totalIncome = data.reduce((sum, item) => sum + item.ingreso, 0);
+function MarketDetailView({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
+  return <section className="mt-8">
+    <SectionTitle eyebrow="Hoja independiente" title="Detalle de mercado" aside={<span className="text-xs text-muted-foreground">Ventas por mercado y ciudad según los filtros activos</span>} />
+    <MarketDetailPanel data={data} onSelect={onSelect} />
+  </section>;
+}
+
+function MarketDetailPanel({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
   return <article className="panel overflow-hidden rounded-2xl">
     <div className="grid grid-cols-1 gap-3 border-b border-border p-4 sm:grid-cols-3 sm:p-5">
       {data.slice(0, 3).map((item) => <button key={item.name} onClick={() => onSelect(item.name)} className="rounded-xl border border-border/80 bg-secondary/35 p-4 text-left transition-colors hover:border-primary/40 hover:bg-primary/[0.04]">
         <p className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{item.name}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{item.ciudad}</p>
         <p className="mt-2 font-display text-xl font-bold">{formatMoney(item.ingreso)}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{formatNumber(item.unidades)} unidades · {formatNumber(item.registros)} registros</p>
+        <p className="mt-1 text-xs text-muted-foreground">{formatNumber(item.canjes)} canjes · {formatNumber(item.kilos, 1)} kg vendidos</p>
       </button>)}
     </div>
     <div className="scrollbar-thin overflow-x-auto">
-      <table className="w-full min-w-[620px] text-left text-xs">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Mercado</th><th className="px-4 py-3 text-right">Ingreso</th><th className="px-4 py-3 text-right">Unidades</th><th className="px-4 py-3 text-right">Registros</th><th className="px-4 py-3 text-right">Participación</th></tr></thead>
-        <tbody className="divide-y divide-border/70">{data.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3 text-right font-data">{formatMoney(item.ingreso)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.registros)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(totalIncome ? item.ingreso / totalIncome * 100 : 0, 1)}%</td></tr>)}</tbody>
+      <table className="w-full min-w-[720px] text-left text-xs">
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Nombre de mercado</th><th className="px-4 py-3">Ciudad / provincia</th><th className="px-4 py-3 text-right">Detalle de canjes (und)</th><th className="px-4 py-3 text-right">Kilos vendidos</th><th className="px-4 py-3 text-right">Venta en soles</th></tr></thead>
+        <tbody className="divide-y divide-border/70">{data.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3">{item.ciudad}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.canjes)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.kilos, 1)}</td><td className="px-4 py-3 text-right font-data font-semibold">{formatMoney(item.ingreso)}</td></tr>)}</tbody>
       </table>
     </div>
   </article>;
