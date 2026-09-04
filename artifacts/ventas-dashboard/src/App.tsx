@@ -862,7 +862,7 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
       <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">{title}</h3>
       <p className="mt-1 text-[11px] text-muted-foreground">Movimiento de productos promocionales</p></div>
       <ElementExportActions targetId={targetId} fileName={targetId} rows={exportRows} /></div>
-      <div className="h-[270px] w-full">
+      <div className="h-[230px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chartData} margin={{ top: 18, right: 8, left: -12, bottom: 22 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}>
             <CartesianGrid className="chart-grid" vertical={false} />
