@@ -696,7 +696,6 @@ function SummaryPanel({ title, subtitle, data, metric, color, onSelect, money, v
 function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const data = dashboard.marketDetails;
   return <section className="mt-4">
-    <SectionTitle eyebrow="Detalle de ventas / detalle de canjes" title="Detalle de Acciones x Mercado" aside={<span className="text-[11px] text-muted-foreground">Resultados por región, mercado, ciudad y mecánica</span>} />
     <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
       <MarketRegionBarChart data={data} metric="ingreso" onSelect={(name) => applyChartFilter('region', name)} />
       <MarketRegionBarChart data={data} metric="canjes" onSelect={(name) => applyChartFilter('region', name)} />
