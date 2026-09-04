@@ -323,7 +323,6 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
 }
 
 function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
-  const [tab, setTab] = useState<'ventas' | 'canjes' | 'degustacion'>('ventas');
   const canje = dashboard.stock.find((item) => item.name === 'Canjes');
   const degustacion = dashboard.stock.find((item) => item.name === 'Degustación');
   const locationData = (key: 'region' | 'provincia', metric: 'canjesRealizados' | 'degustacionUtilizada') => {
@@ -333,15 +332,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
   };
   if (!dashboard.rows.length) return null;
   return <section className="executive-summary-compact mt-3">
-    <div className="no-print flex flex-wrap gap-2 rounded-xl border border-border bg-card p-2">
-      {([
-        ['ventas', 'Resumen de Ventas'],
-        ['canjes', 'Resumen de Canjes'],
-        ['degustacion', 'Resumen de Degustación'],
-      ] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setTab(value)} className={`rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${tab === value ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'}`}>{label}</button>)}
-    </div>
-
-    {tab === 'ventas' && <div className="mt-4">
+    <div>
       <SectionTitle eyebrow="Subhoja · Resumen Ejecutivo" title="Resumen de Ventas: valores, unidades y kilos" aside={<span className="text-[11px] text-muted-foreground">Resultados por región y ciudad</span>} />
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <CompactMetricCard label="Venta en soles" value={formatMoney(dashboard.metrics.ingreso)} />
@@ -349,41 +340,41 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
         <CompactMetricCard label="Kilos vendidos" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
         <CompactMetricCard label="Transacciones" value={formatNumber(dashboard.metrics.registros)} />
       </div>
-      <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-3">
         <SummaryPanel title="Ventas por región" subtitle="Venta en soles y unidades por región" data={dashboard.regions} metric="ingreso" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} money />
         <SummaryPanel title="Ventas por ciudad" subtitle="Venta en soles y unidades por ciudad" data={dashboard.cities} metric="ingreso" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} money />
         <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
         <SummaryPanel title="Ventas por mercado" subtitle="Venta en soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money />
       </div>
-    </div>}
+    </div>
 
-    {tab === 'canjes' && <div className="mt-4">
+    <div className="mt-4 border-t border-border/70 pt-3">
       <SectionTitle eyebrow="Subhoja · Resumen Ejecutivo" title="Resumen de Canjes por mecánica, región y ciudad" />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <CompactMetricCard label="Canjes registrados" value={formatNumber(dashboard.metrics.canjes)} accent="bg-chart-3/10 text-chart-3" />
         <CompactMetricCard label="Stock de canje asignado" value={formatNumber(canje?.entregado ?? 0)} accent="bg-chart-3/10 text-chart-3" />
         <CompactMetricCard label="Unidades de canje entregadas" value={formatNumber(canje?.utilizado ?? 0)} detail={`${formatNumber(canje?.restante ?? 0)} restantes`} accent="bg-chart-3/10 text-chart-3" />
       </div>
-      <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="xl:col-span-2"><MechanicsPanel data={dashboard.types} onSelect={(name) => applyChartFilter('mecanica', name)} /></div>
+      <div className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-3">
+        <MechanicsPanel data={dashboard.types} onSelect={(name) => applyChartFilter('mecanica', name)} />
         <SummaryPanel title="Canjes por región" subtitle="Unidades de canje entregadas por región" data={locationData('region', 'canjesRealizados')} metric="unidades" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} />
         <SummaryPanel title="Canjes por ciudad" subtitle="Unidades de canje entregadas por ciudad" data={locationData('provincia', 'canjesRealizados')} metric="unidades" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} />
       </div>
-    </div>}
+    </div>
 
-    {tab === 'degustacion' && <div className="mt-4">
+    <div className="mt-4 border-t border-border/70 pt-3">
       <SectionTitle eyebrow="Subhoja · Resumen Ejecutivo" title="Resumen de Degustación" />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <CompactMetricCard label="Contactos de degustación" value={formatNumber(degustacion?.utilizado ?? 0)} accent="bg-chart-4/15 text-chart-4" />
         <CompactMetricCard label="Stock de degustación asignado" value={formatNumber(degustacion?.entregado ?? 0)} accent="bg-chart-4/15 text-chart-4" />
         <CompactMetricCard label="Unidades utilizadas" value={formatNumber(degustacion?.utilizado ?? 0)} detail={`${formatNumber(degustacion?.restante ?? 0)} restantes`} accent="bg-chart-4/15 text-chart-4" />
       </div>
-      <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="xl:col-span-2"><KardexPanel title="Degustación por producto" data={dashboard.degustacionKardex} kind="degustacion" onSelect={() => undefined} /></div>
+      <div className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-3">
+        <KardexPanel title="Degustación por producto" data={dashboard.degustacionKardex} kind="degustacion" onSelect={() => undefined} />
         <SummaryPanel title="Degustación por región" subtitle="Unidades utilizadas por región" data={locationData('region', 'degustacionUtilizada')} metric="unidades" color="#d5a638" onSelect={(name) => applyChartFilter('region', name)} />
         <SummaryPanel title="Degustación por ciudad" subtitle="Unidades utilizadas por ciudad" data={locationData('provincia', 'degustacionUtilizada')} metric="unidades" color="#6fcfc2" onSelect={(name) => applyChartFilter('provincia', name)} />
       </div>
-    </div>}
+    </div>
   </section>;
 }
 
