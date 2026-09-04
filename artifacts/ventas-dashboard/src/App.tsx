@@ -398,7 +398,6 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
         <RegionalStockByKindTable rows={rows} kind="canjes" />
       </div>
       <div>
-        <KardexProductTable data={degustacionKardex} kind="degustacion" onSelect={() => undefined} />
         <RegionalStockByKindTable rows={rows} kind="degustacion" />
       </div>
     </div>
