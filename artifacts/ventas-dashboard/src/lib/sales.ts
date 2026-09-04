@@ -67,6 +67,7 @@ export type CommercialSummary = {
 };
 
 export type MarketDetailSummary = CommercialSummary & {
+  region: string;
   ciudad: string;
   clientes: number;
   canjes: number;
@@ -432,6 +433,7 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     });
     return {
       name,
+      region: [...new Set(items.map((item) => item.region).filter(Boolean))].join(', ') || 'Sin dato',
       ciudad: [...new Set(items.map((item) => item.provincia).filter(Boolean))].join(', ') || 'Sin dato',
       clientes: new Set(items.map((item) => item.cliente).filter(Boolean)).size,
       ingreso: sum(items, 'ingresoTotal'),
