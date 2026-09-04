@@ -742,7 +742,7 @@ function MarketCanjeTable({ data, onSelect }: { data: MarketDetailSummary[]; onS
 }
 
 function MarketRankingChart({ title, data, metric, color, onSelect }: { title: string; data: MarketDetailSummary[]; metric: 'ingreso' | 'canjes'; color: string; onSelect: (name: string) => void }) {
-  return <article className="panel h-full rounded-xl p-3.5 sm:p-4">
+  return <article className="market-detail-chart panel h-full rounded-xl p-3 sm:p-3.5">
     <h3 className="font-display font-bold">{title}</h3>
     <p className="mt-1 text-[11px] text-muted-foreground">Región, ciudad y mercado según los filtros activos</p>
     <div className="h-[200px]">
@@ -755,7 +755,7 @@ function MarketRankingChart({ title, data, metric, color, onSelect }: { title: s
 }
 
 function MechanicsChartOnly({ data, onSelect }: { data: MechanicsSummary[]; onSelect: (name: string) => void }) {
-  return <article className="panel h-full rounded-xl p-3.5 sm:p-4">
+  return <article className="market-detail-chart panel h-full rounded-xl p-3 sm:p-3.5">
     <h3 className="font-display font-bold">Canjes por mecánica</h3>
     <p className="mt-1 text-[11px] text-muted-foreground">Canjes registrados por combinación promocional</p>
     <div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 24, right: 12, left: 0, bottom: 34 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" interval={0} angle={-18} textAnchor="end" height={64} tick={{ fontSize: 9 }} tickFormatter={(value) => String(value).split(' + ')[0]} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="canjes" name="Canjes registrados" fill="#4968a0" radius={[5, 5, 0, 0]} cursor="pointer"><LabelList dataKey="canjes" position="top" style={{ fontSize: 9 }} /></Bar></BarChart></ResponsiveContainer></div>

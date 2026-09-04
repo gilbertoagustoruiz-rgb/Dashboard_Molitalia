@@ -318,6 +318,8 @@
     font-size: .58rem;
     line-height: .85rem;
   }
+  .market-detail-chart [class~='h-[200px]'] { height: 9rem; }
+  .market-detail-chart h3 { font-size: .78rem; }
   .executive-summary-compact .recharts-pie {
     transform: scale(.78);
     transform-box: fill-box;
