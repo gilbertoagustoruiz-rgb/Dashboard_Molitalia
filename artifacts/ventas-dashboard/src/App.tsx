@@ -689,7 +689,7 @@ function MarketDetailView({ dashboard, onSelect }: { dashboard: ReturnType<typeo
       <MarketSummaryCards data={data} onSelect={onSelect} />
       <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
         <MarketRankingChart title="Top 10 de ventas por mercado" data={data.slice(0, 10)} metric="ingreso" color="#4968a0" onSelect={onSelect} />
-        <BrandPiePanel data={dashboard.brands} onSelect={() => undefined} />
+        <BrandChartOnly data={dashboard.brands} />
       </div>
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <MarketDetailPanel data={data} onSelect={onSelect} />
@@ -699,11 +699,14 @@ function MarketDetailView({ dashboard, onSelect }: { dashboard: ReturnType<typeo
 
     {tab === 'canjes' && <>
       <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Canjes" aside={<span className="text-xs text-muted-foreground">Canjes por mercado, ciudad y mecánica</span>} />
-      <div className="mb-4 grid grid-cols-1 gap-4">
+      <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
         <MarketRankingChart title="Top 10 de canjes por mercado" data={[...data].sort((a, b) => b.canjes - a.canjes).slice(0, 10)} metric="canjes" color="#ee8062" onSelect={onSelect} />
-        <MechanicsPanel data={dashboard.types} onSelect={() => undefined} />
+        <MechanicsChartOnly data={dashboard.types} />
       </div>
-      <MarketCanjeTable data={data} onSelect={onSelect} />
+      <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-2">
+        <MarketCanjeTable data={data} onSelect={onSelect} />
+        <MechanicsDetailTable data={dashboard.types} />
+      </div>
     </>}
   </section>;
 }
@@ -727,7 +730,7 @@ function MarketCanjeTable({ data, onSelect }: { data: MarketDetailSummary[]; onS
 }
 
 function MarketRankingChart({ title, data, metric, color, onSelect }: { title: string; data: MarketDetailSummary[]; metric: 'ingreso' | 'canjes'; color: string; onSelect: (name: string) => void }) {
-  return <article className="panel rounded-2xl p-4 sm:p-5">
+  return <article className="panel h-full rounded-2xl p-4 sm:p-5">
     <h3 className="font-display font-bold">{title}</h3>
     <p className="mt-1 text-xs text-muted-foreground">Región, ciudad y mercado según los filtros activos</p>
     <div className="h-[280px]">
@@ -736,6 +739,33 @@ function MarketRankingChart({ title, data, metric, color, onSelect }: { title: s
         <Bar dataKey={metric} name={metric === 'ingreso' ? 'Venta en Soles' : 'Canjes registrados'} fill={color} radius={[5, 5, 0, 0]} cursor="pointer"><LabelList dataKey={metric} position="top" formatter={(value: unknown) => metric === 'ingreso' ? formatMoney(Number(value)) : formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} /></Bar>
       </BarChart></ResponsiveContainer>
     </div>
+  </article>;
+}
+
+function BrandChartOnly({ data }: { data: CommercialSummary[] }) {
+  const colors = ['#6fcfc2', '#4968a0', '#ee8062', '#d5a638', '#9362a0'];
+  return <article className="panel h-full rounded-2xl p-4 sm:p-5">
+    <h3 className="font-display font-bold">Participación por marca</h3>
+    <p className="mt-1 text-xs text-muted-foreground">Distribución de venta en soles y unidades</p>
+    <div className="grid h-[280px] grid-cols-1 gap-2 sm:grid-cols-2">
+      <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data} dataKey="ingreso" nameKey="name" name="Venta en Soles" innerRadius={44} outerRadius={72} paddingAngle={3}>{data.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} />)}</Pie><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 10 }} /></PieChart></ResponsiveContainer>
+      <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data} dataKey="unidades" nameKey="name" name="Unidades Vendidas" innerRadius={44} outerRadius={72} paddingAngle={3}>{data.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} />)}</Pie><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 10 }} /></PieChart></ResponsiveContainer>
+    </div>
+  </article>;
+}
+
+function MechanicsChartOnly({ data }: { data: MechanicsSummary[] }) {
+  return <article className="panel h-full rounded-2xl p-4 sm:p-5">
+    <h3 className="font-display font-bold">Canjes por mecánica</h3>
+    <p className="mt-1 text-xs text-muted-foreground">Canjes registrados por combinación promocional</p>
+    <div className="h-[280px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 24, right: 12, left: 0, bottom: 34 }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" interval={0} angle={-18} textAnchor="end" height={64} tick={{ fontSize: 9 }} tickFormatter={(value) => String(value).split(' + ')[0]} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="canjes" name="Canjes registrados" fill="#4968a0" radius={[5, 5, 0, 0]}><LabelList dataKey="canjes" position="top" style={{ fontSize: 9 }} /></Bar></BarChart></ResponsiveContainer></div>
+  </article>;
+}
+
+function MechanicsDetailTable({ data }: { data: MechanicsSummary[] }) {
+  return <article className="panel h-full overflow-hidden rounded-2xl" data-export-id="mercado-tabla-mecanicas">
+    <div className="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5"><div><h3 className="font-display font-bold">Tabla detallada por mecánica</h3><p className="mt-1 text-xs text-muted-foreground">Canjes y unidades entregadas por mecánica</p></div><ElementExportActions targetId="mercado-tabla-mecanicas" fileName="detalle-mecanicas" rows={data.map(({ registros: _registros, ...item }) => item)} /></div>
+    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[640px] text-left text-xs"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Mecánica</th><th className="px-4 py-3 text-right">Canjes registrados</th><th className="px-4 py-3 text-right">Unidades entregadas</th><th className="px-4 py-3 text-right">Unidades vendidas</th></tr></thead><tbody className="divide-y divide-border/70">{data.map((item) => <tr key={item.name}><td className="px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.canjes)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.unidades)}</td></tr>)}</tbody></table></div>
   </article>;
 }
 
