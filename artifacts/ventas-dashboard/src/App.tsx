@@ -374,28 +374,32 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
 }
 
 function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalStock, applyChartFilter }: { data: KardexRow[]; degustacionKardex: KardexRow[]; rows: SalesRow[]; regionalStock: unknown[]; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
-  const [tab, setTab] = useState<'canjes' | 'degustacion'>('canjes');
   const [canjeProduct, setCanjeProduct] = useState('');
   const degustationContacts = rows.reduce((total, row) => total + row.degustacionUtilizada, 0);
   const transactions = rows.length;
   const canjeProducts = useMemo(() => deriveCanjeProductKardex(rows), [rows]);
-  const activeData = tab === 'canjes' ? (canjeProduct ? canjeProducts.filter((item) => item.name === canjeProduct) : canjeProducts) : degustacionKardex;
   const handleProductSelect = (name: string) => {
-    if (tab === 'canjes') setCanjeProduct((current) => current === name ? '' : name);
+    setCanjeProduct((current) => current === name ? '' : name);
   };
+  const filteredCanjeProducts = canjeProduct ? canjeProducts.filter((item) => item.name === canjeProduct) : canjeProducts;
   return <section className="mt-4">
     <SectionTitle eyebrow="Control promocional" title="Kardex promocional" aside={<span className="text-[11px] text-muted-foreground">Información separada según los filtros activos</span>} />
-    <div className="no-print mb-4 flex flex-wrap gap-2 rounded-xl border border-border bg-card p-2">
-      <button type="button" onClick={() => setTab('canjes')} className={`rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${tab === 'canjes' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'}`}>Kardex de productos para canje</button>
-      <button type="button" onClick={() => setTab('degustacion')} className={`rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${tab === 'degustacion' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'}`}>Kardex de degustación</button>
-    </div>
     <div className="mb-4 grid grid-cols-2 gap-3 lg:max-w-xl">
       <CompactMetricCard label="Número de contactos de degustación" value={formatNumber(degustationContacts)} detail="Unidades utilizadas × 30" />
       <CompactMetricCard label="Número de transacciones" value={formatNumber(transactions)} detail="Acciones comerciales registradas" />
     </div>
-    <KardexPanel title={tab === 'canjes' ? 'Kardex de productos para canje' : 'Kardex de degustación'} data={activeData} kind={tab} onSelect={handleProductSelect} />
-    <KardexProductTable data={activeData} kind={tab} onSelect={handleProductSelect} />
-    <RegionalStockByKindTable rows={rows} kind={tab} />
+    <div className="space-y-8">
+      <div>
+        <KardexPanel title="Kardex de productos para canje" data={filteredCanjeProducts} kind="canjes" onSelect={handleProductSelect} />
+        <KardexProductTable data={filteredCanjeProducts} kind="canjes" onSelect={handleProductSelect} />
+        <RegionalStockByKindTable rows={rows} kind="canjes" />
+      </div>
+      <div className="border-t border-border/70 pt-6">
+        <KardexPanel title="Kardex de degustación" data={degustacionKardex} kind="degustacion" onSelect={() => undefined} />
+        <KardexProductTable data={degustacionKardex} kind="degustacion" onSelect={() => undefined} />
+        <RegionalStockByKindTable rows={rows} kind="degustacion" />
+      </div>
+    </div>
   </section>;
 }
 
