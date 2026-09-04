@@ -344,7 +344,6 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
         <SummaryPanel title="Ventas por región" subtitle="Venta en soles y unidades por región" data={dashboard.regions} metric="ingreso" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} money />
         <SummaryPanel title="Ventas por ciudad" subtitle="Venta en soles y unidades por ciudad" data={dashboard.cities} metric="ingreso" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} money />
         <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
-        <SummaryPanel title="Ventas por mercado" subtitle="Venta en soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money />
       </div>
     </div>
 
@@ -357,7 +356,6 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
       </div>
       <div className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-3">
         <MechanicsPanel data={dashboard.types} onSelect={(name) => applyChartFilter('mecanica', name)} />
-        <SummaryPanel title="Canjes por región" subtitle="Unidades de canje entregadas por región" data={locationData('region', 'canjesRealizados')} metric="unidades" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} />
         <SummaryPanel title="Canjes por ciudad" subtitle="Unidades de canje entregadas por ciudad" data={locationData('provincia', 'canjesRealizados')} metric="unidades" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} />
       </div>
     </div>
@@ -371,9 +369,14 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
       </div>
       <div className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-3">
         <KardexPanel title="Degustación por producto" data={dashboard.degustacionKardex} kind="degustacion" onSelect={() => undefined} />
-        <SummaryPanel title="Degustación por región" subtitle="Unidades utilizadas por región" data={locationData('region', 'degustacionUtilizada')} metric="unidades" color="#d5a638" onSelect={(name) => applyChartFilter('region', name)} />
         <SummaryPanel title="Degustación por ciudad" subtitle="Unidades utilizadas por ciudad" data={locationData('provincia', 'degustacionUtilizada')} metric="unidades" color="#6fcfc2" onSelect={(name) => applyChartFilter('provincia', name)} />
       </div>
+    </div>
+
+    <div className="mt-4 grid grid-cols-1 gap-2 border-t border-border/70 pt-3 lg:grid-cols-3">
+      <SummaryPanel title="Ventas por mercado" subtitle="Venta en soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money />
+      <SummaryPanel title="Canjes por región" subtitle="Unidades de canje entregadas por región" data={locationData('region', 'canjesRealizados')} metric="unidades" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} />
+      <SummaryPanel title="Degustación por región" subtitle="Unidades utilizadas por región" data={locationData('region', 'degustacionUtilizada')} metric="unidades" color="#d5a638" onSelect={(name) => applyChartFilter('region', name)} />
     </div>
   </section>;
 }
@@ -597,7 +600,7 @@ function TopPromotersChart({ data, onSelect }: { data: PromotoriaData['topPromot
             <XAxis type="number" axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
             <YAxis type="category" dataKey="promotor" axisLine={false} tickLine={false} width={150} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
             <Tooltip content={<ChartTooltip />} />
-            <Bar dataKey="canjes" name="Unidades de canje entregadas" fill="#6fcfc2" radius={[0, 6, 6, 0]} maxBarSize={38} cursor="pointer"><LabelList dataKey="canjes" position="right" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} /></Bar>
+            <Bar dataKey="canjes" name="Unidades de canje entregadas" fill="#6fcfc2" radius={[0, 6, 6, 0]} maxBarSize={38} cursor="pointer"><LabelList dataKey="canjes" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} /></Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
