@@ -395,11 +395,13 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
     <div className="mt-3 grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
       <div>
         <KardexProductTable data={filteredCanjeProducts} kind="canjes" onSelect={handleProductSelect} />
-        <RegionalStockByKindTable rows={rows} kind="canjes" />
       </div>
       <div>
         <RegionalStockByKindTable rows={rows} kind="degustacion" />
       </div>
+    </div>
+    <div className="mt-3">
+      <RegionalStockByKindTable rows={rows} kind="canjes" />
     </div>
   </section>;
 }
