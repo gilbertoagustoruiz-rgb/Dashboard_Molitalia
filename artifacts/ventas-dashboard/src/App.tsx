@@ -758,6 +758,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
 
     {tab === 'canjes' && <>
        <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Canjes" aside={<span className="text-[11px] text-muted-foreground">Canjes por región, mercado, ciudad y mecánica</span>} />
+      <MarketSummaryCards data={data} onSelect={onSelect} />
       <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <MarketRankingChart title="Top 10 de canjes por mercado" data={[...data].sort((a, b) => b.canjes - a.canjes).slice(0, 10)} metric="canjes" color="#ee8062" onSelect={onSelect} />
         <MechanicsChartOnly data={dashboard.types} onSelect={(name) => applyChartFilter('mecanica', name)} />
