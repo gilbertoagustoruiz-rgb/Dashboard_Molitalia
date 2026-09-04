@@ -841,7 +841,7 @@ function MarketSummaryCards({ data, onSelect }: { data: MarketDetailSummary[]; o
         <p className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{item.name}</p>
         <p className="mt-1 text-[11px] text-muted-foreground">{item.ciudad}</p>
          <div className="mt-3 grid grid-cols-3 gap-2">
-           <div><p className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Ventas totales</p><p className="mt-1 font-display text-lg font-bold leading-none">{formatMoney(item.ingreso)}</p></div>
+           <div><p className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Soles</p><p className="mt-1 font-display text-lg font-bold leading-none">{formatMoney(item.ingreso)}</p></div>
            <div><p className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Unidades</p><p className="mt-1 font-data text-base font-bold leading-none">{formatNumber(item.unidades)}</p></div>
            <div><p className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Kilos</p><p className="mt-1 font-data text-base font-bold leading-none">{formatNumber(item.kilos, 1)}</p></div>
          </div>
