@@ -251,8 +251,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                 <SheetWatermark />
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col justify-between gap-4">
-                     <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Resumen Ejecutivo</p><h2 className="mt-1 font-display text-2xl font-bold tracking-[-0.04em] sm:text-[32px] sm:leading-[1.1]">Campaña Panetones <span className="text-primary">Molitalia.</span></h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Ventas, canjes y degustación por región, ciudad, mercado y mecánica promocional.</p></div>
-                    <div className="flex items-center gap-2 text-[11px] text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" /> {fileName} <span className="text-border">•</span> {dateBounds.min || 'sin fecha'} — {dateBounds.max || 'sin fecha'}</div>
+                     <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Resumen Ejecutivo</p><h2 className="mt-1 font-display text-2xl font-bold tracking-[-0.04em] sm:text-[32px] sm:leading-[1.1]">Campaña Panetones <span className="text-primary">Molitalia.</span></h2></div>
                   </div>
                    <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} isOpen={filterPanelOpen} onToggle={() => setFilterPanelOpen((current) => !current)} />
                 </div>
@@ -261,8 +260,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                 <SheetWatermark />
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col justify-between gap-4">
-                     <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Hoja independiente</p><h2 className="mt-1 font-display text-2xl font-bold tracking-[-0.04em] sm:text-[32px] sm:leading-[1.1]">{activeView === 'mercado' ? 'Detalle de Acciones x Mercado' : activeView === 'kardex' ? 'Kardex promocional' : activeView === 'tendencias' ? 'Tendencias por Métricas' : 'Promotoría'}</h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{activeView === 'mercado' ? 'Detalle de ventas y canjes por región, ciudad, mercado y mecánica.' : activeView === 'kardex' ? 'Kardex separado de productos para canje y productos para degustación.' : activeView === 'tendencias' ? 'Evolución de canjes con etiquetas y detalle por región, ciudad y mercado.' : 'Resultados de canjes realizados por promotor, región, ciudad y marca.'}</p></div>
-                    <div className="flex items-center gap-2 text-[11px] text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" /> {fileName} <span className="text-border">•</span> {dateBounds.min || 'sin fecha'} — {dateBounds.max || 'sin fecha'}</div>
+                     <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Hoja independiente</p><h2 className="mt-1 font-display text-2xl font-bold tracking-[-0.04em] sm:text-[32px] sm:leading-[1.1]">{activeView === 'mercado' ? 'Detalle de Acciones x Mercado' : activeView === 'kardex' ? 'Kardex promocional' : activeView === 'tendencias' ? 'Tendencias por Métricas' : 'Promotoría'}</h2></div>
                   </div>
                    <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} isOpen={filterPanelOpen} onToggle={() => setFilterPanelOpen((current) => !current)} />
                 </div>
