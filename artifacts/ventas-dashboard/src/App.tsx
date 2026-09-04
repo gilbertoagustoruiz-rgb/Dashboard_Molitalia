@@ -675,21 +675,55 @@ function SummaryPanel({ title, subtitle, data, metric, color, onSelect, money }:
 }
 
 function MarketDetailView({ dashboard, onSelect }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void }) {
+  const [tab, setTab] = useState<'ventas' | 'canjes'>('ventas');
   const data = dashboard.marketDetails;
   return <section className="mt-8">
     <SectionTitle eyebrow="Detalle de ventas / detalle de canjes" title="Detalle de Acciones x Mercado" aside={<span className="text-xs text-muted-foreground">Gráficas arriba y tablas al detalle debajo</span>} />
-    <MarketSummaryCards data={data} onSelect={onSelect} />
-    <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
-      <MarketRankingChart title="Top 10 de ventas por mercado" data={data.slice(0, 10)} metric="ingreso" color="#4968a0" onSelect={onSelect} />
-      <MarketRankingChart title="Top 10 de canjes por mercado" data={[...data].sort((a, b) => b.canjes - a.canjes).slice(0, 10)} metric="canjes" color="#ee8062" onSelect={onSelect} />
-      <BrandPiePanel data={dashboard.brands} onSelect={() => undefined} />
-      <MechanicsPanel data={dashboard.types} onSelect={() => undefined} />
+    <div className="no-print mb-4 flex flex-wrap gap-2 rounded-2xl border border-border bg-card p-2">
+      <button type="button" onClick={() => setTab('ventas')} className={`rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${tab === 'ventas' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'}`}>Detalle de Ventas</button>
+      <button type="button" onClick={() => setTab('canjes')} className={`rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${tab === 'canjes' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'}`}>Detalle de Canjes</button>
     </div>
-    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-      <MarketDetailPanel data={data} onSelect={onSelect} />
-      <MarketClientTable data={data} onSelect={onSelect} />
-    </div>
+
+    {tab === 'ventas' && <>
+      <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Ventas" aside={<span className="text-xs text-muted-foreground">Valores, unidades, kilos y participación por marca</span>} />
+      <MarketSummaryCards data={data} onSelect={onSelect} />
+      <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <MarketRankingChart title="Top 10 de ventas por mercado" data={data.slice(0, 10)} metric="ingreso" color="#4968a0" onSelect={onSelect} />
+        <BrandPiePanel data={dashboard.brands} onSelect={() => undefined} />
+      </div>
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+        <MarketDetailPanel data={data} onSelect={onSelect} />
+        <MarketClientTable data={data} onSelect={onSelect} />
+      </div>
+    </>}
+
+    {tab === 'canjes' && <>
+      <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Canjes" aside={<span className="text-xs text-muted-foreground">Canjes por mercado, ciudad y mecánica</span>} />
+      <div className="mb-4 grid grid-cols-1 gap-4">
+        <MarketRankingChart title="Top 10 de canjes por mercado" data={[...data].sort((a, b) => b.canjes - a.canjes).slice(0, 10)} metric="canjes" color="#ee8062" onSelect={onSelect} />
+        <MechanicsPanel data={dashboard.types} onSelect={() => undefined} />
+      </div>
+      <MarketCanjeTable data={data} onSelect={onSelect} />
+    </>}
   </section>;
+}
+
+function MarketCanjeTable({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
+  const rows = [...data].sort((a, b) => b.canjes - a.canjes);
+  const total = rows.reduce((sum, item) => sum + item.canjes, 0);
+  const exportRows = rows.map((item) => ({ Mercado: item.name, Ciudad: item.ciudad, 'Canjes registrados': item.canjes, 'Participación de canjes': total ? item.canjes / total * 100 : 0, 'Unidades vendidas': item.unidades, 'Venta en soles': item.ingreso }));
+  return <article className="panel overflow-hidden rounded-2xl" data-export-id="mercado-detalle-canjes">
+    <div className="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
+      <div><h3 className="font-display font-bold">Tabla detallada de canjes por mercado</h3><p className="mt-1 text-xs text-muted-foreground">Mercado, ciudad, canjes registrados y participación</p></div>
+      <ElementExportActions targetId="mercado-detalle-canjes" fileName="detalle-canjes-mercado" rows={exportRows} />
+    </div>
+    <div className="scrollbar-thin overflow-x-auto">
+      <table className="w-full min-w-[760px] text-left text-xs">
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Mercado</th><th className="px-4 py-3">Ciudad</th><th className="px-4 py-3 text-right">Canjes registrados</th><th className="px-4 py-3 text-right">Participación</th><th className="px-4 py-3 text-right">Unidades vendidas</th><th className="px-4 py-3 text-right">Venta en soles</th></tr></thead>
+        <tbody className="divide-y divide-border/70">{rows.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 font-semibold">{item.name}</td><td className="px-4 py-3">{item.ciudad}</td><td className="px-4 py-3 text-right font-data font-semibold">{formatNumber(item.canjes)}</td><td className="px-4 py-3 text-right font-data">{formatNumber(total ? item.canjes / total * 100 : 0, 1)}%</td><td className="px-4 py-3 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-4 py-3 text-right font-data">{formatMoney(item.ingreso)}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </article>;
 }
 
 function MarketRankingChart({ title, data, metric, color, onSelect }: { title: string; data: MarketDetailSummary[]; metric: 'ingreso' | 'canjes'; color: string; onSelect: (name: string) => void }) {
