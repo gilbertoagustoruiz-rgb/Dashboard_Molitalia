@@ -265,7 +265,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                 : activeView === 'kardex'
                    ? <KardexView data={dashboard.kardex} rows={filteredRows} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
                   : activeView === 'tendencias'
-                     ? <TrendsView trends={dashboard.trends} />
+                     ? <TrendsView rows={filteredRows} />
                     : activeView === 'promotoria'
                        ? <PromotoriaView dashboard={dashboard} onSelect={(name) => applyChartFilter('promotor', name)} />
                        : null}
@@ -429,9 +429,16 @@ function KardexView({ data, rows, regionalStock: _regionalStock, applyChartFilte
   </section>;
 }
 
-function TrendsView({ trends }: { trends: { daily: TrendChartPoint[]; weekly: TrendChartPoint[]; monthly: TrendChartPoint[]; table: TrendTableRow[]; markets: string[] } }) {
+function TrendsView({ rows }: { rows: SalesRow[] }) {
   const [granularity, setGranularity] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
   const [market, setMarket] = useState('');
+  const [region, setRegion] = useState('');
+  const [city, setCity] = useState('');
+  const regions = useMemo(() => [...new Set(rows.map((row) => row.region).filter(Boolean))].sort(), [rows]);
+  const cities = useMemo(() => [...new Set(rows.filter((row) => !region || row.region === region).map((row) => row.provincia).filter(Boolean))].sort(), [rows, region]);
+  const selectedCity = cities.includes(city) ? city : '';
+  const scopedRows = useMemo(() => rows.filter((row) => (!region || row.region === region) && (!selectedCity || row.provincia === selectedCity)), [rows, region, selectedCity]);
+  const trends = useMemo(() => deriveDashboard(scopedRows).trends, [scopedRows]);
   const selectedMarket = trends.markets.includes(market) ? market : '';
   const chartData = useMemo(() => trends[granularity].map((point) => {
     if (!selectedMarket) return point;
@@ -452,18 +459,13 @@ function TrendsView({ trends }: { trends: { daily: TrendChartPoint[]; weekly: Tr
              <h3 className="mt-1 font-display text-xl font-bold">Tendencias por mecánicas promocionales</h3>
              <p className="mt-1 text-xs text-muted-foreground">Compara clientes y unidades de canje entregadas; los filtros permiten segmentar por mecánica, región, ciudad y mercado.</p>
           </div>
-          <div className="flex flex-col items-end gap-2">
+           <div className="flex flex-col items-end gap-2">
           <ElementExportActions targetId="tendencias-grafico" fileName={`tendencia-${granularity}`} rows={chartData.map(({ markets: _markets, ...item }) => item)} />
-          <label className="min-w-[220px]">
-            <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Mercado</span>
-            <span className="relative block">
-              <select value={selectedMarket} onChange={(event) => setMarket(event.target.value)} className="h-10 w-full appearance-none rounded-lg border border-input bg-background px-3 pr-8 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15">
-                <option value="">Todos los mercados</option>
-                {trends.markets.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-3 h-4 w-4 text-muted-foreground" />
-            </span>
-          </label></div>
+           <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3 lg:w-auto">
+             <TrendSelect label="Región" value={region} options={regions} allLabel="Todas las regiones" onChange={(value) => { setRegion(value); setCity(''); setMarket(''); }} />
+             <TrendSelect label="Ciudad" value={selectedCity} options={cities} allLabel="Todas las ciudades" onChange={(value) => { setCity(value); setMarket(''); }} />
+             <TrendSelect label="Mercado" value={selectedMarket} options={trends.markets} allLabel="Todos los mercados" onChange={setMarket} />
+           </div></div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           {periods.map((period) => <button key={period.key} type="button" onClick={() => setGranularity(period.key)} className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors ${granularity === period.key ? 'bg-primary text-primary-foreground' : 'border border-border bg-card text-muted-foreground hover:border-primary hover:text-primary'}`}>{period.label}</button>)}
@@ -486,6 +488,19 @@ function TrendsView({ trends }: { trends: { daily: TrendChartPoint[]; weekly: Tr
     </article>
     <TrendComparisonTable data={trends.table} />
   </section>;
+}
+
+function TrendSelect({ label, value, options, allLabel, onChange }: { label: string; value: string; options: string[]; allLabel: string; onChange: (value: string) => void }) {
+  return <label className="min-w-[180px]">
+    <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</span>
+    <span className="relative block">
+      <select value={value} onChange={(event) => onChange(event.target.value)} className="h-10 w-full appearance-none rounded-lg border border-input bg-background px-3 pr-8 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/15">
+        <option value="">{allLabel}</option>
+        {options.map((item) => <option key={item} value={item}>{item}</option>)}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-2.5 top-3 h-4 w-4 text-muted-foreground" />
+    </span>
+  </label>;
 }
 
 function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
