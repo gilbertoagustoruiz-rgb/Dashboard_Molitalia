@@ -224,12 +224,10 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       </aside>
       {mobileNav && <button aria-label="Cerrar menú" onClick={() => setMobileNav(false)} className="fixed inset-0 z-30 bg-foreground/30 lg:hidden" />}
       <main className={`min-w-0 lg:pl-[250px] ${filterPanelOpen ? 'xl:pr-[310px]' : ''}`}>
-        <header className="sticky top-0 z-20 border-b border-border/80 bg-background/90 px-4 py-3 backdrop-blur-md sm:px-7 lg:px-10">
+        <header className="sticky top-0 z-20 border-b border-border/80 bg-background/90 px-4 py-2 backdrop-blur-md sm:px-7 lg:px-10">
           <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <button aria-label="Abrir menú" onClick={() => setMobileNav(true)} className="rounded-lg p-2 hover:bg-muted lg:hidden"><Menu className="h-5 w-5" /></button>
-               <div><p className="text-xs font-semibold text-muted-foreground">Power BI · Reporte de campaña</p><h1 className="font-display text-xl font-bold tracking-tight sm:text-2xl">Campaña Panetones Molitalia</h1></div>
-            </div>
+            <button aria-label="Abrir menú" onClick={() => setMobileNav(true)} className="rounded-lg p-2 hover:bg-muted lg:hidden"><Menu className="h-5 w-5" /></button>
+            <span className="hidden lg:block" />
             <div className="flex items-center gap-2">
               <span className="hidden rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary sm:inline">{accessLabel}</span>
               {isAdmin && <>
