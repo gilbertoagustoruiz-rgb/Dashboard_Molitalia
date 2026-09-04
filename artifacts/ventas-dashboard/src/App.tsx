@@ -376,7 +376,7 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
 function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalStock, applyChartFilter }: { data: KardexRow[]; degustacionKardex: KardexRow[]; rows: SalesRow[]; regionalStock: unknown[]; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const [canjeProduct, setCanjeProduct] = useState('');
   const degustationContacts = rows.reduce((total, row) => total + row.degustacionUtilizada, 0);
-  const transactions = rows.length;
+  const degustationUnitsUsed = degustationContacts / 30;
   const canjeProducts = useMemo(() => deriveCanjeProductKardex(rows), [rows]);
   const canjeStock = rows.reduce((total, row) => total + row.canjesEntregados, 0);
   const canjeUsed = rows.reduce((total, row) => total + row.canjesRealizados, 0);
@@ -393,7 +393,7 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
         <CompactMetricCard label="Canjes utilizados" value={formatNumber(canjeUsed)} accent="bg-chart-3/10 text-chart-3" />
         <CompactMetricCard label="Stock de degustación" value={formatNumber(degustacionStock)} accent="bg-chart-2/10 text-chart-2" />
         <CompactMetricCard label="Número de contactos de degustación" value={formatNumber(degustationContacts)} detail="Unidades utilizadas × 30" />
-        <CompactMetricCard label="Número de transacciones" value={formatNumber(transactions)} detail="Acciones comerciales registradas" />
+        <CompactMetricCard label="Degustaciones usadas" value={formatNumber(degustationUnitsUsed)} detail="Unidades utilizadas" />
       </div>
     </div>
     <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
