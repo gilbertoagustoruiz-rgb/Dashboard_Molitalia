@@ -118,6 +118,7 @@ export type TrendTableRow = {
   region: string;
   semana: string;
   ciudad: string;
+  mercado: string;
   totalCanjes: number;
   semanaAnterior: number;
   variacionSemanal: number | null;
@@ -510,18 +511,19 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
   rows.forEach((row) => {
     const week = weekStart(row.fecha);
     if (!week) return;
-    const key = `${week}|${row.region || 'Sin dato'}|${row.provincia || 'Sin dato'}`;
+    const key = `${week}|${row.region || 'Sin dato'}|${row.provincia || 'Sin dato'}|${row.mercado || 'Sin dato'}`;
     weeklyLocationMap.set(key, (weeklyLocationMap.get(key) ?? 0) + row.canjesRealizados);
   });
   const trendsTable = [...weeklyLocationMap.entries()].map(([key, totalCanjes]) => {
-    const [week, region, ciudad] = key.split('|');
-    const previousKey = `${addDays(week, -7)}|${region}|${ciudad}`;
+    const [week, region, ciudad, mercado] = key.split('|');
+    const previousKey = `${addDays(week, -7)}|${region}|${ciudad}|${mercado}`;
     const semanaAnterior = weeklyLocationMap.get(previousKey) ?? 0;
     return {
       mes: periodLabel(monthKey(week), 'monthly'),
       region,
       semana: periodLabel(week, 'weekly'),
       ciudad,
+      mercado,
       totalCanjes,
       semanaAnterior,
       variacionSemanal: semanaAnterior ? ((totalCanjes - semanaAnterior) / semanaAnterior) * 100 : null,
@@ -584,7 +586,7 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
   const topPromoters = promoterNames.map((promotor) => ({
     promotor,
     canjes: sum(rows.filter((row) => (row.promotor || 'Sin dato') === promotor), 'canjesRealizados'),
-  })).sort((left, right) => right.canjes - left.canjes).slice(0, 5);
+  })).sort((left, right) => right.canjes - left.canjes).slice(0, 10);
   const promotoria = { monthly: promoterMonthly, weekly: promoterWeekly, daily: promoterDaily, dailyDates, topPromoters, dateRange: { from: dailyStart, to: latestDate } };
   return {
     rows,
