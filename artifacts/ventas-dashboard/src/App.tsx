@@ -715,9 +715,6 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
 
     <div className="mt-8 border-t border-border/70 pt-4">
       <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Canjes" aside={<span className="text-[11px] text-muted-foreground">Canjes por región, mercado, ciudad y mecánica</span>} />
-      <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <MechanicsChartOnly data={dashboard.types} onSelect={(name) => applyChartFilter('mecanica', name)} />
-      </div>
       <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2">
         <MarketCanjeTable data={data} onSelect={onSelect} />
         <MechanicsDetailTable data={dashboard.types} />
