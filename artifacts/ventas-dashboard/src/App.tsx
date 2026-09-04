@@ -415,6 +415,8 @@ function KardexView({ data, rows, regionalStock: _regionalStock, applyChartFilte
   const [tab, setTab] = useState<'canjes' | 'degustacion'>('canjes');
   const degustationContacts = rows.filter((row) => row.degustacionUtilizada > 0).length;
   const transactions = rows.length;
+  const canjeProducts = useMemo(() => deriveCanjeProductKardex(rows), [rows]);
+  const activeData = tab === 'canjes' ? canjeProducts : data;
   return <section className="mt-8">
     <SectionTitle eyebrow="Control promocional" title="Kardex promocional" aside={<span className="text-xs text-muted-foreground">Información separada según los filtros activos</span>} />
     <div className="no-print mb-4 flex flex-wrap gap-2 rounded-2xl border border-border bg-card p-2">
@@ -425,10 +427,33 @@ function KardexView({ data, rows, regionalStock: _regionalStock, applyChartFilte
       <CompactMetricCard label="Contactos de degustación" value={formatNumber(degustationContacts)} detail="Registros con degustación utilizada" />
       <CompactMetricCard label="Número de transacciones" value={formatNumber(transactions)} detail="Acciones comerciales registradas" />
     </div>
-    <KardexPanel title={tab === 'canjes' ? 'Kardex de productos para canje' : 'Kardex de degustación'} data={data} kind={tab} onSelect={(name) => applyChartFilter('producto', name)} />
-    <KardexProductTable data={data} kind={tab} onSelect={(name) => applyChartFilter('producto', name)} />
+    <KardexPanel title={tab === 'canjes' ? 'Kardex de productos para canje' : 'Kardex de degustación'} data={activeData} kind={tab} onSelect={(name) => tab === 'degustacion' && applyChartFilter('producto', name)} />
+    <KardexProductTable data={activeData} kind={tab} onSelect={(name) => tab === 'degustacion' && applyChartFilter('producto', name)} />
     <RegionalStockByKindTable rows={rows} kind={tab} />
   </section>;
+}
+
+function deriveCanjeProductKardex(rows: SalesRow[]): KardexRow[] {
+  const products = [
+    { name: 'Avena Clásica', match: /avena/i },
+    { name: 'Spaguetti', match: /spag(?:hetti|uetti)/i },
+    { name: 'Batea', match: /batea/i },
+    { name: 'Mandil', match: /mandil/i },
+  ];
+  return products.map((product) => {
+    let assigned = 0;
+    let remaining = 0;
+    rows.forEach((row) => {
+      const perProductAssigned = row.canjesEntregados / products.length;
+      assigned += perProductAssigned;
+      const parts = row.detalleStockCanjesRestante.split(/[·|,;]/).map((part) => part.trim());
+      const detail = parts.find((part) => product.match.test(part));
+      const value = detail?.match(/:\s*([\d.,]+)/)?.[1];
+      remaining += value ? Number(value.replace(',', '.')) : perProductAssigned;
+    });
+    const used = Math.max(0, assigned - remaining);
+    return { name: product.name, canjes: 0, canjesEntregados: assigned, canjesRealizados: used, canjesRestantes: remaining, degustacionEntregada: 0, degustacionUtilizada: 0, degustacionRestante: 0 };
+  });
 }
 
 function TrendsView({ rows }: { rows: SalesRow[] }) {
