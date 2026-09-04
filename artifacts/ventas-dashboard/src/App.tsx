@@ -831,14 +831,11 @@ function MechanicsDetailTable({ data }: { data: MechanicsSummary[] }) {
 function MarketSummaryCards({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
   return <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
     {data.slice(0, 3).map((item, index) => {
-      const targetId = `mercado-tarjeta-${index + 1}`;
-      const exportRows = [{ Región: item.region, Ciudad: item.ciudad, Mercado: item.name, Venta: item.ingreso, Canjes: item.canjes, Kilos: item.kilos }];
-      return <article key={item.name} data-export-id={targetId} className="panel overflow-hidden rounded-xl border border-border/60 bg-secondary/35">
+      return <article key={item.name} className="panel overflow-hidden rounded-xl border border-border/60 bg-secondary/35">
         <button onClick={() => onSelect(item.name)} className="w-full p-4 pb-2 text-left transition-colors hover:bg-primary/[0.04]">
          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Región</p>
          <p className="mt-1 truncate text-[11px] font-semibold uppercase text-muted-foreground">{item.region}</p>
         </button>
-        <div className="px-4 pb-3"><ElementExportActions targetId={targetId} fileName={`mercado-destacado-${index + 1}`} rows={exportRows} /></div>
       </article>;
     })}
   </div>;
