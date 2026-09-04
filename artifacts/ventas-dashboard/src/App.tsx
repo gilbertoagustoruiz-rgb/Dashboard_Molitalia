@@ -557,8 +557,8 @@ function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }:
       <CompactMetricCard label="Unidades relacionadas" value={formatNumber(dashboard.metrics.unidadesConCanje)} />
       <CompactMetricCard label="Kilos movilizados" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
     </div>
-    <TopPromotersChart data={data.topPromoters} onSelect={onSelect} />
-    <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-3">
+      <TopPromotersChart data={data.topPromoters} onSelect={onSelect} />
       <PromotoriaDimensionChart title="Canjes realizados por región" data={byLocation('region')} onSelect={(name) => applyChartFilter('region', name)} />
       <PromotoriaDimensionChart title="Canjes realizados por ciudad" data={byLocation('provincia')} onSelect={(name) => applyChartFilter('provincia', name)} />
     </div>
@@ -570,7 +570,7 @@ function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }:
 }
 
 function PromotoriaDimensionChart({ title, data, onSelect }: { title: string; data: { name: string; canjes: number }[]; onSelect: (name: string) => void }) {
-  return <article className="panel rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">{title}</h3><div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 24, right: 12, left: 0, bottom: 24 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 9 }} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="canjes" name="Unidades de canje entregadas" fill="#6fcfc2" radius={[5, 5, 0, 0]} cursor="pointer"><LabelList dataKey="canjes" position="top" style={{ fontSize: 9 }} /></Bar></BarChart></ResponsiveContainer></div></article>;
+  return <article className="panel h-full rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">{title}</h3><div className="h-[220px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 24, right: 12, left: 0, bottom: 24 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 9 }} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="canjes" name="Unidades de canje entregadas" fill="#6fcfc2" radius={[5, 5, 0, 0]} cursor="pointer"><LabelList dataKey="canjes" position="top" style={{ fontSize: 9 }} /></Bar></BarChart></ResponsiveContainer></div></article>;
 }
 
 function PromotoriaEvolutionChart({ data, onSelect }: { data: { date: string; canjes: number }[]; onSelect: (date: string) => void }) {
@@ -578,17 +578,17 @@ function PromotoriaEvolutionChart({ data, onSelect }: { data: { date: string; ca
 }
 
 function TopPromotersChart({ data, onSelect }: { data: PromotoriaData['topPromoters']; onSelect: (name: string) => void }) {
-  return <article className="panel overflow-hidden rounded-xl" data-export-id="promotoria-top-promotores">
+  return <article className="panel h-full overflow-hidden rounded-xl" data-export-id="promotoria-top-promotores">
     <div className="p-3 pb-0 sm:p-4 sm:pb-0">
        <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">Top 10 impulsadoras por unidades entregadas</h3>
       <p className="mt-1 text-[11px] text-muted-foreground">Promotores con mayor cantidad de unidades de canje entregadas</p></div>
       <ElementExportActions targetId="promotoria-top-promotores" fileName="top-promotores-canjes" rows={data} /></div>
-      <div className="h-[320px] w-full">
+      <div className="h-[220px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ top: 18, right: 28, left: 28, bottom: 12 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.promotor; if (name) onSelect(name); }}>
             <CartesianGrid className="chart-grid" horizontal={false} />
             <XAxis type="number" axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
-            <YAxis type="category" dataKey="promotor" axisLine={false} tickLine={false} width={150} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
+            <YAxis type="category" dataKey="promotor" axisLine={false} tickLine={false} width={105} tick={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} />
             <Tooltip content={<ChartTooltip />} />
             <Bar dataKey="canjes" name="Unidades de canje entregadas" fill="#6fcfc2" radius={[0, 6, 6, 0]} maxBarSize={38} cursor="pointer"><LabelList dataKey="canjes" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} /></Bar>
           </BarChart>
