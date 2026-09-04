@@ -628,13 +628,13 @@ function PromoterWeeklyTable({ data }: { data: PromotoriaData['weekly'] }) {
   const exportRows = data.map((item) => Object.fromEntries([['Promotor', item.promotor], ...item.weeks.map((week) => [week.label, week.canjes])]));
   return <article className="panel mt-6 overflow-hidden rounded-2xl" data-export-id="promotoria-semanal">
     <div className="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
-      <div><h3 className="font-display font-bold">Detalle semanal por embajador</h3>
+      <div><h3 className="font-display font-bold">Detalle semanal por promotor</h3>
       <p className="mt-1 text-xs text-muted-foreground">Unidades de canje entregadas y tendencia lineal de las tres últimas semanas</p></div>
       <ElementExportActions targetId="promotoria-semanal" fileName="promotores-semanal" rows={exportRows} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
       <table className="w-full min-w-[820px] text-left text-xs">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Embajador / promotor</th>{weeks.map((week) => <th key={week.key} className="px-4 py-3 text-right">{week.label}</th>)}<th className="px-4 py-3 text-center">Tendencia 3 semanas</th></tr></thead>
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-3">Promotor</th>{weeks.map((week) => <th key={week.key} className="px-4 py-3 text-right">{week.label}</th>)}<th className="px-4 py-3 text-center">Tendencia 3 semanas</th></tr></thead>
         <tbody className="divide-y divide-border/70">{data.map((item) => <tr key={item.promotor} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-3 font-semibold">{item.promotor}</td>{item.weeks.map((week) => <td key={week.key} className="px-4 py-3 text-right font-data">{formatNumber(week.canjes)}</td>)}<td className="px-4 py-2"><PromoterMiniTrend data={item.weeks} /></td></tr>)}</tbody>
       </table>
     </div>
@@ -663,7 +663,7 @@ function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['
   const exportRows = data.map((item) => Object.fromEntries([['Ciudad', item.ciudad], ['Categoría', item.categoria], ['Promotor', item.promotor], ...dates.map((date) => [date.date, item.canjesPorFecha[date.date] ?? 0]), ['Total', item.totalCanjes]]));
   return <article className="panel mt-6 overflow-hidden rounded-2xl" data-export-id="promotoria-diario">
     <div className="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
-      <div><h3 className="font-display font-bold">Resumen diario por Embajador</h3>
+      <div><h3 className="font-display font-bold">Resumen diario por promotor</h3>
       <p className="mt-1 text-xs text-muted-foreground">Unidades de canje entregadas por día, ciudad, categoría y vendedor · {dateRange.from || 'sin fecha'} — {dateRange.to || 'sin fecha'}</p></div>
       <ElementExportActions targetId="promotoria-diario" fileName="promotores-diario" rows={exportRows} />
     </div>
