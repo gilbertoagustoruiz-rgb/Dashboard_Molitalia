@@ -294,7 +294,6 @@
   .chart-grid line { stroke: hsl(var(--border)); stroke-opacity: .7; }
   .executive-summary-compact [class~='h-[200px]'] { height: 9rem; }
   .executive-summary-compact [class~='h-[270px]'] { height: 10rem; }
-  .executive-summary-compact article.panel > .scrollbar-thin { display: none; }
   .executive-summary-compact .mt-4 { margin-top: .5rem; }
   .executive-summary-compact .grid { gap: .5rem; }
   .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }

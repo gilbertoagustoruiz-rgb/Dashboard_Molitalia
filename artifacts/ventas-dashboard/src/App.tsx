@@ -345,6 +345,11 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
         <SummaryPanel title="Ventas por ciudad" subtitle="Venta en soles y unidades por ciudad" data={dashboard.cities} metric="ingreso" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} money />
         <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
       </div>
+      <div className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-3">
+        <SummaryPanel title="Ventas por mercado" subtitle="Venta en soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money />
+        <SummaryPanel title="Canjes por región" subtitle="Unidades de canje entregadas por región" data={locationData('region', 'canjesRealizados')} metric="unidades" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} />
+        <SummaryPanel title="Degustación por región" subtitle="Unidades utilizadas por región" data={locationData('region', 'degustacionUtilizada')} metric="unidades" color="#d5a638" onSelect={(name) => applyChartFilter('region', name)} />
+      </div>
     </div>
 
     <div className="mt-4 border-t border-border/70 pt-3">
@@ -373,11 +378,6 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
       </div>
     </div>
 
-    <div className="mt-4 grid grid-cols-1 gap-2 border-t border-border/70 pt-3 lg:grid-cols-3">
-      <SummaryPanel title="Ventas por mercado" subtitle="Venta en soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money />
-      <SummaryPanel title="Canjes por región" subtitle="Unidades de canje entregadas por región" data={locationData('region', 'canjesRealizados')} metric="unidades" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} />
-      <SummaryPanel title="Degustación por región" subtitle="Unidades utilizadas por región" data={locationData('region', 'degustacionUtilizada')} metric="unidades" color="#d5a638" onSelect={(name) => applyChartFilter('region', name)} />
-    </div>
   </section>;
 }
 
