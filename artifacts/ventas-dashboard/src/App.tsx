@@ -737,7 +737,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
   const [tab, setTab] = useState<'ventas' | 'canjes'>('ventas');
   const data = dashboard.marketDetails;
   return <section className="mt-4">
-    <SectionTitle eyebrow="Detalle de ventas / detalle de canjes" title="Detalle de Acciones x Mercado" aside={<span className="text-[11px] text-muted-foreground">Gráficas arriba y tablas al detalle debajo</span>} />
+    <SectionTitle eyebrow="Detalle de ventas / detalle de canjes" title="Detalle de Acciones x Mercado" aside={<span className="text-[11px] text-muted-foreground">Resultados por región, mercado, ciudad y mecánica</span>} />
     <div className="no-print mb-4 flex flex-wrap gap-2 rounded-xl border border-border bg-card p-2">
       <button type="button" onClick={() => setTab('ventas')} className={`rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${tab === 'ventas' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'}`}>Detalle de Ventas</button>
       <button type="button" onClick={() => setTab('canjes')} className={`rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${tab === 'canjes' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'}`}>Detalle de Canjes</button>
@@ -757,7 +757,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
     </>}
 
     {tab === 'canjes' && <>
-      <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Canjes" aside={<span className="text-[11px] text-muted-foreground">Canjes por mercado, ciudad y mecánica</span>} />
+       <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Canjes" aside={<span className="text-[11px] text-muted-foreground">Canjes por región, mercado, ciudad y mecánica</span>} />
       <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <MarketRankingChart title="Top 10 de canjes por mercado" data={[...data].sort((a, b) => b.canjes - a.canjes).slice(0, 10)} metric="canjes" color="#ee8062" onSelect={onSelect} />
         <MechanicsChartOnly data={dashboard.types} onSelect={(name) => applyChartFilter('mecanica', name)} />
