@@ -180,7 +180,8 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   const hasFilters = Object.values(filters).some(Boolean);
 
   const updateFilter = (key: keyof FilterState, value: string) => setFilters((current) => ({ ...current, [key]: value }));
-  const applyChartFilter = (key: keyof FilterState, value: string) => updateFilter(key, value);
+  const applyChartFilter = (key: keyof FilterState, value: string) => setFilters((current) => ({ ...current, [key]: current[key] === value ? '' : value }));
+  const applyDateRangeFilter = (from: string, to: string) => setFilters((current) => current.from === from && current.to === to ? { ...current, from: '', to: '' } : { ...current, from, to });
   const clearFilters = () => setFilters(emptyFilters);
   const navigateToView = (view: DashboardView, target?: string) => {
     setActiveView(view);
@@ -227,7 +228,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
         <header className="sticky top-0 z-20 border-b border-border/60 bg-background/90 px-4 py-2 backdrop-blur-md sm:px-7 lg:px-10">
           <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4">
             <button aria-label="Abrir menú" onClick={() => setMobileNav(true)} className="rounded-lg p-2 hover:bg-muted lg:hidden"><Menu className="h-5 w-5" /></button>
-            <span className="hidden lg:block" />
+             <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="BELOW TRADE" className="h-8 w-auto max-w-[170px] object-contain sm:h-9" />
             <div className="flex items-center gap-2">
               <span className="hidden rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary sm:inline">{accessLabel}</span>
               {isAdmin && <>
@@ -261,13 +262,13 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                 </div>
               </section>}
               {filteredRows.length === 0 ? <div className="mt-4"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
-                 ? <MarketDetailView dashboard={dashboard} onSelect={(name) => applyChartFilter('mercado', name)} />
+                 ? <MarketDetailView dashboard={dashboard} onSelect={(name) => applyChartFilter('mercado', name)} applyChartFilter={applyChartFilter} />
                 : activeView === 'kardex'
                    ? <KardexView data={dashboard.kardex} rows={filteredRows} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
                   : activeView === 'tendencias'
-                     ? <TrendsView rows={filteredRows} />
+                     ? <TrendsView rows={filteredRows} onSelectPeriod={applyDateRangeFilter} />
                     : activeView === 'promotoria'
-                       ? <PromotoriaView dashboard={dashboard} onSelect={(name) => applyChartFilter('promotor', name)} />
+                       ? <PromotoriaView dashboard={dashboard} onSelect={(name) => applyChartFilter('promotor', name)} applyChartFilter={applyChartFilter} onSelectDate={(date) => applyDateRangeFilter(date, date)} />
                        : null}
             </>
           )}
@@ -413,10 +414,12 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
 
 function KardexView({ data, rows, regionalStock: _regionalStock, applyChartFilter }: { data: KardexRow[]; rows: SalesRow[]; regionalStock: unknown[]; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const [tab, setTab] = useState<'canjes' | 'degustacion'>('canjes');
+  const [canjeProduct, setCanjeProduct] = useState('');
   const degustationContacts = rows.filter((row) => row.degustacionUtilizada > 0).length;
   const transactions = rows.length;
   const canjeProducts = useMemo(() => deriveCanjeProductKardex(rows), [rows]);
-  const activeData = tab === 'canjes' ? canjeProducts : data;
+  const activeData = tab === 'canjes' ? (canjeProduct ? canjeProducts.filter((item) => item.name === canjeProduct) : canjeProducts) : data;
+  const handleProductSelect = (name: string) => tab === 'canjes' ? setCanjeProduct((current) => current === name ? '' : name) : applyChartFilter('producto', name);
   return <section className="mt-4">
     <SectionTitle eyebrow="Control promocional" title="Kardex promocional" aside={<span className="text-[11px] text-muted-foreground">Información separada según los filtros activos</span>} />
     <div className="no-print mb-4 flex flex-wrap gap-2 rounded-xl border border-border bg-card p-2">
@@ -427,8 +430,8 @@ function KardexView({ data, rows, regionalStock: _regionalStock, applyChartFilte
       <CompactMetricCard label="Contactos de degustación" value={formatNumber(degustationContacts)} detail="Registros con degustación utilizada" />
       <CompactMetricCard label="Número de transacciones" value={formatNumber(transactions)} detail="Acciones comerciales registradas" />
     </div>
-    <KardexPanel title={tab === 'canjes' ? 'Kardex de productos para canje' : 'Kardex de degustación'} data={activeData} kind={tab} onSelect={(name) => tab === 'degustacion' && applyChartFilter('producto', name)} />
-    <KardexProductTable data={activeData} kind={tab} onSelect={(name) => tab === 'degustacion' && applyChartFilter('producto', name)} />
+    <KardexPanel title={tab === 'canjes' ? 'Kardex de productos para canje' : 'Kardex de degustación'} data={activeData} kind={tab} onSelect={handleProductSelect} />
+    <KardexProductTable data={activeData} kind={tab} onSelect={handleProductSelect} />
     <RegionalStockByKindTable rows={rows} kind={tab} />
   </section>;
 }
@@ -456,7 +459,7 @@ function deriveCanjeProductKardex(rows: SalesRow[]): KardexRow[] {
   });
 }
 
-function TrendsView({ rows }: { rows: SalesRow[] }) {
+function TrendsView({ rows, onSelectPeriod }: { rows: SalesRow[]; onSelectPeriod: (from: string, to: string) => void }) {
   const [granularity, setGranularity] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
   const [market, setMarket] = useState('');
   const [region, setRegion] = useState('');
@@ -477,6 +480,17 @@ function TrendsView({ rows }: { rows: SalesRow[] }) {
     { key: 'weekly' as const, label: 'Tendencia semanal' },
     { key: 'monthly' as const, label: 'Tendencia mensual' },
   ];
+  const handlePeriodSelect = (key: string) => {
+    if (granularity === 'daily') return onSelectPeriod(key, key);
+    if (granularity === 'weekly') {
+      const end = new Date(`${key}T00:00:00Z`);
+      end.setUTCDate(end.getUTCDate() + 6);
+      return onSelectPeriod(key, end.toISOString().slice(0, 10));
+    }
+    const [year, month] = key.split('-').map(Number);
+    const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    onSelectPeriod(`${key}-01`, end);
+  };
   return <section className="mt-4">
     <article className="panel overflow-hidden rounded-xl" data-export-id="tendencias-grafico">
       <div className="border-b border-border p-3.5 sm:p-4">
@@ -500,15 +514,15 @@ function TrendsView({ rows }: { rows: SalesRow[] }) {
       </div>
       <div className="h-[390px] w-full p-3 sm:p-5">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={chartData} margin={{ top: 16, right: 18, left: 0, bottom: 12 }}>
+          <LineChart data={chartData} margin={{ top: 16, right: 18, left: 0, bottom: 12 }} onClick={(event: any) => { const key = event?.activePayload?.[0]?.payload?.key; if (key) handlePeriodSelect(key); }}>
             <CartesianGrid className="chart-grid" vertical={false} />
             <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} minTickGap={24} />
             <YAxis yAxisId="clientes" axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
             <YAxis yAxisId="canjes" orientation="right" axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
             <Tooltip content={<ChartTooltip />} />
             <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px' }} />
-             <Line yAxisId="clientes" type="monotone" dataKey="clientes" name="Clientes" stroke="#4968a0" strokeWidth={3} dot={{ r: 3, fill: '#4968a0' }} activeDot={{ r: 5 }}><LabelList dataKey="clientes" position="top" style={{ fontSize: 9, fill: '#4968a0' }} /></Line>
-             <Line yAxisId="canjes" type="monotone" dataKey="canjes" name="Unidades de canje entregadas" stroke="#ee8062" strokeWidth={3} dot={{ r: 3, fill: '#ee8062' }} activeDot={{ r: 5 }}><LabelList dataKey="canjes" position="top" offset={14} style={{ fontSize: 9, fill: '#b95035' }} /></Line>
+             <Line yAxisId="clientes" type="monotone" dataKey="clientes" name="Clientes" stroke="#4968a0" strokeWidth={3} dot={{ r: 3, fill: '#4968a0', cursor: 'pointer' }} activeDot={{ r: 5, cursor: 'pointer' }}><LabelList dataKey="clientes" position="top" style={{ fontSize: 9, fill: '#4968a0' }} /></Line>
+             <Line yAxisId="canjes" type="monotone" dataKey="canjes" name="Unidades de canje entregadas" stroke="#ee8062" strokeWidth={3} dot={{ r: 3, fill: '#ee8062', cursor: 'pointer' }} activeDot={{ r: 5, cursor: 'pointer' }}><LabelList dataKey="canjes" position="top" offset={14} style={{ fontSize: 9, fill: '#b95035' }} /></Line>
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -546,7 +560,7 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
   </article>;
 }
 
-function PromotoriaView({ dashboard, onSelect }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void }) {
+function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void; applyChartFilter: (key: keyof FilterState, value: string) => void; onSelectDate: (date: string) => void }) {
   const data = dashboard.promotoria;
   const canjeTotal = dashboard.rows.reduce((total, row) => total + row.canjesRealizados, 0);
   const byLocation = (key: 'region' | 'provincia') => {
@@ -568,22 +582,22 @@ function PromotoriaView({ dashboard, onSelect }: { dashboard: ReturnType<typeof 
     </div>
     <TopPromotersChart data={data.topPromoters} onSelect={onSelect} />
     <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
-      <PromotoriaDimensionChart title="Canjes realizados por región" data={byLocation('region')} />
-      <PromotoriaDimensionChart title="Canjes realizados por ciudad" data={byLocation('provincia')} />
+      <PromotoriaDimensionChart title="Canjes realizados por región" data={byLocation('region')} onSelect={(name) => applyChartFilter('region', name)} />
+      <PromotoriaDimensionChart title="Canjes realizados por ciudad" data={byLocation('provincia')} onSelect={(name) => applyChartFilter('provincia', name)} />
     </div>
-    <PromotoriaEvolutionChart data={evolution} />
+    <PromotoriaEvolutionChart data={evolution} onSelect={onSelectDate} />
     <PromoterMonthlyTable data={data.monthly} />
     <PromoterWeeklyTable data={data.weekly} />
     <PromoterDailyTable data={data.daily} dates={data.dailyDates} dateRange={data.dateRange} />
   </section>;
 }
 
-function PromotoriaDimensionChart({ title, data }: { title: string; data: { name: string; canjes: number }[] }) {
-  return <article className="panel rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">{title}</h3><div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 24, right: 12, left: 0, bottom: 24 }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 9 }} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="canjes" name="Unidades de canje entregadas" fill="#6fcfc2" radius={[5, 5, 0, 0]}><LabelList dataKey="canjes" position="top" style={{ fontSize: 9 }} /></Bar></BarChart></ResponsiveContainer></div></article>;
+function PromotoriaDimensionChart({ title, data, onSelect }: { title: string; data: { name: string; canjes: number }[]; onSelect: (name: string) => void }) {
+  return <article className="panel rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">{title}</h3><div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 24, right: 12, left: 0, bottom: 24 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 9 }} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="canjes" name="Unidades de canje entregadas" fill="#6fcfc2" radius={[5, 5, 0, 0]} cursor="pointer"><LabelList dataKey="canjes" position="top" style={{ fontSize: 9 }} /></Bar></BarChart></ResponsiveContainer></div></article>;
 }
 
-function PromotoriaEvolutionChart({ data }: { data: { date: string; canjes: number }[] }) {
-  return <article className="panel mt-4 rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">Evolución de canjes realizados</h3><p className="mt-1 text-[11px] text-muted-foreground">Seguimiento diario antes de las tablas de detalle</p><div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><LineChart data={data} margin={{ top: 24, right: 16, left: 0, bottom: 12 }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="date" tick={{ fontSize: 9 }} minTickGap={28} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Line dataKey="canjes" name="Unidades de canje entregadas" stroke="#4968a0" strokeWidth={3} dot={{ r: 3 }}><LabelList dataKey="canjes" position="top" style={{ fontSize: 8 }} /></Line></LineChart></ResponsiveContainer></div></article>;
+function PromotoriaEvolutionChart({ data, onSelect }: { data: { date: string; canjes: number }[]; onSelect: (date: string) => void }) {
+  return <article className="panel mt-4 rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">Evolución de canjes realizados</h3><p className="mt-1 text-[11px] text-muted-foreground">Seguimiento diario antes de las tablas de detalle</p><div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><LineChart data={data} margin={{ top: 24, right: 16, left: 0, bottom: 12 }} onClick={(event: any) => { const date = event?.activePayload?.[0]?.payload?.date; if (date) onSelect(date); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="date" tick={{ fontSize: 9 }} minTickGap={28} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Line dataKey="canjes" name="Unidades de canje entregadas" stroke="#4968a0" strokeWidth={3} dot={{ r: 3, cursor: 'pointer' }} activeDot={{ r: 5, cursor: 'pointer' }}><LabelList dataKey="canjes" position="top" style={{ fontSize: 8 }} /></Line></LineChart></ResponsiveContainer></div></article>;
 }
 
 function TopPromotersChart({ data, onSelect }: { data: PromotoriaData['topPromoters']; onSelect: (name: string) => void }) {
@@ -716,7 +730,7 @@ function SummaryPanel({ title, subtitle, data, metric, color, onSelect, money }:
   return <article className="panel overflow-hidden rounded-xl" data-export-id={targetId} data-chart-title={title} data-chart-data-count={data.length}><div className="p-3 pb-0 sm:p-4 sm:pb-0"><div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">{title}</h3><p className="mt-1 text-[11px] text-muted-foreground">{subtitle}</p></div><ElementExportActions targetId={targetId} fileName={targetId} rows={data.map(({ registros: _registros, ...item }) => item)} /></div><div className="h-[200px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} tickFormatter={(value) => money ? `S/${Math.round(value / 1000)}k` : formatNumber(value)} /><Tooltip content={<ChartTooltip />} /><Bar dataKey={metric} name={money ? 'Ingreso' : 'Unidades Vendidas'} fill={color} radius={[5, 5, 0, 0]} maxBarSize={36} cursor="pointer" /></BarChart></ResponsiveContainer></div></div><BasicSummaryTable data={data} money={money} /></article>;
 }
 
-function MarketDetailView({ dashboard, onSelect }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void }) {
+function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const [tab, setTab] = useState<'ventas' | 'canjes'>('ventas');
   const data = dashboard.marketDetails;
   return <section className="mt-4">
@@ -731,7 +745,7 @@ function MarketDetailView({ dashboard, onSelect }: { dashboard: ReturnType<typeo
       <MarketSummaryCards data={data} onSelect={onSelect} />
       <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <MarketRankingChart title="Top 10 de ventas por mercado" data={data.slice(0, 10)} metric="ingreso" color="#4968a0" onSelect={onSelect} />
-        <BrandChartOnly data={dashboard.brands} />
+        <BrandChartOnly data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
       </div>
       <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
         <MarketDetailPanel data={data} onSelect={onSelect} />
@@ -743,7 +757,7 @@ function MarketDetailView({ dashboard, onSelect }: { dashboard: ReturnType<typeo
       <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Canjes" aside={<span className="text-[11px] text-muted-foreground">Canjes por mercado, ciudad y mecánica</span>} />
       <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <MarketRankingChart title="Top 10 de canjes por mercado" data={[...data].sort((a, b) => b.canjes - a.canjes).slice(0, 10)} metric="canjes" color="#ee8062" onSelect={onSelect} />
-        <MechanicsChartOnly data={dashboard.types} />
+        <MechanicsChartOnly data={dashboard.types} onSelect={(name) => applyChartFilter('mecanica', name)} />
       </div>
       <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2">
         <MarketCanjeTable data={data} onSelect={onSelect} />
@@ -784,23 +798,23 @@ function MarketRankingChart({ title, data, metric, color, onSelect }: { title: s
   </article>;
 }
 
-function BrandChartOnly({ data }: { data: CommercialSummary[] }) {
+function BrandChartOnly({ data, onSelect }: { data: CommercialSummary[]; onSelect: (name: string) => void }) {
   const colors = ['#6fcfc2', '#4968a0', '#ee8062', '#d5a638', '#9362a0'];
   return <article className="panel h-full rounded-xl p-3.5 sm:p-4">
     <h3 className="font-display font-bold">Participación por marca</h3>
     <p className="mt-1 text-[11px] text-muted-foreground">Distribución de venta en soles y unidades</p>
     <div className="grid h-[200px] grid-cols-1 gap-2 sm:grid-cols-2">
-      <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data} dataKey="ingreso" nameKey="name" name="Venta en Soles" innerRadius={44} outerRadius={72} paddingAngle={3}>{data.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} />)}</Pie><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 10 }} /></PieChart></ResponsiveContainer>
-      <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data} dataKey="unidades" nameKey="name" name="Unidades Vendidas" innerRadius={44} outerRadius={72} paddingAngle={3}>{data.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} />)}</Pie><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 10 }} /></PieChart></ResponsiveContainer>
+      <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data} dataKey="ingreso" nameKey="name" name="Venta en Soles" innerRadius={44} outerRadius={72} paddingAngle={3} onClick={(item: any) => item?.name && onSelect(item.name)}>{data.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} cursor="pointer" />)}</Pie><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 10 }} /></PieChart></ResponsiveContainer>
+      <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data} dataKey="unidades" nameKey="name" name="Unidades Vendidas" innerRadius={44} outerRadius={72} paddingAngle={3} onClick={(item: any) => item?.name && onSelect(item.name)}>{data.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} cursor="pointer" />)}</Pie><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 10 }} /></PieChart></ResponsiveContainer>
     </div>
   </article>;
 }
 
-function MechanicsChartOnly({ data }: { data: MechanicsSummary[] }) {
+function MechanicsChartOnly({ data, onSelect }: { data: MechanicsSummary[]; onSelect: (name: string) => void }) {
   return <article className="panel h-full rounded-xl p-3.5 sm:p-4">
     <h3 className="font-display font-bold">Canjes por mecánica</h3>
     <p className="mt-1 text-[11px] text-muted-foreground">Canjes registrados por combinación promocional</p>
-    <div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 24, right: 12, left: 0, bottom: 34 }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" interval={0} angle={-18} textAnchor="end" height={64} tick={{ fontSize: 9 }} tickFormatter={(value) => String(value).split(' + ')[0]} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="canjes" name="Canjes registrados" fill="#4968a0" radius={[5, 5, 0, 0]}><LabelList dataKey="canjes" position="top" style={{ fontSize: 9 }} /></Bar></BarChart></ResponsiveContainer></div>
+    <div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 24, right: 12, left: 0, bottom: 34 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" interval={0} angle={-18} textAnchor="end" height={64} tick={{ fontSize: 9 }} tickFormatter={(value) => String(value).split(' + ')[0]} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="canjes" name="Canjes registrados" fill="#4968a0" radius={[5, 5, 0, 0]} cursor="pointer"><LabelList dataKey="canjes" position="top" style={{ fontSize: 9 }} /></Bar></BarChart></ResponsiveContainer></div>
   </article>;
 }
 
