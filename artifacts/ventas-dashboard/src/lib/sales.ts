@@ -193,6 +193,7 @@ export type DashboardData = {
   types: MechanicsSummary[];
   stock: { name: string; entregado: number; utilizado: number; restante: number }[];
   kardex: KardexRow[];
+  degustacionKardex: KardexRow[];
   regionalStock: RegionalStockSummary[];
   promotoria: PromotoriaData;
   trends: {
@@ -468,6 +469,16 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     degustacionUtilizada: sum(items, 'degustacionUtilizada'),
     degustacionRestante: sum(items, 'stockDegustacionRestante'),
   })).sort((a, b) => b.canjesRealizados + b.degustacionUtilizada - (a.canjesRealizados + a.degustacionUtilizada));
+  const degustacionKardex: KardexRow[] = [{
+    name: 'Panetón Todino',
+    canjes: 0,
+    canjesEntregados: 0,
+    canjesRealizados: 0,
+    canjesRestantes: 0,
+    degustacionEntregada: sum(rows, 'stockDegustacionEntregado'),
+    degustacionUtilizada: sum(rows, 'degustacionUtilizada'),
+    degustacionRestante: sum(rows, 'stockDegustacionRestante'),
+  }];
   const stock = [
     { name: 'Degustación', entregado: sum(rows, 'stockDegustacionEntregado'), utilizado: sum(rows, 'degustacionUtilizada'), restante: sum(rows, 'stockDegustacionRestante') },
     { name: 'Canjes', entregado: sum(rows, 'canjesEntregados'), utilizado: sum(rows, 'canjesRealizados'), restante: sum(rows, 'stockCanjesRestante') },
@@ -620,6 +631,7 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     types: mechanics,
     stock,
     kardex,
+    degustacionKardex,
     regionalStock,
     promotoria,
     trends,

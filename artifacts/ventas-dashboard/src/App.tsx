@@ -267,7 +267,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
               {filteredRows.length === 0 ? <div className="mt-4"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
                  ? <MarketDetailView dashboard={dashboard} onSelect={(name) => applyChartFilter('mercado', name)} applyChartFilter={applyChartFilter} />
                 : activeView === 'kardex'
-                   ? <KardexView data={dashboard.kardex} rows={filteredRows} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
+                   ? <KardexView data={dashboard.kardex} degustacionKardex={dashboard.degustacionKardex} rows={filteredRows} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
                   : activeView === 'tendencias'
                      ? <TrendsView rows={filteredRows} onSelectPeriod={applyDateRangeFilter} />
                     : activeView === 'promotoria'
@@ -391,7 +391,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
         <CompactMetricCard label="Unidades utilizadas" value={formatNumber(degustacion?.utilizado ?? 0)} detail={`${formatNumber(degustacion?.restante ?? 0)} restantes`} accent="bg-chart-4/15 text-chart-4" />
       </div>
       <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="xl:col-span-2"><KardexPanel title="Degustación por producto" data={dashboard.kardex} kind="degustacion" onSelect={(name) => applyChartFilter('producto', name)} /></div>
+        <div className="xl:col-span-2"><KardexPanel title="Degustación por producto" data={dashboard.degustacionKardex} kind="degustacion" onSelect={() => undefined} /></div>
         <SummaryPanel title="Degustación por región" subtitle="Unidades utilizadas por región" data={locationData('region', 'degustacionUtilizada')} metric="unidades" color="#d5a638" onSelect={(name) => applyChartFilter('region', name)} />
         <SummaryPanel title="Degustación por ciudad" subtitle="Unidades utilizadas por ciudad" data={locationData('provincia', 'degustacionUtilizada')} metric="unidades" color="#6fcfc2" onSelect={(name) => applyChartFilter('provincia', name)} />
       </div>
@@ -415,14 +415,16 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
   );
 }
 
-function KardexView({ data, rows, regionalStock: _regionalStock, applyChartFilter }: { data: KardexRow[]; rows: SalesRow[]; regionalStock: unknown[]; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
+function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalStock, applyChartFilter }: { data: KardexRow[]; degustacionKardex: KardexRow[]; rows: SalesRow[]; regionalStock: unknown[]; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const [tab, setTab] = useState<'canjes' | 'degustacion'>('canjes');
   const [canjeProduct, setCanjeProduct] = useState('');
   const degustationContacts = rows.filter((row) => row.degustacionUtilizada > 0).length;
   const transactions = rows.length;
   const canjeProducts = useMemo(() => deriveCanjeProductKardex(rows), [rows]);
-  const activeData = tab === 'canjes' ? (canjeProduct ? canjeProducts.filter((item) => item.name === canjeProduct) : canjeProducts) : data;
-  const handleProductSelect = (name: string) => tab === 'canjes' ? setCanjeProduct((current) => current === name ? '' : name) : applyChartFilter('producto', name);
+  const activeData = tab === 'canjes' ? (canjeProduct ? canjeProducts.filter((item) => item.name === canjeProduct) : canjeProducts) : degustacionKardex;
+  const handleProductSelect = (name: string) => {
+    if (tab === 'canjes') setCanjeProduct((current) => current === name ? '' : name);
+  };
   return <section className="mt-4">
     <SectionTitle eyebrow="Control promocional" title="Kardex promocional" aside={<span className="text-[11px] text-muted-foreground">Información separada según los filtros activos</span>} />
     <div className="no-print mb-4 flex flex-wrap gap-2 rounded-xl border border-border bg-card p-2">
