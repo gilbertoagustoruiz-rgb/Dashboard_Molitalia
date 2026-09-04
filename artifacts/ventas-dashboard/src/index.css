@@ -297,6 +297,27 @@
   .executive-summary-compact [class~='h-[270px]'] { height: 10rem; }
   .executive-summary-compact .mt-4 { margin-top: .5rem; }
   .executive-summary-compact .grid { gap: .5rem; }
+  .executive-summary-compact article.panel > .scrollbar-thin { overflow-x: hidden; }
+  .executive-summary-compact article.panel table {
+    width: 100%;
+    min-width: 100% !important;
+    table-layout: fixed;
+  }
+  .executive-summary-compact article.panel th,
+  .executive-summary-compact article.panel td {
+    padding-left: .4rem !important;
+    padding-right: .4rem !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .executive-summary-compact article.panel th {
+    font-size: .5rem;
+    line-height: .7rem;
+  }
+  .executive-summary-compact article.panel td {
+    font-size: .58rem;
+    line-height: .85rem;
+  }
   .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
   .scrollbar-thin::-webkit-scrollbar-thumb { background: hsl(var(--muted-foreground) / .28); border-radius: 99px; }
   .selection-accent::selection { background: hsl(var(--primary) / .24); }
