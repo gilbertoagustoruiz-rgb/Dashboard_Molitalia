@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Spline+Sans+Mono:wght@500;600;700&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -79,45 +79,45 @@
   --elevate-1: rgba(0, 0, 0, 0.03);
   --elevate-2: rgba(0, 0, 0, 0.08);
 
-  --background: 210 18% 94%;
-  --foreground: 215 28% 20%;
-  --border: 210 13% 83%;
+  --background: 210 20% 97%; /* Very light blue-gray */
+  --foreground: 214 30% 16%; /* Deep navy/slate */
+  --border: 212 18% 88%;
   --card: 0 0% 100%;
-  --card-foreground: 224 29% 18%;
-  --card-border: 210 13% 83%;
-  --sidebar: 204 43% 28%;
-  --sidebar-foreground: 0 0% 98%;
-  --sidebar-border: 204 37% 37%;
-  --sidebar-primary: 171 51% 67%;
-  --sidebar-primary-foreground: 204 43% 20%;
-  --sidebar-accent: 204 37% 35%;
+  --card-foreground: 214 30% 16%;
+  --card-border: 212 18% 88%;
+  --sidebar: 209 45% 18%; /* Very dark blue */
+  --sidebar-foreground: 210 20% 97%;
+  --sidebar-border: 209 45% 24%;
+  --sidebar-primary: 173 50% 50%; /* Teal */
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 209 45% 26%;
   --sidebar-accent-foreground: 0 0% 100%;
-  --sidebar-ring: 171 51% 67%;
+  --sidebar-ring: 173 50% 50%;
   --popover: 0 0% 100%;
-  --popover-foreground: 215 28% 20%;
-  --popover-border: 210 13% 83%;
-  --primary: 171 51% 52%;
-  --primary-foreground: 204 43% 17%;
-  --secondary: 210 18% 91%;
-  --secondary-foreground: 215 28% 20%;
-  --muted: 210 16% 90%;
-  --muted-foreground: 214 13% 45%;
-  --accent: 12 76% 67%;
-  --accent-foreground: 215 28% 20%;
-  --destructive: 4 68% 55%;
-  --destructive-foreground: 42 37% 97%;
-  --input: 210 13% 76%;
-  --ring: 171 51% 52%;
-  --chart-1: 171 51% 67%;
-  --chart-2: 204 43% 40%;
-  --chart-3: 12 76% 67%;
-  --chart-4: 43 74% 60%;
-  --chart-5: 176 42% 46%;
+  --popover-foreground: 214 30% 16%;
+  --popover-border: 212 18% 88%;
+  --primary: 173 50% 45%; /* Teal */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 24% 92%;
+  --secondary-foreground: 214 30% 16%;
+  --muted: 210 24% 92%;
+  --muted-foreground: 214 15% 45%;
+  --accent: 14 80% 60%; /* Orange/Salmon */
+  --accent-foreground: 0 0% 100%;
+  --destructive: 4 75% 55%;
+  --destructive-foreground: 0 0% 100%;
+  --input: 212 18% 88%;
+  --ring: 173 50% 45%;
+  --chart-1: 173 50% 45%; /* Teal */
+  --chart-2: 14 80% 60%; /* Orange */
+  --chart-3: 209 45% 35%; /* Blue */
+  --chart-4: 43 90% 55%; /* Yellow/Gold */
+  --chart-5: 280 40% 60%; /* Purple */
 
-  --app-font-sans: 'DM Sans', sans-serif;
-  --app-font-serif: 'Space Grotesk', sans-serif;
-  --app-font-mono: 'Space Mono', monospace;
-  --radius: 0.5rem; /* 8px */
+  --app-font-sans: 'Plus Jakarta Sans', sans-serif;
+  --app-font-serif: 'Outfit', sans-serif;
+  --app-font-mono: 'Spline Sans Mono', monospace;
+  --radius: 0.35rem; /* 5.6px */
   --shadow-2xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0); /*replace with H S L */
   --shadow-xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0); /*replace with H S L */
   --shadow-sm:
@@ -272,9 +272,9 @@
   .font-display { font-family: var(--app-font-serif); }
   .font-data { font-family: var(--app-font-mono); }
   .dashboard-shell { background: hsl(var(--background)); }
-  .panel { background: hsl(var(--card)); border: 1px solid hsl(var(--card-border)); box-shadow: 0 2px 6px hsl(215 28% 20% / 0.055); }
-  .panel-hover { transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease; }
-  .panel-hover:hover { transform: translateY(-1px); box-shadow: 0 5px 12px hsl(215 28% 20% / 0.1); border-color: hsl(171 51% 52% / 0.55); }
+  .panel { background: hsl(var(--card)); border: 1px solid hsl(var(--card-border)); box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
+  .panel-hover { transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease; }
+  .panel-hover:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.05); border-color: hsl(var(--primary) / 0.4); }
   .stagger-in { animation: rise-in 420ms ease both; }
   .stagger-2 { animation-delay: 70ms; }
   .stagger-3 { animation-delay: 140ms; }
