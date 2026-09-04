@@ -705,10 +705,9 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
 
     {tab === 'ventas' && <>
       <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Ventas" aside={<span className="text-[11px] text-muted-foreground">Valores, unidades, kilos y participación por marca</span>} />
-      <MarketSummaryCards data={data} onSelect={onSelect} />
+      <MarketRegionBarChart data={data} metric="ingreso" onSelect={(name) => applyChartFilter('region', name)} />
       <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <MarketRankingChart title="Top 10 de ventas por mercado" data={data.slice(0, 10)} metric="ingreso" color="#4968a0" onSelect={onSelect} />
-        <BrandChartOnly data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
       </div>
       <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
         <MarketDetailPanel data={data} onSelect={onSelect} />
@@ -718,7 +717,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
 
     {tab === 'canjes' && <>
        <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Canjes" aside={<span className="text-[11px] text-muted-foreground">Canjes por región, mercado, ciudad y mecánica</span>} />
-      <MarketSummaryCards data={data} onSelect={onSelect} />
+      <MarketRegionBarChart data={data} metric="canjes" onSelect={(name) => applyChartFilter('region', name)} />
       <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <MarketRankingChart title="Top 10 de canjes por mercado" data={[...data].sort((a, b) => b.canjes - a.canjes).slice(0, 10)} metric="canjes" color="#ee8062" onSelect={onSelect} />
         <MechanicsChartOnly data={dashboard.types} onSelect={(name) => applyChartFilter('mecanica', name)} />
@@ -762,18 +761,6 @@ function MarketRankingChart({ title, data, metric, color, onSelect }: { title: s
   </article>;
 }
 
-function BrandChartOnly({ data, onSelect }: { data: CommercialSummary[]; onSelect: (name: string) => void }) {
-  const colors = ['#6fcfc2', '#4968a0', '#ee8062', '#d5a638', '#9362a0'];
-  return <article className="panel h-full rounded-xl p-3.5 sm:p-4">
-    <h3 className="font-display font-bold">Participación por marca</h3>
-    <p className="mt-1 text-[11px] text-muted-foreground">Distribución de venta en soles y unidades</p>
-    <div className="grid h-[200px] grid-cols-1 gap-2 sm:grid-cols-2">
-      <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data} dataKey="ingreso" nameKey="name" name="Venta en Soles" innerRadius={44} outerRadius={72} paddingAngle={3} onClick={(item: any) => item?.name && onSelect(item.name)}>{data.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} cursor="pointer" />)}<LabelList dataKey="ingreso" position="outside" formatter={(value: unknown) => formatMoney(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Pie><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 10 }} /></PieChart></ResponsiveContainer>
-      <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data} dataKey="unidades" nameKey="name" name="Unidades Vendidas" innerRadius={44} outerRadius={72} paddingAngle={3} onClick={(item: any) => item?.name && onSelect(item.name)}>{data.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} cursor="pointer" />)}<LabelList dataKey="unidades" position="outside" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Pie><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: 10 }} /></PieChart></ResponsiveContainer>
-    </div>
-  </article>;
-}
-
 function MechanicsChartOnly({ data, onSelect }: { data: MechanicsSummary[]; onSelect: (name: string) => void }) {
   return <article className="panel h-full rounded-xl p-3.5 sm:p-4">
     <h3 className="font-display font-bold">Canjes por mecánica</h3>
@@ -789,17 +776,25 @@ function MechanicsDetailTable({ data }: { data: MechanicsSummary[] }) {
   </article>;
 }
 
-function MarketSummaryCards({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
-  return <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-    {data.slice(0, 3).map((item, index) => {
-      return <article key={item.name} className="panel overflow-hidden rounded-xl border border-border/60 bg-secondary/35">
-        <button onClick={() => onSelect(item.name)} className="w-full p-4 pb-2 text-left transition-colors hover:bg-primary/[0.04]">
-         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">REGION</p>
-         <p className="mt-1 truncate text-[11px] font-semibold uppercase text-muted-foreground">{item.region}</p>
-        </button>
-      </article>;
-    })}
-  </div>;
+function MarketRegionBarChart({ data, metric, onSelect }: { data: MarketDetailSummary[]; metric: 'ingreso' | 'canjes'; onSelect: (name: string) => void }) {
+  const grouped = new Map<string, { name: string; ingreso: number; canjes: number }>();
+  data.forEach((item) => {
+    const current = grouped.get(item.region) ?? { name: item.region, ingreso: 0, canjes: 0 };
+    current.ingreso += item.ingreso;
+    current.canjes += item.canjes;
+    grouped.set(item.region, current);
+  });
+  const chartData = [...grouped.values()].sort((left, right) => right[metric] - left[metric]);
+  const title = metric === 'ingreso' ? 'Ventas por región' : 'Canjes por región';
+  return <article className="panel mb-4 rounded-xl p-3.5 sm:p-4">
+    <h3 className="font-display font-bold">{title}</h3>
+    <div className="h-[200px]">
+      <ResponsiveContainer width="100%" height="100%"><BarChart data={chartData} margin={{ top: 24, right: 12, left: 0, bottom: 8 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}>
+        <CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 9 }} /><YAxis tick={{ fontSize: 9 }} tickFormatter={(value) => metric === 'ingreso' ? `S/${Math.round(value / 1000)}k` : formatNumber(value)} /><Tooltip content={<ChartTooltip />} />
+        <Bar dataKey={metric} name={metric === 'ingreso' ? 'Ventas en Soles' : 'Canjes registrados'} fill={metric === 'ingreso' ? '#4968a0' : '#ee8062'} radius={[5, 5, 0, 0]} cursor="pointer"><LabelList dataKey={metric} position="top" formatter={(value: unknown) => metric === 'ingreso' ? formatMoney(Number(value)) : formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} /></Bar>
+      </BarChart></ResponsiveContainer>
+    </div>
+  </article>;
 }
 
 function MarketDetailPanel({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
