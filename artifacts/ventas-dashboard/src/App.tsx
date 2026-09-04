@@ -475,7 +475,7 @@ function TrendsView({ rows, onSelectPeriod }: { rows: SalesRow[]; onSelectPeriod
           {periods.map((period) => <button key={period.key} type="button" onClick={() => setGranularity(period.key)} className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors ${granularity === period.key ? 'bg-primary text-primary-foreground' : 'border border-border bg-card text-muted-foreground hover:border-primary hover:text-primary'}`}>{period.label}</button>)}
         </div>
       </div>
-      <div className="h-[390px] w-full p-3 sm:p-5">
+      <div className="h-[300px] w-full p-3 sm:p-5">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={chartData} margin={{ top: 16, right: 18, left: 0, bottom: 12 }} onClick={(event: any) => { const key = event?.activePayload?.[0]?.payload?.key; if (key) handlePeriodSelect(key); }}>
             <CartesianGrid className="chart-grid" vertical={false} />
