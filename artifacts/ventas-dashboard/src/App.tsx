@@ -695,7 +695,18 @@ function SummaryPanel({ title, subtitle, data, metric, color, onSelect, money, v
 
 function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const data = dashboard.marketDetails;
+  const degustacion = dashboard.stock.find((item) => item.name === 'Degustación');
   return <section className="mt-4">
+    <div className="mb-4 overflow-x-auto pb-1">
+      <div className="grid min-w-[900px] grid-cols-6 gap-2">
+        <CompactMetricCard label="Venta en soles" value={formatMoney(dashboard.metrics.ingreso)} />
+        <CompactMetricCard label="Unidades vendidas" value={formatNumber(dashboard.metrics.unidades)} />
+        <CompactMetricCard label="Kilos vendidos" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
+        <CompactMetricCard label="Transacciones" value={formatNumber(dashboard.metrics.registros)} />
+        <CompactMetricCard label="Canjes registrados" value={formatNumber(dashboard.metrics.canjes)} accent="bg-chart-3/10 text-chart-3" />
+        <CompactMetricCard label="Número de contactos de degustación" value={formatNumber(degustacion?.utilizado ?? 0)} detail={`${formatNumber(degustacion?.restante ?? 0)} unidades restantes`} accent="bg-chart-4/15 text-chart-4" />
+      </div>
+    </div>
     <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
       <MarketRegionBarChart data={data} metric="ingreso" onSelect={(name) => applyChartFilter('region', name)} />
       <MarketRegionBarChart data={data} metric="canjes" onSelect={(name) => applyChartFilter('region', name)} />
