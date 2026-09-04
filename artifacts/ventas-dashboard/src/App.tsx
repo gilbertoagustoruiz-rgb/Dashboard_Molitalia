@@ -835,8 +835,8 @@ function MarketSummaryCards({ data, onSelect }: { data: MarketDetailSummary[]; o
       const exportRows = [{ Región: item.region, Ciudad: item.ciudad, Mercado: item.name, Venta: item.ingreso, Canjes: item.canjes, Kilos: item.kilos }];
       return <article key={item.name} data-export-id={targetId} className="panel overflow-hidden rounded-xl border border-border/60 bg-secondary/35">
         <button onClick={() => onSelect(item.name)} className="w-full p-4 pb-2 text-left transition-colors hover:bg-primary/[0.04]">
-         <p className="truncate text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Región {item.region}</p>
-         <p className="mt-1 text-[11px] text-muted-foreground">Ciudad {item.ciudad}</p>
+         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Región</p>
+         <p className="mt-1 truncate text-[11px] font-semibold uppercase text-muted-foreground">{item.region}</p>
          <div className="mt-3 grid grid-cols-3 gap-2">
            <div><p className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Soles</p><p className="mt-1 font-display text-lg font-bold leading-none">{formatMoney(item.ingreso)}</p></div>
            <div><p className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Unidades</p><p className="mt-1 font-data text-base font-bold leading-none">{formatNumber(item.unidades)}</p></div>
