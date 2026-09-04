@@ -526,7 +526,7 @@ function TrendsView({ rows, onSelectPeriod }: { rows: SalesRow[]; onSelectPeriod
             <Tooltip content={<ChartTooltip />} />
             <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px' }} />
              <Line yAxisId="clientes" type="monotone" dataKey="clientes" name="Clientes" stroke="#4968a0" strokeWidth={3} dot={{ r: 3, fill: '#4968a0', cursor: 'pointer' }} activeDot={{ r: 5, cursor: 'pointer' }}><LabelList dataKey="clientes" position="top" style={{ fontSize: 9, fill: '#4968a0' }} /></Line>
-             <Line yAxisId="canjes" type="monotone" dataKey="canjes" name="Unidades de canje entregadas" stroke="#ee8062" strokeWidth={3} dot={{ r: 3, fill: '#ee8062', cursor: 'pointer' }} activeDot={{ r: 5, cursor: 'pointer' }}><LabelList dataKey="canjes" position="top" offset={14} style={{ fontSize: 9, fill: '#b95035' }} /></Line>
+             <Line yAxisId="canjes" type="monotone" dataKey="canjes" name="Canjes x Dinamica" stroke="#ee8062" strokeWidth={3} dot={{ r: 3, fill: '#ee8062', cursor: 'pointer' }} activeDot={{ r: 5, cursor: 'pointer' }}><LabelList dataKey="canjes" position="top" offset={14} style={{ fontSize: 9, fill: '#b95035' }} /></Line>
           </LineChart>
         </ResponsiveContainer>
       </div>
