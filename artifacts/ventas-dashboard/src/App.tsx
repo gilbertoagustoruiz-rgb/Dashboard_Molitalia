@@ -332,7 +332,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
     return [...grouped.entries()].map(([name, unidades]) => ({ name, ingreso: 0, unidades, registros: 0 })).sort((a, b) => b.unidades - a.unidades);
   };
   if (!dashboard.rows.length) return null;
-  return <section className="mt-4">
+  return <section className="executive-summary-compact mt-3">
     <div className="no-print flex flex-wrap gap-2 rounded-xl border border-border bg-card p-2">
       {([
         ['ventas', 'Resumen de Ventas'],
