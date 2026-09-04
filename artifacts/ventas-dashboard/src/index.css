@@ -318,6 +318,11 @@
     font-size: .58rem;
     line-height: .85rem;
   }
+  .executive-summary-compact .recharts-pie {
+    transform: scale(.78);
+    transform-box: fill-box;
+    transform-origin: center;
+  }
   .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
   .scrollbar-thin::-webkit-scrollbar-thumb { background: hsl(var(--muted-foreground) / .28); border-radius: 99px; }
   .selection-accent::selection { background: hsl(var(--primary) / .24); }

@@ -323,7 +323,6 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
 }
 
 function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
-  const canje = dashboard.stock.find((item) => item.name === 'Canjes');
   const degustacion = dashboard.stock.find((item) => item.name === 'Degustación');
   const locationData = (key: 'region' | 'provincia', metric: 'canjesRealizados' | 'degustacionUtilizada') => {
     const grouped = new Map<string, number>();
@@ -335,13 +334,12 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
     <div>
       <SectionTitle eyebrow="Subhoja · Resumen Ejecutivo" title="Resumen de Ventas, Canjes y Degustación" />
       <div className="scrollbar-thin overflow-x-auto pb-1">
-       <div className="grid min-w-[1050px] grid-cols-7 gap-2">
+       <div className="grid min-w-[900px] grid-cols-6 gap-2">
         <CompactMetricCard label="Venta en soles" value={formatMoney(dashboard.metrics.ingreso)} />
         <CompactMetricCard label="Unidades vendidas" value={formatNumber(dashboard.metrics.unidades)} />
         <CompactMetricCard label="Kilos vendidos" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
         <CompactMetricCard label="Transacciones" value={formatNumber(dashboard.metrics.registros)} />
         <CompactMetricCard label="Canjes registrados" value={formatNumber(dashboard.metrics.canjes)} accent="bg-chart-3/10 text-chart-3" />
-        <CompactMetricCard label="Stock de canje asignado" value={formatNumber(canje?.entregado ?? 0)} accent="bg-chart-3/10 text-chart-3" />
         <CompactMetricCard label="Unidades utilizadas" value={formatNumber(degustacion?.utilizado ?? 0)} detail={`${formatNumber(degustacion?.restante ?? 0)} restantes`} accent="bg-chart-4/15 text-chart-4" />
        </div>
       </div>
