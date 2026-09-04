@@ -86,6 +86,10 @@ function SectionTitle({ eyebrow, title, aside }: { eyebrow: string; title: strin
   );
 }
 
+function SheetWatermark() {
+  return <div className="sheet-watermark" aria-hidden="true"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" /></div>;
+}
+
 function SelectFilter({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) {
   return (
     <label className="group min-w-[145px] flex-1">
@@ -243,7 +247,8 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
           {error && <div className="mb-5 flex items-start gap-3 rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-2.5 text-sm text-destructive"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /><div className="flex-1"><p className="font-bold">No pudimos actualizar la base</p><p className="mt-0.5 text-xs text-destructive/80">{error}</p></div><button aria-label="Cerrar error" onClick={() => setError('')}><X className="h-4 w-4" /></button></div>}
           {loading ? <LoadingState /> : rows.length === 0 ? <NoDataState canManageData={isAdmin} onLoad={() => fileInputRef.current?.click()} /> : (
             <>
-              {activeView === 'resumen' ? <section id="resumen">
+              {activeView === 'resumen' ? <section id="resumen" className="report-sheet">
+                <SheetWatermark />
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col justify-between gap-4">
                      <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Resumen Ejecutivo</p><h2 className="mt-1 font-display text-2xl font-bold tracking-[-0.04em] sm:text-[32px] sm:leading-[1.1]">Campaña Panetones <span className="text-primary">Molitalia.</span></h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">Ventas, canjes y degustación por región, ciudad, mercado y mecánica promocional.</p></div>
@@ -252,7 +257,8 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                    <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} isOpen={filterPanelOpen} onToggle={() => setFilterPanelOpen((current) => !current)} />
                 </div>
                  <ExecutiveSummaryTabs dashboard={dashboard} applyChartFilter={applyChartFilter} />
-              </section> : <section>
+              </section> : <section className="report-sheet">
+                <SheetWatermark />
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col justify-between gap-4">
                      <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Hoja independiente</p><h2 className="mt-1 font-display text-2xl font-bold tracking-[-0.04em] sm:text-[32px] sm:leading-[1.1]">{activeView === 'mercado' ? 'Detalle de Acciones x Mercado' : activeView === 'kardex' ? 'Kardex promocional' : activeView === 'tendencias' ? 'Tendencias por Métricas' : 'Promotoría'}</h2><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{activeView === 'mercado' ? 'Detalle de ventas y canjes por región, ciudad, mercado y mecánica.' : activeView === 'kardex' ? 'Kardex separado de productos para canje y productos para degustación.' : activeView === 'tendencias' ? 'Evolución de canjes con etiquetas y detalle por región, ciudad y mercado.' : 'Resultados de canjes realizados por promotor, región, ciudad y marca.'}</p></div>
