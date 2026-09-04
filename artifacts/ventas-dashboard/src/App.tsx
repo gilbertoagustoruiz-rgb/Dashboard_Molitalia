@@ -388,14 +388,16 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
       <CompactMetricCard label="Número de contactos de degustación" value={formatNumber(degustationContacts)} detail="Unidades utilizadas × 30" />
       <CompactMetricCard label="Número de transacciones" value={formatNumber(transactions)} detail="Acciones comerciales registradas" />
     </div>
-    <div className="space-y-8">
+    <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+      <KardexPanel title="Kardex de productos para canje" data={filteredCanjeProducts} kind="canjes" onSelect={handleProductSelect} />
+      <KardexPanel title="Kardex de degustación" data={degustacionKardex} kind="degustacion" onSelect={() => undefined} />
+    </div>
+    <div className="mt-3 grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
       <div>
-        <KardexPanel title="Kardex de productos para canje" data={filteredCanjeProducts} kind="canjes" onSelect={handleProductSelect} />
         <KardexProductTable data={filteredCanjeProducts} kind="canjes" onSelect={handleProductSelect} />
         <RegionalStockByKindTable rows={rows} kind="canjes" />
       </div>
-      <div className="border-t border-border/70 pt-6">
-        <KardexPanel title="Kardex de degustación" data={degustacionKardex} kind="degustacion" onSelect={() => undefined} />
+      <div>
         <KardexProductTable data={degustacionKardex} kind="degustacion" onSelect={() => undefined} />
         <RegionalStockByKindTable rows={rows} kind="degustacion" />
       </div>
