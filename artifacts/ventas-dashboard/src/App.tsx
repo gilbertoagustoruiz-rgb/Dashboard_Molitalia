@@ -697,9 +697,12 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
   const data = dashboard.marketDetails;
   return <section className="mt-4">
     <SectionTitle eyebrow="Detalle de ventas / detalle de canjes" title="Detalle de Acciones x Mercado" aside={<span className="text-[11px] text-muted-foreground">Resultados por región, mercado, ciudad y mecánica</span>} />
+    <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <MarketRegionBarChart data={data} metric="ingreso" onSelect={(name) => applyChartFilter('region', name)} />
+      <MarketRegionBarChart data={data} metric="canjes" onSelect={(name) => applyChartFilter('region', name)} />
+    </div>
     <div>
       <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Ventas" aside={<span className="text-[11px] text-muted-foreground">Valores, unidades, kilos y participación por marca</span>} />
-      <MarketRegionBarChart data={data} metric="ingreso" onSelect={(name) => applyChartFilter('region', name)} />
       <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <MarketRankingChart title="Top 10 de ventas por mercado" data={data.slice(0, 10)} metric="ingreso" color="#4968a0" onSelect={onSelect} />
       </div>
@@ -711,7 +714,6 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
 
     <div className="mt-8 border-t border-border/70 pt-4">
       <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Canjes" aside={<span className="text-[11px] text-muted-foreground">Canjes por región, mercado, ciudad y mecánica</span>} />
-      <MarketRegionBarChart data={data} metric="canjes" onSelect={(name) => applyChartFilter('region', name)} />
       <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <MarketRankingChart title="Top 10 de canjes por mercado" data={[...data].sort((a, b) => b.canjes - a.canjes).slice(0, 10)} metric="canjes" color="#ee8062" onSelect={onSelect} />
         <MechanicsChartOnly data={dashboard.types} onSelect={(name) => applyChartFilter('mecanica', name)} />
