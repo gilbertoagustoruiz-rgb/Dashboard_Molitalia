@@ -697,6 +697,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
   const data = dashboard.marketDetails;
   const degustacion = dashboard.stock.find((item) => item.name === 'Degustación');
   return <section className="mt-4">
+    <p className="mb-2 text-sm font-semibold text-muted-foreground">Ventas y Canjes</p>
     <div className="mb-4 overflow-x-auto pb-1">
       <div className="grid min-w-[900px] grid-cols-6 gap-2">
         <CompactMetricCard label="Venta en soles" value={formatMoney(dashboard.metrics.ingreso)} />
