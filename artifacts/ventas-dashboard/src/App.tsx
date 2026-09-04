@@ -694,16 +694,10 @@ function SummaryPanel({ title, subtitle, data, metric, color, onSelect, money, v
 }
 
 function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
-  const [tab, setTab] = useState<'ventas' | 'canjes'>('ventas');
   const data = dashboard.marketDetails;
   return <section className="mt-4">
     <SectionTitle eyebrow="Detalle de ventas / detalle de canjes" title="Detalle de Acciones x Mercado" aside={<span className="text-[11px] text-muted-foreground">Resultados por región, mercado, ciudad y mecánica</span>} />
-    <div className="no-print mb-4 flex flex-wrap gap-2 rounded-xl border border-border bg-card p-2">
-      <button type="button" onClick={() => setTab('ventas')} className={`rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${tab === 'ventas' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'}`}>Detalle de Ventas</button>
-      <button type="button" onClick={() => setTab('canjes')} className={`rounded-xl px-4 py-2.5 text-xs font-bold transition-colors ${tab === 'canjes' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'}`}>Detalle de Canjes</button>
-    </div>
-
-    {tab === 'ventas' && <>
+    <div>
       <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Ventas" aside={<span className="text-[11px] text-muted-foreground">Valores, unidades, kilos y participación por marca</span>} />
       <MarketRegionBarChart data={data} metric="ingreso" onSelect={(name) => applyChartFilter('region', name)} />
       <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -713,10 +707,10 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
         <MarketDetailPanel data={data} onSelect={onSelect} />
         <MarketClientTable data={data} onSelect={onSelect} />
       </div>
-    </>}
+    </div>
 
-    {tab === 'canjes' && <>
-       <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Canjes" aside={<span className="text-[11px] text-muted-foreground">Canjes por región, mercado, ciudad y mecánica</span>} />
+    <div className="mt-8 border-t border-border/70 pt-4">
+      <SectionTitle eyebrow="Subhoja · Acciones x Mercado" title="Detalle de Canjes" aside={<span className="text-[11px] text-muted-foreground">Canjes por región, mercado, ciudad y mecánica</span>} />
       <MarketRegionBarChart data={data} metric="canjes" onSelect={(name) => applyChartFilter('region', name)} />
       <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <MarketRankingChart title="Top 10 de canjes por mercado" data={[...data].sort((a, b) => b.canjes - a.canjes).slice(0, 10)} metric="canjes" color="#ee8062" onSelect={onSelect} />
@@ -726,7 +720,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
         <MarketCanjeTable data={data} onSelect={onSelect} />
         <MechanicsDetailTable data={dashboard.types} />
       </div>
-    </>}
+    </div>
   </section>;
 }
 
