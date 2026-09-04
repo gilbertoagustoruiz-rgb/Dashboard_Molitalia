@@ -333,30 +333,20 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
   if (!dashboard.rows.length) return null;
   return <section className="executive-summary-compact mt-3">
     <div>
-      <SectionTitle eyebrow="Subhoja · Resumen Ejecutivo" title="Resumen de Ventas: valores, unidades y kilos" aside={<span className="text-[11px] text-muted-foreground">Resultados por región y ciudad</span>} />
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <SectionTitle eyebrow="Subhoja · Resumen Ejecutivo" title="Resumen de Ventas, Canjes y Degustación" />
+      <div className="scrollbar-thin overflow-x-auto pb-1">
+       <div className="grid min-w-[1500px] grid-cols-10 gap-2">
         <CompactMetricCard label="Venta en soles" value={formatMoney(dashboard.metrics.ingreso)} />
         <CompactMetricCard label="Unidades vendidas" value={formatNumber(dashboard.metrics.unidades)} />
         <CompactMetricCard label="Kilos vendidos" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
         <CompactMetricCard label="Transacciones" value={formatNumber(dashboard.metrics.registros)} />
-      </div>
-    </div>
-
-    <div className="mt-4 border-t border-border/70 pt-3">
-      <SectionTitle eyebrow="Subhoja · Resumen Ejecutivo" title="Resumen de Canjes por mecánica, región y ciudad" />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <CompactMetricCard label="Canjes registrados" value={formatNumber(dashboard.metrics.canjes)} accent="bg-chart-3/10 text-chart-3" />
         <CompactMetricCard label="Stock de canje asignado" value={formatNumber(canje?.entregado ?? 0)} accent="bg-chart-3/10 text-chart-3" />
         <CompactMetricCard label="Unidades de canje entregadas" value={formatNumber(canje?.utilizado ?? 0)} detail={`${formatNumber(canje?.restante ?? 0)} restantes`} accent="bg-chart-3/10 text-chart-3" />
-      </div>
-    </div>
-
-    <div className="mt-4 border-t border-border/70 pt-3">
-      <SectionTitle eyebrow="Subhoja · Resumen Ejecutivo" title="Resumen de Degustación" />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <CompactMetricCard label="Contactos de degustación" value={formatNumber(degustacion?.utilizado ?? 0)} accent="bg-chart-4/15 text-chart-4" />
         <CompactMetricCard label="Stock de degustación asignado" value={formatNumber(degustacion?.entregado ?? 0)} accent="bg-chart-4/15 text-chart-4" />
         <CompactMetricCard label="Unidades utilizadas" value={formatNumber(degustacion?.utilizado ?? 0)} detail={`${formatNumber(degustacion?.restante ?? 0)} restantes`} accent="bg-chart-4/15 text-chart-4" />
+       </div>
       </div>
     </div>
 
