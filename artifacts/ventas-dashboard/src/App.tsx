@@ -378,15 +378,23 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
   const degustationContacts = rows.reduce((total, row) => total + row.degustacionUtilizada, 0);
   const transactions = rows.length;
   const canjeProducts = useMemo(() => deriveCanjeProductKardex(rows), [rows]);
+  const canjeStock = rows.reduce((total, row) => total + row.canjesEntregados, 0);
+  const canjeUsed = rows.reduce((total, row) => total + row.canjesRealizados, 0);
+  const degustacionStock = rows.reduce((total, row) => total + row.stockDegustacionEntregado, 0);
   const handleProductSelect = (name: string) => {
     setCanjeProduct((current) => current === name ? '' : name);
   };
   const filteredCanjeProducts = canjeProduct ? canjeProducts.filter((item) => item.name === canjeProduct) : canjeProducts;
   return <section className="mt-4">
     <SectionTitle eyebrow="Control promocional" title="Kardex promocional" aside={<span className="text-[11px] text-muted-foreground">Información separada según los filtros activos</span>} />
-    <div className="mb-4 grid grid-cols-2 gap-3 lg:max-w-xl">
-      <CompactMetricCard label="Número de contactos de degustación" value={formatNumber(degustationContacts)} detail="Unidades utilizadas × 30" />
-      <CompactMetricCard label="Número de transacciones" value={formatNumber(transactions)} detail="Acciones comerciales registradas" />
+    <div className="mb-4 overflow-x-auto pb-1">
+      <div className="grid min-w-[900px] grid-cols-5 gap-2">
+        <CompactMetricCard label="Stock de canjes" value={formatNumber(canjeStock)} accent="bg-chart-1/10 text-chart-1" />
+        <CompactMetricCard label="Canjes utilizados" value={formatNumber(canjeUsed)} accent="bg-chart-3/10 text-chart-3" />
+        <CompactMetricCard label="Stock de degustación" value={formatNumber(degustacionStock)} accent="bg-chart-2/10 text-chart-2" />
+        <CompactMetricCard label="Número de contactos de degustación" value={formatNumber(degustationContacts)} detail="Unidades utilizadas × 30" />
+        <CompactMetricCard label="Número de transacciones" value={formatNumber(transactions)} detail="Acciones comerciales registradas" />
+      </div>
     </div>
     <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
       <KardexPanel title="Kardex de productos para canje" data={filteredCanjeProducts} kind="canjes" onSelect={handleProductSelect} />
