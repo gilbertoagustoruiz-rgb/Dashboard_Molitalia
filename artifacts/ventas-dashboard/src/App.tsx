@@ -833,7 +833,7 @@ function MarketSummaryCards({ data, onSelect }: { data: MarketDetailSummary[]; o
     {data.slice(0, 3).map((item, index) => {
       return <article key={item.name} className="panel overflow-hidden rounded-xl border border-border/60 bg-secondary/35">
         <button onClick={() => onSelect(item.name)} className="w-full p-4 pb-2 text-left transition-colors hover:bg-primary/[0.04]">
-         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Región</p>
+         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">REGION</p>
          <p className="mt-1 truncate text-[11px] font-semibold uppercase text-muted-foreground">{item.region}</p>
         </button>
       </article>;
