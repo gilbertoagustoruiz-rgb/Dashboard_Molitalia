@@ -386,7 +386,6 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
   };
   const filteredCanjeProducts = canjeProduct ? canjeProducts.filter((item) => item.name === canjeProduct) : canjeProducts;
   return <section className="mt-4">
-    <SectionTitle eyebrow="Control promocional" title="Kardex promocional" aside={<span className="text-[11px] text-muted-foreground">Información separada según los filtros activos</span>} />
     <div className="mb-4 overflow-x-auto pb-1">
       <div className="grid min-w-[900px] grid-cols-5 gap-2">
         <CompactMetricCard label="Stock de canjes" value={formatNumber(canjeStock)} accent="bg-chart-1/10 text-chart-1" />
