@@ -78,7 +78,6 @@ function SectionTitle({ eyebrow, title, aside }: { eyebrow: string; title: strin
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">{eyebrow}</p>
         <h2 className="mt-1 font-display text-xl font-bold tracking-tight text-foreground">{title}</h2>
       </div>
       {aside}
@@ -251,7 +250,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                 <SheetWatermark />
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col justify-between gap-4">
-                     <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Resumen Ejecutivo</p><h2 className="mt-1 font-display text-2xl font-bold tracking-[-0.04em] sm:text-[32px] sm:leading-[1.1]">Campaña Panetones <span className="text-primary">Molitalia.</span></h2></div>
+                     <div><h2 className="font-display text-2xl font-bold tracking-[-0.04em] sm:text-[32px] sm:leading-[1.1]">Campaña Panetones <span className="text-primary">Molitalia.</span></h2></div>
                   </div>
                    <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} isOpen={filterPanelOpen} onToggle={() => setFilterPanelOpen((current) => !current)} />
                 </div>
@@ -260,7 +259,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                 <SheetWatermark />
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col justify-between gap-4">
-                     <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Hoja independiente</p><h2 className="mt-1 font-display text-2xl font-bold tracking-[-0.04em] sm:text-[32px] sm:leading-[1.1]">{activeView === 'mercado' ? 'Detalle de Acciones x Mercado' : activeView === 'kardex' ? 'Kardex promocional' : activeView === 'tendencias' ? 'Tendencias por Métricas' : 'Promotoría'}</h2></div>
+                     <div><h2 className="font-display text-2xl font-bold tracking-[-0.04em] sm:text-[32px] sm:leading-[1.1]">{activeView === 'mercado' ? 'Detalle de Acciones x Mercado' : activeView === 'kardex' ? 'Kardex promocional' : activeView === 'tendencias' ? 'Tendencias por Métricas' : 'Promotoría'}</h2></div>
                   </div>
                    <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} isOpen={filterPanelOpen} onToggle={() => setFilterPanelOpen((current) => !current)} />
                 </div>
