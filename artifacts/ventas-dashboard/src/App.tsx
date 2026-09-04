@@ -354,10 +354,6 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
       <SummaryPanel title="Ventas por mercado" subtitle="Venta en soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money />
       <SummaryPanel title="Canjes por región" subtitle="Unidades de canje entregadas por región" data={locationData('region', 'canjesRealizados')} metric="unidades" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} />
       <SummaryPanel title="Degustación por región" subtitle="Unidades utilizadas por región" data={locationData('region', 'degustacionUtilizada')} metric="unidades" color="#d5a638" onSelect={(name) => applyChartFilter('region', name)} />
-      <MechanicsPanel data={dashboard.types} onSelect={(name) => applyChartFilter('mecanica', name)} />
-      <SummaryPanel title="Canjes por ciudad" subtitle="Unidades de canje entregadas por ciudad" data={locationData('provincia', 'canjesRealizados')} metric="unidades" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} />
-      <KardexPanel title="Degustación por producto" data={dashboard.degustacionKardex} kind="degustacion" onSelect={() => undefined} />
-      <SummaryPanel title="Degustación por ciudad" subtitle="Unidades utilizadas por ciudad" data={locationData('provincia', 'degustacionUtilizada')} metric="unidades" color="#6fcfc2" onSelect={(name) => applyChartFilter('provincia', name)} />
     </div>
 
   </section>;
