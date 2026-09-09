@@ -1,0 +1,1 @@
+- [Ventas e inventario en vivo](live-sales-inventory-boundary.md) — el inventario remoto nunca debe contarse como venta; ambos flujos se agregan por separado.

@@ -5,5 +5,8 @@
   "packageManager": "pnpm@10.26.1",
   "devDependencies": {
     "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "pg": "^8.23.0"
   }
 }

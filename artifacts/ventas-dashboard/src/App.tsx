@@ -13,6 +13,7 @@ import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const analystApi = (path: string) => `${import.meta.env.BASE_URL}api/analyst/${path}`;
+const dashboardDataApi = `${import.meta.env.BASE_URL}api/dashboard/data`;
 
 type ExportRow = Record<string, unknown>;
 
@@ -117,6 +118,7 @@ function EmptyFiltered({ onClear }: { onClear: () => void }) {
 
 function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }) {
   const [rows, setRows] = useState<SalesRow[]>([]);
+  const [stockRows, setStockRows] = useState<SalesRow[]>([]);
   const [fileName, setFileName] = useState('ventas-base.xlsx');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -126,6 +128,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const loadVersion = useRef(0);
+  const liveDatabaseEnabled = useRef(true);
 
   const loadBuffer = async (buffer: ArrayBuffer, name: string) => {
     setLoading(true);
@@ -134,6 +137,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       const parsed = parseWorkbook(buffer);
       if (!parsed.length) throw new Error('La hoja no contiene unidades vendidas después de sus encabezados.');
       setRows(parsed);
+      setStockRows([]);
       setFileName(name);
       setFilters(emptyFilters);
       setActiveView('resumen');
@@ -147,7 +151,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   useEffect(() => {
     let cancelled = false;
     const initialLoadVersion = ++loadVersion.current;
-    fetch(`${import.meta.env.BASE_URL}ventas-base.xlsx`)
+    const loadExcelFallback = () => fetch(`${import.meta.env.BASE_URL}ventas-base.xlsx`)
       .then((response) => {
         if (!response.ok) throw new Error('No se encontró ventas-base.xlsx en la carpeta pública.');
         return response.arrayBuffer();
@@ -156,25 +160,66 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       .catch((loadError) => {
         if (!cancelled && initialLoadVersion === loadVersion.current) { setError(loadError instanceof Error ? loadError.message : 'No se pudo cargar la base inicial.'); setLoading(false); }
       });
-    return () => { cancelled = true; };
+    const loadDatabase = async (initial = false) => {
+      try {
+        const response = await fetch(dashboardDataApi, { cache: 'no-store' });
+        if (!response.ok) throw new Error('La base conectada no está disponible.');
+        const payload = await response.json() as { rows?: SalesRow[]; stockRows?: SalesRow[]; source?: string };
+        if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows)) throw new Error('La base conectada devolvió un formato inválido.');
+        if (cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return true;
+        setRows(payload.rows);
+        setStockRows(payload.stockRows);
+        setFileName(payload.source || 'Below Trade Panetones');
+        if (initial) {
+          setFilters(emptyFilters);
+          setActiveView('resumen');
+          setLoading(false);
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    void loadDatabase(true).then((loaded) => {
+      if (!loaded && !cancelled && initialLoadVersion === loadVersion.current) void loadExcelFallback();
+    });
+    const interval = window.setInterval(() => {
+      if (liveDatabaseEnabled.current) void loadDatabase(false);
+    }, 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
   }, []);
 
   const filteredRows = useMemo(() => filterRows(rows, filters), [rows, filters]);
-  const dashboard = useMemo(() => deriveDashboard(filteredRows), [filteredRows]);
+  const filteredStockRows = useMemo(() => filterRows(stockRows, {
+    ...filters,
+    from: '',
+    to: '',
+    promotor: '',
+    tipo: '',
+    mecanica: '',
+    marca: '',
+    producto: '',
+  }), [stockRows, filters]);
+  const stockSourceRows = stockRows.length ? filteredStockRows : filteredRows;
+  const dashboard = useMemo(() => deriveDashboard(filteredRows, stockSourceRows), [filteredRows, stockSourceRows]);
   const totalUnits = useMemo(() => rows.reduce((total, row) => total + row.unidadesTotales, 0), [rows]);
+  const optionRows = useMemo(() => stockRows.length ? [...rows, ...stockRows] : rows, [rows, stockRows]);
   const options = useMemo(() => ({
-    region: [...new Set(rows.map((row) => row.region).filter(Boolean))].sort(),
-    departamento: [...new Set(rows.map((row) => row.departamento).filter(Boolean))].sort(),
-    provincia: [...new Set(rows.map((row) => row.provincia).filter(Boolean))].sort(),
-    mercado: [...new Set(rows.map((row) => row.mercado).filter(Boolean))].sort(),
-    promotor: [...new Set(rows.map((row) => row.promotor).filter(Boolean))].sort(),
-    tipo: [...new Set(rows.map((row) => row.tipo).filter(Boolean))].sort(),
-    marca: [...new Set(rows.flatMap((row) => {
+    region: [...new Set(optionRows.map((row) => row.region).filter(Boolean))].sort(),
+    departamento: [...new Set(optionRows.map((row) => row.departamento).filter(Boolean))].sort(),
+    provincia: [...new Set(optionRows.map((row) => row.provincia).filter(Boolean))].sort(),
+    mercado: [...new Set(optionRows.map((row) => row.mercado).filter(Boolean))].sort(),
+    promotor: [...new Set(optionRows.map((row) => row.promotor).filter(Boolean))].sort(),
+    tipo: [...new Set(optionRows.map((row) => row.tipo).filter(Boolean))].sort(),
+    marca: [...new Set(optionRows.flatMap((row) => {
       const product = row.producto.trim();
       return (product.includes('|') ? product.split('|') : [product.split('·')[0] || product]).map((brand) => brand.trim()).filter(Boolean);
     }))].sort(),
-    producto: [...new Set(rows.map((row) => row.producto).filter(Boolean))].sort(),
-  }), [rows]);
+    producto: [...new Set(optionRows.map((row) => row.producto).filter(Boolean))].sort(),
+  }), [optionRows]);
   const dateBounds = useMemo(() => {
     const dates = rows.map((row) => row.fecha).filter(Boolean).sort();
     return { min: dates[0] ?? '', max: dates[dates.length - 1] ?? '' };
@@ -200,8 +245,11 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
     if (!file) return;
     if (!/\.(xlsx|xls)$/i.test(file.name)) { setError('Formato no compatible. Selecciona un archivo .xlsx o .xls.'); return; }
     loadVersion.current += 1;
+    liveDatabaseEnabled.current = false;
     await loadBuffer(await file.arrayBuffer(), file.name);
   };
+  const hasDashboardData = rows.length > 0 || stockRows.length > 0;
+  const hasFilteredViewData = filteredRows.length > 0 || ((activeView === 'resumen' || activeView === 'kardex') && stockSourceRows.length > 0);
 
   return (
     <div className="dashboard-shell min-h-[100dvh] text-foreground">
@@ -232,7 +280,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
         <button aria-label="Abrir menú" onClick={() => setMobileNav(true)} className="fixed right-4 top-4 z-20 rounded-lg border border-border bg-card/90 p-2 shadow-sm backdrop-blur lg:hidden"><Menu className="h-5 w-5" /></button>
          <div className="mx-auto max-w-[1500px] px-4 py-2.5 sm:px-6 lg:px-8 lg:py-4">
           {error && <div className="mb-5 flex items-start gap-3 rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-2.5 text-sm text-destructive"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /><div className="flex-1"><p className="font-bold">No pudimos actualizar la base</p><p className="mt-0.5 text-xs text-destructive/80">{error}</p></div><button aria-label="Cerrar error" onClick={() => setError('')}><X className="h-4 w-4" /></button></div>}
-          {loading ? <LoadingState /> : rows.length === 0 ? <NoDataState canManageData={isAdmin} onLoad={() => fileInputRef.current?.click()} /> : (
+           {loading ? <LoadingState /> : !hasDashboardData ? <NoDataState canManageData={isAdmin} onLoad={() => fileInputRef.current?.click()} /> : (
             <>
               {activeView === 'resumen' ? <section id="resumen" className="report-sheet">
                 <SheetWatermark />
@@ -252,10 +300,10 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                    <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} isOpen={filterPanelOpen} onToggle={() => setFilterPanelOpen((current) => !current)} />
                 </div>
               </section>}
-              {filteredRows.length === 0 ? <div className="mt-4"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
+               {!hasFilteredViewData ? <div className="mt-4"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
                  ? <MarketDetailView dashboard={dashboard} onSelect={(name) => applyChartFilter('mercado', name)} applyChartFilter={applyChartFilter} />
                 : activeView === 'kardex'
-                   ? <KardexView data={dashboard.kardex} degustacionKardex={dashboard.degustacionKardex} rows={filteredRows} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
+                    ? <KardexView data={dashboard.kardex} degustacionKardex={dashboard.degustacionKardex} rows={stockSourceRows} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
                   : activeView === 'tendencias'
                      ? <TrendsView rows={filteredRows} onSelectPeriod={applyDateRangeFilter} />
                     : activeView === 'promotoria'
@@ -326,10 +374,12 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
   const degustacion = dashboard.stock.find((item) => item.name === 'Degustación');
   const locationData = (key: 'region' | 'provincia', metric: 'canjesRealizados' | 'degustacionUtilizada') => {
     const grouped = new Map<string, number>();
-    dashboard.rows.forEach((row) => grouped.set(row[key] || 'Sin dato', (grouped.get(row[key] || 'Sin dato') ?? 0) + row[metric]));
+    const sourceRows = metric === 'degustacionUtilizada'
+      ? dashboard.stockRows
+      : (dashboard.rows.length ? dashboard.rows : dashboard.stockRows);
+    sourceRows.forEach((row) => grouped.set(row[key] || 'Sin dato', (grouped.get(row[key] || 'Sin dato') ?? 0) + row[metric]));
     return [...grouped.entries()].map(([name, unidades]) => ({ name, ingreso: 0, unidades, registros: 0 })).sort((a, b) => b.unidades - a.unidades);
   };
-  if (!dashboard.rows.length) return null;
   return <section className="executive-summary-compact mt-3">
     <div>
       <SectionTitle eyebrow="Subhoja · Resumen Ejecutivo" title="Resumen de Ventas, Canjes y Degustación" />

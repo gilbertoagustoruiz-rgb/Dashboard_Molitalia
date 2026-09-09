@@ -3,11 +3,13 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadBelowTradeDashboardData } from './live-data.mjs';
 
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT);
 const basePath = `/${String(process.env.BASE_PATH || '/').replace(/^\/+|\/+$/g, '')}`.replace(/^\/$/, '');
 const apiPrefix = `${basePath}/api/analyst`;
+const dashboardDataPath = `${basePath}/api/dashboard/data`;
 const isProduction = process.env.NODE_ENV === 'production';
 const sessionCookie = 'below_trade_analyst';
 const sessionLifetimeSeconds = 8 * 60 * 60;
@@ -143,6 +145,22 @@ async function handleApi(request, response, pathname) {
   sendJson(response, 404, { error: 'Ruta no encontrada.' });
 }
 
+async function handleDashboardData(request, response) {
+  if (!isSameOrigin(request)) {
+    sendJson(response, 403, { error: 'Solicitud no permitida.' });
+    return;
+  }
+  if (request.method !== 'GET') {
+    sendJson(response, 405, { error: 'Método no permitido.' });
+    return;
+  }
+  try {
+    sendJson(response, 200, await loadBelowTradeDashboardData());
+  } catch {
+    sendJson(response, 503, { error: 'No se pudo consultar Below Trade Panetones.' });
+  }
+}
+
 function applySecurityHeaders(response) {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('X-Frame-Options', 'SAMEORIGIN');
@@ -155,6 +173,11 @@ let vite;
 server.on('request', async (request, response) => {
   applySecurityHeaders(response);
   const pathname = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`).pathname.replace(/\/$/, '') || '/';
+
+  if (pathname === dashboardDataPath) {
+    await handleDashboardData(request, response);
+    return;
+  }
 
   if (pathname === apiPrefix || pathname.startsWith(`${apiPrefix}/`)) {
     await handleApi(request, response, pathname);

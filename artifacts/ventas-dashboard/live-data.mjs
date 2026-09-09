@@ -1,0 +1,225 @@
+import pg from 'pg';
+
+const { Pool } = pg;
+const DEGUSTATION_CONTACTS_PER_UNIT = 30;
+let pool;
+
+function numberValue(value, fallback = 0) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function firstNumber(data, keys, fallback = 0) {
+  for (const key of keys) {
+    const value = data?.[key];
+    if (value !== undefined && value !== null && value !== '') return numberValue(value, fallback);
+  }
+  return fallback;
+}
+
+function firstText(data, keys, fallback = '') {
+  for (const key of keys) {
+    const value = data?.[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return fallback;
+}
+
+function dateOnly(value) {
+  if (!value) return '';
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? String(value).slice(0, 10) : parsed.toISOString().slice(0, 10);
+}
+
+function getPool() {
+  if (!process.env.BELOW_TRADE_DATABASE_URL) {
+    throw new Error('BELOW_TRADE_DATABASE_URL_NOT_CONFIGURED');
+  }
+  if (!pool) {
+    const connectionUrl = new URL(process.env.BELOW_TRADE_DATABASE_URL);
+    connectionUrl.searchParams.delete('sslmode');
+    pool = new Pool({
+      connectionString: connectionUrl.toString(),
+      ssl: { rejectUnauthorized: true },
+      max: 3,
+      connectionTimeoutMillis: 7_000,
+      idleTimeoutMillis: 30_000,
+    });
+  }
+  return pool;
+}
+
+function saleCanjeValues(row) {
+  const data = row.data && typeof row.data === 'object' ? row.data : {};
+  const mode = String(row.mode || '').toUpperCase();
+  const operations = firstNumber(data, ['numeroCanjes', 'canjes', 'redemptionCount', 'exchangeCount'], mode.includes('CANJE') ? 1 : 0);
+  const units = firstNumber(data, ['canjesRealizados', 'redemptionUnits', 'exchangeUnits', 'unitsDelivered'], operations);
+  return { operations, units };
+}
+
+function productName(row) {
+  const data = row.data && typeof row.data === 'object' ? row.data : {};
+  const direct = firstText(data, ['product', 'productName', 'productLabel', 'producto', 'sku']);
+  if (direct) return direct;
+  if (Array.isArray(data.products)) {
+    const names = data.products
+      .map((item) => typeof item === 'string' ? item : firstText(item, ['product', 'name', 'label', 'sku']))
+      .filter(Boolean);
+    if (names.length) return names.join(' | ');
+  }
+  return 'Venta registrada';
+}
+
+function blankSalesRow(overrides = {}) {
+  return {
+    codigoVenta: '',
+    fecha: '',
+    promotor: '',
+    rolPromotor: '',
+    cliente: '',
+    mercado: '',
+    region: '',
+    departamento: '',
+    provincia: '',
+    distrito: '',
+    tipo: '',
+    producto: '',
+    unidadesPorMarca: '',
+    montoUnitario: 0,
+    unidadesTotales: 0,
+    peso: 0,
+    ingresoTotal: 0,
+    bonificacion: '',
+    numeroCanjes: 0,
+    comentario: '',
+    stockDegustacionEntregado: 0,
+    degustacionUtilizada: 0,
+    stockDegustacionRestante: 0,
+    canjesEntregados: 0,
+    canjesRealizados: 0,
+    stockCanjesRestante: 0,
+    detalleStockCanjesRestante: '',
+    estado: '',
+    ...overrides,
+  };
+}
+
+export async function loadBelowTradeDashboardData() {
+  const database = getPool();
+  const [salesResult, inventoryResult, closuresResult] = await Promise.all([
+    database.query(`
+      SELECT
+        s.*,
+        m.name AS market_name,
+        m.region,
+        m.department,
+        m.province,
+        m.district,
+        u.name AS promoter_name,
+        u.role AS promoter_role,
+        c.name AS client_name
+      FROM public.sales s
+      LEFT JOIN public.markets m ON m.id = s.market_id
+      LEFT JOIN public.users u ON u.id = s.promoter_id
+      LEFT JOIN public.clients c ON c.id = s.client_id
+      WHERE COALESCE(UPPER(s.status), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
+      ORDER BY s.sale_date, s.id
+    `),
+    database.query(`
+      SELECT
+        i.market_id,
+        i.tasting_stock,
+        i.redemption_stock,
+        i.updated_at,
+        m.name AS market_name,
+        m.region,
+        m.department,
+        m.province,
+        m.district
+      FROM public.inventory i
+      LEFT JOIN public.markets m ON m.id = i.market_id
+      ORDER BY m.name
+    `),
+    database.query(`
+      SELECT market_id, SUM(COALESCE(tasting_used, 0)) AS tasting_used
+      FROM public.session_closures
+      WHERE COALESCE(UPPER(status), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
+      GROUP BY market_id
+    `),
+  ]);
+
+  const canjesUsedByMarket = new Map();
+  const rows = salesResult.rows.map((row) => {
+    const data = row.data && typeof row.data === 'object' ? row.data : {};
+    const { operations, units: canjeUnits } = saleCanjeValues(row);
+    canjesUsedByMarket.set(row.market_id, (canjesUsedByMarket.get(row.market_id) ?? 0) + canjeUnits);
+    const units = numberValue(row.units);
+    const amount = numberValue(row.amount_soles);
+    return blankSalesRow({
+      codigoVenta: String(row.id || ''),
+      fecha: dateOnly(row.sale_date),
+      promotor: row.promoter_name || String(row.promoter_id || 'Sin dato'),
+      rolPromotor: row.promoter_role || firstText(data, ['promoterRole', 'rolPromotor']),
+      cliente: row.client_name || String(row.client_id || 'Sin dato'),
+      mercado: row.market_name || String(row.market_id || 'Sin dato'),
+      region: row.region || '',
+      departamento: row.department || '',
+      provincia: row.province || '',
+      distrito: row.district || '',
+      tipo: String(row.mode || firstText(data, ['type', 'tipo']) || 'VENTA'),
+      producto: productName(row),
+      unidadesPorMarca: firstText(data, ['unitsPerBrand', 'unidadesPorMarca']),
+      montoUnitario: units ? amount / units : 0,
+      unidadesTotales: units,
+      peso: numberValue(row.weight_kg),
+      ingresoTotal: amount,
+      bonificacion: firstText(data, ['bonus', 'bonificacion']),
+      numeroCanjes: operations,
+      comentario: firstText(data, ['comment', 'comentario']),
+      canjesRealizados: canjeUnits,
+      estado: String(row.status || ''),
+    });
+  });
+
+  const tastingUsedByMarket = new Map(
+    closuresResult.rows.map((row) => [row.market_id, numberValue(row.tasting_used)]),
+  );
+
+  const stockRows = inventoryResult.rows.map((row) => {
+    const redemptionStock = row.redemption_stock && typeof row.redemption_stock === 'object'
+      ? row.redemption_stock
+      : {};
+    const canjeRemaining = Object.values(redemptionStock).reduce((total, value) => total + numberValue(value), 0);
+    const canjeUsed = canjesUsedByMarket.get(row.market_id) ?? 0;
+    const tastingRemaining = numberValue(row.tasting_stock);
+    const tastingUsedUnits = tastingUsedByMarket.get(row.market_id) ?? 0;
+    const stockDetail = Object.entries(redemptionStock)
+      .map(([name, value]) => `${name}: ${numberValue(value)}`)
+      .join(' · ');
+    return blankSalesRow({
+      codigoVenta: `inventario-${row.market_id}`,
+      fecha: dateOnly(row.updated_at),
+      mercado: row.market_name || String(row.market_id || 'Sin dato'),
+      region: row.region || '',
+      departamento: row.department || '',
+      provincia: row.province || '',
+      distrito: row.district || '',
+      tipo: 'INVENTARIO',
+      stockDegustacionEntregado: tastingRemaining + tastingUsedUnits,
+      degustacionUtilizada: tastingUsedUnits * DEGUSTATION_CONTACTS_PER_UNIT,
+      stockDegustacionRestante: tastingRemaining,
+      canjesEntregados: canjeRemaining + canjeUsed,
+      canjesRealizados: canjeUsed,
+      stockCanjesRestante: canjeRemaining,
+      detalleStockCanjesRestante: stockDetail,
+      estado: 'SINCRONIZADO',
+    });
+  });
+
+  return {
+    rows,
+    stockRows,
+    source: 'Below Trade Panetones',
+    generatedAt: new Date().toISOString(),
+  };
+}

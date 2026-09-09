@@ -167,6 +167,7 @@ export type PromotoriaData = {
 
 export type DashboardData = {
   rows: SalesRow[];
+  stockRows: SalesRow[];
   metrics: {
     registros: number;
     ingreso: number;
@@ -400,7 +401,7 @@ export function rowHasBrand(row: SalesRow, brand: string) {
   return parseBrandUnits(row).some((item) => item.name === brand);
 }
 
-export function deriveDashboard(rows: SalesRow[]): DashboardData {
+export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows): DashboardData {
   const sorted = [...rows].sort((a, b) => a.fecha.localeCompare(b.fecha));
   const rowsConCanje = rows.filter((row) => row.numeroCanjes > 0);
   const rowsSinCanje = rows.filter((row) => row.numeroCanjes <= 0);
@@ -462,7 +463,7 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     canjes: sum(items, 'numeroCanjes'),
     canjesRealizados: sum(items, 'canjesRealizados'),
   }));
-  const kardex = [...groupBy(rows, 'producto').entries()].map(([name, items]) => ({
+  const kardex = [...groupBy(stockRows, 'producto').entries()].map(([name, items]) => ({
     name,
     canjes: sum(items, 'numeroCanjes'),
     canjesEntregados: sum(items, 'canjesEntregados'),
@@ -478,18 +479,18 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
     canjesEntregados: 0,
     canjesRealizados: 0,
     canjesRestantes: 0,
-    degustacionEntregada: sum(rows, 'stockDegustacionEntregado'),
-    degustacionUtilizada: sum(rows, 'degustacionUtilizada'),
-    degustacionRestante: sum(rows, 'stockDegustacionRestante'),
+    degustacionEntregada: sum(stockRows, 'stockDegustacionEntregado'),
+    degustacionUtilizada: sum(stockRows, 'degustacionUtilizada'),
+    degustacionRestante: sum(stockRows, 'stockDegustacionRestante'),
   }];
   const stock = [
-    { name: 'Degustación', entregado: sum(rows, 'stockDegustacionEntregado'), utilizado: sum(rows, 'degustacionUtilizada'), restante: sum(rows, 'stockDegustacionRestante') },
-    { name: 'Canjes', entregado: sum(rows, 'canjesEntregados'), utilizado: sum(rows, 'canjesRealizados'), restante: sum(rows, 'stockCanjesRestante') },
+    { name: 'Degustación', entregado: sum(stockRows, 'stockDegustacionEntregado'), utilizado: sum(stockRows, 'degustacionUtilizada'), restante: sum(stockRows, 'stockDegustacionRestante') },
+    { name: 'Canjes', entregado: sum(stockRows, 'canjesEntregados'), utilizado: sum(stockRows, 'canjesRealizados'), restante: sum(stockRows, 'stockCanjesRestante') },
   ];
   const stockEntregado = stock.reduce((n, item) => n + item.entregado, 0);
   const stockUtilizado = stock.reduce((n, item) => n + item.utilizado, 0);
   const regionalStockMap = new Map<string, RegionalStockSummary>();
-  rows.forEach((row) => {
+  stockRows.forEach((row) => {
     const region = row.region || 'Sin dato';
     const ciudad = row.provincia || 'Sin dato';
     const key = `${region}|${ciudad}`;
@@ -606,6 +607,7 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
   const promotoria = { monthly: promoterMonthly, weekly: promoterWeekly, daily: promoterDaily, dailyDates, topPromoters, dateRange: { from: dailyStart, to: latestDate } };
   return {
     rows,
+    stockRows,
     metrics: {
       registros: rows.length,
       ingreso: sum(rows, 'ingresoTotal'),
@@ -620,7 +622,7 @@ export function deriveDashboard(rows: SalesRow[]): DashboardData {
       stockEntregado,
       stockUtilizado,
       utilizacion: stockEntregado ? (stockUtilizado / stockEntregado) * 100 : 0,
-      stockCanjes: sum(rows, 'stockCanjesRestante'),
+      stockCanjes: sum(stockRows, 'stockCanjesRestante'),
     },
     timeline,
     brands,
