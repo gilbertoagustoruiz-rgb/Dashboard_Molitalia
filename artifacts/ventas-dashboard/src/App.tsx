@@ -620,8 +620,8 @@ function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }:
     <SectionTitle eyebrow="Gestión de campo" title="Promotoría basada en canjes realizados" aside={<span className="text-[11px] text-muted-foreground">Resultados según los filtros activos</span>} />
     <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
       <CompactMetricCard label="Canjes realizados" value={formatNumber(canjeTotal)} />
-      <CompactMetricCard label="Venta relacionada" value={formatMoney(dashboard.metrics.ingresoConCanje)} />
-      <CompactMetricCard label="Unidades relacionadas" value={formatNumber(dashboard.metrics.unidadesConCanje)} />
+      <CompactMetricCard label="Venta soles" value={formatMoney(dashboard.metrics.ingresoConCanje)} />
+      <CompactMetricCard label="Unidades vendidas" value={formatNumber(dashboard.metrics.unidadesConCanje)} />
       <CompactMetricCard label="Kilos movilizados" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
     </div>
     <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-3">
