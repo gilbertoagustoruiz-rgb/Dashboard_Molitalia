@@ -119,10 +119,10 @@ export async function loadBelowTradeDashboardData() {
         u.role AS promoter_role,
         c.name AS client_name
       FROM public.sales s
-      LEFT JOIN public.markets m ON m.id = s.market_id
-      LEFT JOIN public.users u ON u.id = s.promoter_id
-      LEFT JOIN public.clients c ON c.id = s.client_id
-      WHERE COALESCE(UPPER(s.status), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
+      LEFT JOIN public.markets m ON m.id = COALESCE(NULLIF(s.data->>'marketId', ''), s.market_id)
+      LEFT JOIN public.users u ON u.id = COALESCE(NULLIF(s.data->>'promoterId', ''), s.promoter_id)
+      LEFT JOIN public.clients c ON c.id = COALESCE(NULLIF(s.data->>'clientId', ''), s.client_id)
+      WHERE COALESCE(UPPER(COALESCE(NULLIF(s.data->>'status', ''), s.status)), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
       ORDER BY s.sale_date, s.id
     `),
     database.query(`
@@ -152,35 +152,40 @@ export async function loadBelowTradeDashboardData() {
   const rows = salesResult.rows.map((row) => {
     const data = row.data && typeof row.data === 'object' ? row.data : {};
     const { operations, units: canjeUnits } = saleCanjeValues(row);
-    canjesUsedByMarket.set(row.market_id, (canjesUsedByMarket.get(row.market_id) ?? 0) + canjeUnits);
-    const units = numberValue(row.units);
-    const amount = numberValue(row.amount_soles);
-    const receiptPhoto = row.receipt_photo || firstText(data, ['receiptPhoto', 'fotoBoleta']);
-    const exchangePhoto = row.exchange_photo || firstText(data, ['exchangePhoto', 'fotoCanje']);
+    const marketId = firstText(data, ['marketId']) || String(row.market_id || '');
+    canjesUsedByMarket.set(marketId, (canjesUsedByMarket.get(marketId) ?? 0) + canjeUnits);
+    const units = firstNumber(data, ['units', 'unidadesTotales'], numberValue(row.units));
+    const amount = firstNumber(data, ['amountSoles', 'amount', 'ingresoTotal'], numberValue(row.amount_soles));
+    const weight = firstNumber(data, ['weightKg', 'weight', 'peso'], numberValue(row.weight_kg));
+    const saleDate = firstText(data, ['date', 'saleDate']) || row.sale_date;
+    const promoterId = firstText(data, ['promoterId']) || String(row.promoter_id || '');
+    const clientId = firstText(data, ['clientId']) || String(row.client_id || '');
+    const receiptPhoto = firstText(data, ['receiptPhoto', 'fotoBoleta']) || row.receipt_photo;
+    const exchangePhoto = firstText(data, ['exchangePhoto', 'fotoCanje']) || row.exchange_photo;
     const saleId = encodeURIComponent(String(row.id || ''));
     return blankSalesRow({
       codigoVenta: String(row.id || ''),
-      fecha: dateOnly(row.sale_date),
-      promotor: row.promoter_name || String(row.promoter_id || 'Sin dato'),
+      fecha: dateOnly(saleDate),
+      promotor: row.promoter_name || promoterId || 'Sin dato',
       rolPromotor: row.promoter_role || firstText(data, ['promoterRole', 'rolPromotor']),
-      cliente: row.client_name || String(row.client_id || 'Sin dato'),
-      mercado: row.market_name || String(row.market_id || 'Sin dato'),
+      cliente: row.client_name || clientId || 'Sin dato',
+      mercado: row.market_name || marketId || 'Sin dato',
       region: row.region || '',
       departamento: row.department || '',
       provincia: row.province || '',
       distrito: row.district || '',
-      tipo: String(row.mode || firstText(data, ['type', 'tipo']) || 'VENTA'),
+      tipo: String(firstText(data, ['mode', 'type', 'tipo']) || row.mode || 'VENTA'),
       producto: productName(row),
       unidadesPorMarca: firstText(data, ['unitsPerBrand', 'unidadesPorMarca']),
       montoUnitario: units ? amount / units : 0,
       unidadesTotales: units,
-      peso: numberValue(row.weight_kg),
+      peso: weight,
       ingresoTotal: amount,
       bonificacion: firstText(data, ['bonus', 'bonificacion']),
       numeroCanjes: operations,
       comentario: firstText(data, ['comment', 'comentario']),
       canjesRealizados: canjeUnits,
-      estado: String(row.status || ''),
+      estado: String(firstText(data, ['status', 'estado']) || row.status || ''),
       fotoBoleta: receiptPhoto ? `/api/dashboard/photo/${saleId}?kind=boleta` : '',
       fotoCanje: exchangePhoto ? `/api/dashboard/photo/${saleId}?kind=canje` : '',
     });
