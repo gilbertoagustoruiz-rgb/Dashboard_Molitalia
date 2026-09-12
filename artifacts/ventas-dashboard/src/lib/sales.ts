@@ -63,6 +63,35 @@ export const emptyFilters: FilterState = {
   producto: '',
 };
 
+function salesRowIdentity(row: SalesRow) {
+  return [
+    row.codigoVenta,
+    row.fecha,
+    row.promotor,
+    row.cliente,
+    row.mercado,
+    row.producto,
+    row.unidadesTotales,
+    row.ingresoTotal,
+  ].map((value) => String(value ?? '').trim().toUpperCase()).join('|');
+}
+
+export function mergeSalesRows(historicalRows: SalesRow[], liveRows: SalesRow[]) {
+  const merged = [...historicalRows];
+  const identities = new Set(historicalRows.map(salesRowIdentity));
+  for (const row of liveRows) {
+    const identity = salesRowIdentity(row);
+    if (!identities.has(identity)) {
+      merged.push(row);
+      identities.add(identity);
+    }
+  }
+  return merged.sort((left, right) => {
+    const dateOrder = String(left.fecha).localeCompare(String(right.fecha));
+    return dateOrder || String(left.codigoVenta).localeCompare(String(right.codigoVenta));
+  });
+}
+
 export type CommercialSummary = {
   name: string;
   ingreso: number;
