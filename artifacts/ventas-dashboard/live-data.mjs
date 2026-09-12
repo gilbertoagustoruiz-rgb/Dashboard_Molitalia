@@ -178,6 +178,7 @@ export async function loadBelowTradeDashboardData() {
       comentario: firstText(data, ['comment', 'comentario']),
       canjesRealizados: canjeUnits,
       estado: String(row.status || ''),
+      fotoCanje: row.exchange_photo || firstText(data, ['exchangePhoto', 'fotoCanje']),
     });
   });
 
