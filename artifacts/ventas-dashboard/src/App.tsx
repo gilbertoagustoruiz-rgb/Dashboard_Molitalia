@@ -17,11 +17,45 @@ const dashboardDataApi = `${import.meta.env.BASE_URL}api/dashboard/data`;
 
 type ExportRow = Record<string, unknown>;
 
-function downloadElementExcel(rows: ExportRow[], fileName: string) {
+function downloadElementExcel(rows: ExportRow[], fileName: string, sheetName = 'Datos') {
   const worksheet = XLSX.utils.json_to_sheet(rows.length ? rows : [{ Estado: 'Sin datos para los filtros activos' }]);
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Datos');
+  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
   XLSX.writeFile(workbook, `${fileName}.xlsx`, { compression: true });
+}
+
+function salesExportRows(rows: SalesRow[]): ExportRow[] {
+  return rows.map((row) => ({
+    'Código de venta': row.codigoVenta,
+    Fecha: row.fecha,
+    Promotor: row.promotor,
+    'Rol del promotor': row.rolPromotor,
+    Cliente: row.cliente,
+    Mercado: row.mercado,
+    Región: row.region,
+    Departamento: row.departamento,
+    Provincia: row.provincia,
+    Distrito: row.distrito,
+    Tipo: row.tipo,
+    Producto: row.producto,
+    'Unidades por marca': row.unidadesPorMarca,
+    'Monto unitario (S/)': row.montoUnitario,
+    'Unidades vendidas': row.unidadesTotales,
+    'Peso (kg)': row.peso,
+    'Venta soles': row.ingresoTotal,
+    Bonificación: row.bonificacion,
+    'Número de canjes': row.numeroCanjes,
+    Comentario: row.comentario,
+    'Stock degustación entregado': row.stockDegustacionEntregado,
+    'Degustación utilizada': row.degustacionUtilizada,
+    'Stock degustación restante': row.stockDegustacionRestante,
+    'Canjes entregados': row.canjesEntregados,
+    'Canjes realizados': row.canjesRealizados,
+    'Stock canjes restante': row.stockCanjesRestante,
+    'Detalle stock canjes restante': row.detalleStockCanjesRestante,
+    Estado: row.estado,
+    'Foto del canje': row.fotoCanje ?? '',
+  }));
 }
 
 function printElementAsPdf(targetId: string) {
@@ -270,6 +304,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
           <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-sidebar-primary">Fuente activa</p>
           <p className="mt-2 truncate text-xs font-medium text-sidebar-foreground">{fileName}</p>
           <p className="mt-1 text-[11px] leading-relaxed text-sidebar-foreground/55">Datos procesados localmente en tu navegador.</p>
+           <button type="button" onClick={() => downloadElementExcel(salesExportRows(rows), 'ventas-completas', 'Ventas')} disabled={!rows.length} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary px-3 py-2 text-xs font-bold text-sidebar-primary-foreground transition-colors hover:bg-sidebar-primary/90 disabled:cursor-not-allowed disabled:opacity-50" title="Descargar toda la información usada para crear el reporte"><FileSpreadsheet className="h-3.5 w-3.5" /> Descargar Ventas</button>
           {isAdmin && <button onClick={() => fileInputRef.current?.click()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-sidebar-border px-3 py-2 text-xs font-semibold transition-colors hover:bg-sidebar"><Upload className="h-3.5 w-3.5" /> Reemplazar base</button>}
         </div>
         <button type="button" onClick={onExit} className="mt-4 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><LogOut className="h-4 w-4" /> Salir</button>
