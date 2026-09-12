@@ -31,6 +31,7 @@ export type SalesRow = {
   stockCanjesRestante: number;
   detalleStockCanjesRestante: string;
   estado: string;
+  fotoCanje?: string;
 };
 
 export type FilterState = {
@@ -125,6 +126,7 @@ export type TrendTableRow = {
   totalCanjes: number;
   semanaAnterior: number;
   variacionSemanal: number | null;
+  fotos: string[];
 };
 
 export type RegionalStockSummary = {
@@ -246,6 +248,7 @@ const headerAliases: Record<keyof SalesRow, string[]> = {
   stockCanjesRestante: ['stock canjes restante'],
   detalleStockCanjesRestante: ['detalle stock canjes restante'],
   estado: ['estado'],
+  fotoCanje: ['foto canje', 'foto del canje', 'foto canje realizado'],
 };
 
 function cleanKey(value: unknown) {
@@ -525,11 +528,17 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     });
   };
   const weeklyLocationMap = new Map<string, number>();
+  const weeklyPhotoMap = new Map<string, string[]>();
   rows.forEach((row) => {
     const week = weekStart(row.fecha);
     if (!week) return;
     const key = `${week}|${row.region || 'Sin dato'}|${row.provincia || 'Sin dato'}|${row.mercado || 'Sin dato'}`;
     weeklyLocationMap.set(key, (weeklyLocationMap.get(key) ?? 0) + row.canjesRealizados);
+    if ((row.canjesRealizados > 0 || row.numeroCanjes > 0) && row.fotoCanje?.trim()) {
+      const photos = weeklyPhotoMap.get(key) ?? [];
+      if (!photos.includes(row.fotoCanje.trim())) photos.push(row.fotoCanje.trim());
+      weeklyPhotoMap.set(key, photos);
+    }
   });
   const trendsTable = [...weeklyLocationMap.entries()].map(([key, totalCanjes]) => {
     const [week, region, ciudad, mercado] = key.split('|');
@@ -544,6 +553,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
       totalCanjes,
       semanaAnterior,
       variacionSemanal: semanaAnterior ? ((totalCanjes - semanaAnterior) / semanaAnterior) * 100 : null,
+      fotos: weeklyPhotoMap.get(key) ?? [],
       week,
     };
   }).sort((left, right) => right.week.localeCompare(left.week) || left.region.localeCompare(right.region) || left.ciudad.localeCompare(right.ciudad)).map(({ week: _week, ...row }) => row);
