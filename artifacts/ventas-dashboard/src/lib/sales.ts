@@ -147,7 +147,11 @@ export type PromoterMonthlyRow = {
   promotor: string;
   mes: string;
   venta: number;
+  ventaConCanje: number;
+  ventaSinCanje: number;
   unidades: number;
+  unidadesConCanje: number;
+  unidadesSinCanje: number;
   kilos: number;
 };
 
@@ -588,7 +592,20 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     const separator = key.lastIndexOf('|');
     const promotor = key.slice(0, separator);
     const month = key.slice(separator + 1);
-    return { promotor, mes: periodLabel(month, 'monthly'), venta: sum(items, 'ingresoTotal'), unidades: sum(items, 'unidadesTotales'), kilos: sum(items, 'peso'), month };
+    const itemsConCanje = items.filter((row) => row.numeroCanjes > 0);
+    const itemsSinCanje = items.filter((row) => row.numeroCanjes <= 0);
+    return {
+      promotor,
+      mes: periodLabel(month, 'monthly'),
+      venta: sum(items, 'ingresoTotal'),
+      ventaConCanje: sum(itemsConCanje, 'ingresoTotal'),
+      ventaSinCanje: sum(itemsSinCanje, 'ingresoTotal'),
+      unidades: sum(items, 'unidadesTotales'),
+      unidadesConCanje: sum(itemsConCanje, 'unidadesTotales'),
+      unidadesSinCanje: sum(itemsSinCanje, 'unidadesTotales'),
+      kilos: sum(items, 'peso'),
+      month,
+    };
   }).sort((left, right) => right.month.localeCompare(left.month) || left.promotor.localeCompare(right.promotor)).map(({ month: _month, ...row }) => row);
   const latestDate = [...new Set(rows.map((row) => row.fecha).filter(Boolean))].sort().at(-1) ?? '';
   const latestWeek = latestDate ? weekStart(latestDate) : '';

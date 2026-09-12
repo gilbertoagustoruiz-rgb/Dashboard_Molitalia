@@ -658,11 +658,11 @@ function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }:
     return grouped;
   }, new Map<string, number>()).entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, canjes]) => ({ date, canjes }));
   return <section className="mt-4">
-    <SectionTitle eyebrow="Gestión de campo" title="Promotoría basada en canjes realizados" aside={<span className="text-[11px] text-muted-foreground">Resultados según los filtros activos</span>} />
+    <SectionTitle eyebrow="Gestión de campo" title="Promotoría y ventas con/sin canje" aside={<span className="text-[11px] text-muted-foreground">Resultados según los filtros activos</span>} />
     <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
       <CompactMetricCard label="Canjes realizados" value={formatNumber(canjeTotal)} />
-      <CompactMetricCard label="Venta soles" value={formatMoney(dashboard.metrics.ingresoConCanje)} />
-      <CompactMetricCard label="Unidades vendidas" value={formatNumber(dashboard.metrics.unidadesConCanje)} />
+      <CompactMetricCard label="Venta soles" value={formatMoney(dashboard.metrics.ingreso)} detail={<span>Con canje: {formatMoney(dashboard.metrics.ingresoConCanje)} · Sin canje: {formatMoney(dashboard.metrics.ingresoSinCanje)}</span>} />
+      <CompactMetricCard label="Unidades vendidas" value={formatNumber(dashboard.metrics.unidades)} detail={<span>Con canje: {formatNumber(dashboard.metrics.unidadesConCanje)} · Sin canje: {formatNumber(dashboard.metrics.unidadesSinCanje)}</span>} />
       <CompactMetricCard label="Kilos movilizados" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
     </div>
     <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-3">
@@ -710,13 +710,13 @@ function PromoterMonthlyTable({ data }: { data: PromotoriaData['monthly'] }) {
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="promotoria-mensual">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Detalle mensual de cada promotor</h3>
-      <p className="mt-1 text-[11px] text-muted-foreground">Venta en soles, unidades vendidas y kilos movilizados</p></div>
+       <p className="mt-1 text-[11px] text-muted-foreground">Ventas con y sin canje, unidades vendidas y kilos movilizados</p></div>
       <ElementExportActions targetId="promotoria-mensual" fileName="promotores-mensual" rows={data} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
-      <table className="w-full min-w-[720px] text-left text-[11px]">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Promotor</th><th className="px-4 py-2.5">Mes</th><th className="px-4 py-2.5 text-right">Venta en soles</th><th className="px-4 py-2.5 text-right">Unidades</th><th className="px-4 py-2.5 text-right">Kilos</th></tr></thead>
-        <tbody className="divide-y divide-border/40">{data.map((item, index) => <tr key={`${item.promotor}-${item.mes}-${index}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.promotor}</td><td className="px-4 py-2.5 capitalize">{item.mes}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatMoney(item.venta)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.kilos, 1)}</td></tr>)}</tbody>
+       <table className="w-full min-w-[1080px] text-left text-[11px]">
+         <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Promotor</th><th className="px-4 py-2.5">Mes</th><th className="px-4 py-2.5 text-right">Venta con canje</th><th className="px-4 py-2.5 text-right">Venta sin canje</th><th className="px-4 py-2.5 text-right">Venta total</th><th className="px-4 py-2.5 text-right">Unidades con canje</th><th className="px-4 py-2.5 text-right">Unidades sin canje</th><th className="px-4 py-2.5 text-right">Unidades totales</th><th className="px-4 py-2.5 text-right">Kilos</th></tr></thead>
+         <tbody className="divide-y divide-border/40">{data.map((item, index) => <tr key={`${item.promotor}-${item.mes}-${index}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.promotor}</td><td className="px-4 py-2.5 capitalize">{item.mes}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatMoney(item.ventaConCanje)}</td><td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ventaSinCanje)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatMoney(item.venta)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidadesConCanje)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidadesSinCanje)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.kilos, 1)}</td></tr>)}</tbody>
       </table>
     </div>
   </article>;
