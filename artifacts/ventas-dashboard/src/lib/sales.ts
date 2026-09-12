@@ -387,7 +387,7 @@ function normalizeMechanicText(value: string) {
 }
 
 function mechanicQuantity(value: string, product: 'AVENA' | 'SPAGUETTI' | 'MANDIL') {
-  const variants = product === 'SPAGUETTI' ? 'SPAG(?:H)?ETTIS?' : product === 'MANDIL' ? 'MANDILES?' : 'AVENAS?';
+  const variants = product === 'SPAGUETTI' ? 'SPAG(?:H|U)?ETTIS?' : product === 'MANDIL' ? 'MANDILES?' : 'AVENAS?';
   const match = value.match(new RegExp(`(\\d+)\\s*(?:UN(?:IDAD(?:ES)?)?\\s*)?${variants}`));
   return match ? Number(match[1]) : 0;
 }
