@@ -178,7 +178,8 @@ async function handleDashboardPhoto(request, response, pathname) {
   }
   try {
     const saleId = decodeURIComponent(encodedSaleId);
-    const source = await loadBelowTradePhoto(saleId);
+    const photoKind = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`).searchParams.get('kind') === 'boleta' ? 'boleta' : 'canje';
+    const source = await loadBelowTradePhoto(saleId, photoKind);
     if (!/^https:\/\//i.test(source)) {
       sendJson(response, 404, { error: 'Foto no encontrada.' });
       return;

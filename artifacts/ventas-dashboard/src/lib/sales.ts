@@ -31,6 +31,7 @@ export type SalesRow = {
   stockCanjesRestante: number;
   detalleStockCanjesRestante: string;
   estado: string;
+  fotoBoleta?: string;
   fotoCanje?: string;
 };
 
@@ -126,7 +127,12 @@ export type TrendTableRow = {
   totalCanjes: number;
   semanaAnterior: number;
   variacionSemanal: number | null;
-  fotos: string[];
+  fotos: TrendPhoto[];
+};
+
+export type TrendPhoto = {
+  url: string;
+  label: 'Boleta' | 'Canje';
 };
 
 export type RegionalStockSummary = {
@@ -248,6 +254,7 @@ const headerAliases: Record<keyof SalesRow, string[]> = {
   stockCanjesRestante: ['stock canjes restante'],
   detalleStockCanjesRestante: ['detalle stock canjes restante'],
   estado: ['estado'],
+  fotoBoleta: ['foto boleta', 'foto de boleta', 'boleta'],
   fotoCanje: ['foto canje', 'foto del canje', 'foto canje realizado'],
 };
 
@@ -528,16 +535,23 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     });
   };
   const weeklyLocationMap = new Map<string, number>();
-  const weeklyPhotoMap = new Map<string, string[]>();
+  const weeklyPhotoMap = new Map<string, TrendPhoto[]>();
   rows.forEach((row) => {
     const week = weekStart(row.fecha);
     if (!week) return;
     const key = `${week}|${row.region || 'Sin dato'}|${row.provincia || 'Sin dato'}|${row.mercado || 'Sin dato'}`;
     weeklyLocationMap.set(key, (weeklyLocationMap.get(key) ?? 0) + row.canjesRealizados);
-    if ((row.canjesRealizados > 0 || row.numeroCanjes > 0) && row.fotoCanje?.trim()) {
+    if (row.canjesRealizados > 0 || row.numeroCanjes > 0) {
       const photos = weeklyPhotoMap.get(key) ?? [];
-      if (!photos.includes(row.fotoCanje.trim())) photos.push(row.fotoCanje.trim());
-      weeklyPhotoMap.set(key, photos);
+      const addPhoto = (url: string | undefined, label: TrendPhoto['label']) => {
+        const cleanUrl = url?.trim();
+        if (cleanUrl && !photos.some((photo) => photo.url === cleanUrl && photo.label === label)) {
+          photos.push({ url: cleanUrl, label });
+        }
+      };
+      addPhoto(row.fotoBoleta, 'Boleta');
+      addPhoto(row.fotoCanje, 'Canje');
+      if (photos.length) weeklyPhotoMap.set(key, photos);
     }
   });
   const trendsTable = [...weeklyLocationMap.entries()].map(([key, totalCanjes]) => {

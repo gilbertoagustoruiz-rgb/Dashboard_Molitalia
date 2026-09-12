@@ -155,7 +155,9 @@ export async function loadBelowTradeDashboardData() {
     canjesUsedByMarket.set(row.market_id, (canjesUsedByMarket.get(row.market_id) ?? 0) + canjeUnits);
     const units = numberValue(row.units);
     const amount = numberValue(row.amount_soles);
+    const receiptPhoto = row.receipt_photo || firstText(data, ['receiptPhoto', 'fotoBoleta']);
     const exchangePhoto = row.exchange_photo || firstText(data, ['exchangePhoto', 'fotoCanje']);
+    const saleId = encodeURIComponent(String(row.id || ''));
     return blankSalesRow({
       codigoVenta: String(row.id || ''),
       fecha: dateOnly(row.sale_date),
@@ -179,7 +181,8 @@ export async function loadBelowTradeDashboardData() {
       comentario: firstText(data, ['comment', 'comentario']),
       canjesRealizados: canjeUnits,
       estado: String(row.status || ''),
-      fotoCanje: exchangePhoto ? `/api/dashboard/photo/${encodeURIComponent(String(row.id || ''))}` : '',
+      fotoBoleta: receiptPhoto ? `/api/dashboard/photo/${saleId}?kind=boleta` : '',
+      fotoCanje: exchangePhoto ? `/api/dashboard/photo/${saleId}?kind=canje` : '',
     });
   });
 
@@ -226,14 +229,18 @@ export async function loadBelowTradeDashboardData() {
   };
 }
 
-export async function loadBelowTradePhoto(saleId) {
+export async function loadBelowTradePhoto(saleId, kind = 'canje') {
   const database = getPool();
   const result = await database.query(`
-    SELECT exchange_photo, data->>'exchangePhoto' AS data_exchange_photo
+    SELECT exchange_photo, receipt_photo,
+      data->>'exchangePhoto' AS data_exchange_photo,
+      data->>'receiptPhoto' AS data_receipt_photo
     FROM public.sales
     WHERE id = $1
     LIMIT 1
   `, [String(saleId)]);
   const row = result.rows[0];
-  return row?.exchange_photo || row?.data_exchange_photo || '';
+  return kind === 'boleta'
+    ? row?.receipt_photo || row?.data_receipt_photo || ''
+    : row?.exchange_photo || row?.data_exchange_photo || '';
 }

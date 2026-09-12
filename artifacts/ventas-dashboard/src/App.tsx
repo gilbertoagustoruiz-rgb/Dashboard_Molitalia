@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent,
 import * as XLSX from 'xlsx';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendTableRow } from '@/lib/sales';
+import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -54,6 +54,7 @@ function salesExportRows(rows: SalesRow[]): ExportRow[] {
     'Stock canjes restante': row.stockCanjesRestante,
     'Detalle stock canjes restante': row.detalleStockCanjesRestante,
     Estado: row.estado,
+    'Foto de boleta': row.fotoBoleta ?? '',
     'Foto del canje': row.fotoCanje ?? '',
   }));
 }
@@ -607,7 +608,7 @@ function TrendSelect({ label, value, options, allLabel, onChange }: { label: str
 }
 
 function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
-  const exportRows = data.map(({ fotos, ...item }) => ({ ...item, 'Fotos de canjes': fotos.join(' | ') }));
+  const exportRows = data.map(({ fotos, ...item }) => ({ ...item, 'Fotos de canjes': fotos.map((photo) => `${photo.label}: ${photo.url}`).join(' | ') }));
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="tendencias-comparativo">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Comparativo semanal de canjes</h3>
@@ -623,19 +624,24 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
   </article>;
 }
 
-function CanjePhotoCell({ photos }: { photos: string[] }) {
+function CanjePhotoCell({ photos }: { photos: TrendPhoto[] }) {
   const [failedPhotos, setFailedPhotos] = useState<Record<string, boolean>>({});
-  const validPhotos = photos.filter((photo) => photo.trim() && !failedPhotos[photo]).slice(0, 4);
-  const resolvePhoto = (photo: string) => photo.startsWith('/api/dashboard/photo/')
-    ? `${import.meta.env.BASE_URL.replace(/\/$/, '')}${photo}`
-    : photo;
-  if (!validPhotos.length) {
+  const resolvePhoto = (photo: TrendPhoto) => photo.url.startsWith('/api/dashboard/photo/')
+    ? `${import.meta.env.BASE_URL.replace(/\/$/, '')}${photo.url}`
+    : photo.url;
+  const visiblePhotos = (['Boleta', 'Canje'] as const).map((label) => photos.find((photo) => photo.label === label && !failedPhotos[photo.url]));
+  if (!visiblePhotos.some(Boolean)) {
     return <span className="text-[10px] text-muted-foreground">Sin foto</span>;
   }
   return <div className="flex min-h-10 items-center justify-center gap-1.5">
-    {validPhotos.map((photo, index) => <a key={`${photo}-${index}`} href={resolvePhoto(photo)} target="_blank" rel="noreferrer" title="Abrir foto del canje" className="block shrink-0 overflow-hidden rounded-md border border-border bg-muted shadow-sm transition-transform hover:scale-105">
-      <img src={resolvePhoto(photo)} alt={`Foto del canje ${index + 1}`} className="h-10 w-10 object-cover" loading="lazy" onError={() => setFailedPhotos((current) => ({ ...current, [photo]: true }))} />
-    </a>)}
+    {visiblePhotos.map((photo, index) => photo
+      ? <a key={`${photo.label}-${photo.url}`} href={resolvePhoto(photo)} target="_blank" rel="noreferrer" title={`Abrir foto de ${photo.label.toLowerCase()}`} className="block shrink-0 overflow-hidden rounded-md border border-border bg-muted shadow-sm transition-transform hover:scale-105">
+        <div className="relative">
+          <img src={resolvePhoto(photo)} alt={`Foto de ${photo.label.toLowerCase()}`} className="h-10 w-10 object-cover" loading="lazy" onError={() => setFailedPhotos((current) => ({ ...current, [photo.url]: true }))} />
+          <span className="absolute inset-x-0 bottom-0 bg-foreground/75 px-0.5 py-0.5 text-center text-[7px] font-bold uppercase leading-none text-background">{photo.label}</span>
+        </div>
+      </a>
+      : <span key={`missing-${index}`} className="flex h-10 w-10 flex-col items-center justify-center rounded-md border border-dashed border-border bg-secondary/35 text-[7px] font-bold uppercase leading-tight text-muted-foreground"><span>{index === 0 ? 'Boleta' : 'Canje'}</span><span>sin foto</span></span>)}
   </div>;
 }
 
