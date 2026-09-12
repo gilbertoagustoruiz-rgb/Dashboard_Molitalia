@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent,
 import * as XLSX from 'xlsx';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, mergeSalesRows, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { parseWorkbook, deriveDashboard, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -164,7 +164,6 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   const fileInputRef = useRef<HTMLInputElement>(null);
   const loadVersion = useRef(0);
   const liveDatabaseEnabled = useRef(true);
-  const historicalRows = useRef<SalesRow[]>([]);
 
   const loadBuffer = async (buffer: ArrayBuffer, name: string) => {
     setLoading(true);
@@ -172,7 +171,6 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
     try {
       const parsed = parseWorkbook(buffer);
       if (!parsed.length) throw new Error('La hoja no contiene unidades vendidas después de sus encabezados.');
-      historicalRows.current = [];
       setRows(parsed);
       setStockRows([]);
       setFileName(name);
@@ -196,7 +194,6 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       .then((buffer) => {
         const parsed = parseWorkbook(buffer);
         if (!parsed.length) throw new Error('La hoja no contiene unidades vendidas después de sus encabezados.');
-        historicalRows.current = parsed;
         if (!cancelled && initialLoadVersion === loadVersion.current) {
           setRows(parsed);
           setStockRows([]);
@@ -221,12 +218,10 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
         const payload = await response.json() as { rows?: SalesRow[]; stockRows?: SalesRow[]; source?: string };
         if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows)) throw new Error('La base conectada devolvió un formato inválido.');
         if (cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return true;
-        const fallbackRows = initial ? await loadExcelFallback() : historicalRows.current;
-        if (cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return true;
         setError('');
-        setRows(mergeSalesRows(fallbackRows, payload.rows));
+        setRows(payload.rows);
         setStockRows(payload.stockRows);
-        setFileName(fallbackRows.length ? 'Below Trade Panetones + histórico Excel' : (payload.source || 'Below Trade Panetones'));
+        setFileName(payload.source || 'Below Trade Panetones');
         if (initial) {
           setFilters(emptyFilters);
           setActiveView('resumen');
