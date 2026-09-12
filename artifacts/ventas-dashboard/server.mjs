@@ -3,13 +3,14 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadBelowTradeDashboardData } from './live-data.mjs';
+import { loadBelowTradeDashboardData, loadBelowTradePhoto } from './live-data.mjs';
 
 const appDir = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT);
 const basePath = `/${String(process.env.BASE_PATH || '/').replace(/^\/+|\/+$/g, '')}`.replace(/^\/$/, '');
 const apiPrefix = `${basePath}/api/analyst`;
 const dashboardDataPath = `${basePath}/api/dashboard/data`;
+const dashboardPhotoPrefix = `${basePath}/api/dashboard/photo/`;
 const isProduction = process.env.NODE_ENV === 'production';
 const sessionCookie = 'below_trade_analyst';
 const sessionLifetimeSeconds = 8 * 60 * 60;
@@ -161,6 +162,45 @@ async function handleDashboardData(request, response) {
   }
 }
 
+async function handleDashboardPhoto(request, response, pathname) {
+  if (!isSameOrigin(request)) {
+    sendJson(response, 403, { error: 'Solicitud no permitida.' });
+    return;
+  }
+  if (request.method !== 'GET') {
+    sendJson(response, 405, { error: 'Método no permitido.' });
+    return;
+  }
+  const encodedSaleId = pathname.slice(dashboardPhotoPrefix.length);
+  if (!encodedSaleId) {
+    sendJson(response, 404, { error: 'Foto no encontrada.' });
+    return;
+  }
+  try {
+    const saleId = decodeURIComponent(encodedSaleId);
+    const source = await loadBelowTradePhoto(saleId);
+    if (!/^https:\/\//i.test(source)) {
+      sendJson(response, 404, { error: 'Foto no encontrada.' });
+      return;
+    }
+    const imageResponse = await fetch(source, { redirect: 'follow' });
+    const contentType = imageResponse.headers.get('content-type') || '';
+    if (!imageResponse.ok || !/^image\//i.test(contentType)) {
+      sendJson(response, 502, { error: 'No se pudo cargar la foto del canje.' });
+      return;
+    }
+    const image = Buffer.from(await imageResponse.arrayBuffer());
+    response.writeHead(200, {
+      'Content-Type': contentType.split(';')[0],
+      'Content-Length': image.length,
+      'Cache-Control': 'private, max-age=60',
+    });
+    response.end(image);
+  } catch {
+    sendJson(response, 502, { error: 'No se pudo cargar la foto del canje.' });
+  }
+}
+
 function applySecurityHeaders(response) {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('X-Frame-Options', 'SAMEORIGIN');
@@ -176,6 +216,11 @@ server.on('request', async (request, response) => {
 
   if (pathname === dashboardDataPath) {
     await handleDashboardData(request, response);
+    return;
+  }
+
+  if (pathname.startsWith(dashboardPhotoPrefix)) {
+    await handleDashboardPhoto(request, response, pathname);
     return;
   }
 

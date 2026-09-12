@@ -155,6 +155,7 @@ export async function loadBelowTradeDashboardData() {
     canjesUsedByMarket.set(row.market_id, (canjesUsedByMarket.get(row.market_id) ?? 0) + canjeUnits);
     const units = numberValue(row.units);
     const amount = numberValue(row.amount_soles);
+    const exchangePhoto = row.exchange_photo || firstText(data, ['exchangePhoto', 'fotoCanje']);
     return blankSalesRow({
       codigoVenta: String(row.id || ''),
       fecha: dateOnly(row.sale_date),
@@ -178,7 +179,7 @@ export async function loadBelowTradeDashboardData() {
       comentario: firstText(data, ['comment', 'comentario']),
       canjesRealizados: canjeUnits,
       estado: String(row.status || ''),
-      fotoCanje: row.exchange_photo || firstText(data, ['exchangePhoto', 'fotoCanje']),
+      fotoCanje: exchangePhoto ? `/api/dashboard/photo/${encodeURIComponent(String(row.id || ''))}` : '',
     });
   });
 
@@ -223,4 +224,16 @@ export async function loadBelowTradeDashboardData() {
     source: 'Below Trade Panetones',
     generatedAt: new Date().toISOString(),
   };
+}
+
+export async function loadBelowTradePhoto(saleId) {
+  const database = getPool();
+  const result = await database.query(`
+    SELECT exchange_photo, data->>'exchangePhoto' AS data_exchange_photo
+    FROM public.sales
+    WHERE id = $1
+    LIMIT 1
+  `, [String(saleId)]);
+  const row = result.rows[0];
+  return row?.exchange_photo || row?.data_exchange_photo || '';
 }

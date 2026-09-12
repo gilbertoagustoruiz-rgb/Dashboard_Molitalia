@@ -591,12 +591,15 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
 function CanjePhotoCell({ photos }: { photos: string[] }) {
   const [failedPhotos, setFailedPhotos] = useState<Record<string, boolean>>({});
   const validPhotos = photos.filter((photo) => photo.trim() && !failedPhotos[photo]).slice(0, 4);
+  const resolvePhoto = (photo: string) => photo.startsWith('/api/dashboard/photo/')
+    ? `${import.meta.env.BASE_URL.replace(/\/$/, '')}${photo}`
+    : photo;
   if (!validPhotos.length) {
     return <span className="text-[10px] text-muted-foreground">Sin foto</span>;
   }
   return <div className="flex min-h-10 items-center justify-center gap-1.5">
-    {validPhotos.map((photo, index) => <a key={`${photo}-${index}`} href={photo} target="_blank" rel="noreferrer" title="Abrir foto del canje" className="block shrink-0 overflow-hidden rounded-md border border-border bg-muted shadow-sm transition-transform hover:scale-105">
-      <img src={photo} alt={`Foto del canje ${index + 1}`} className="h-10 w-10 object-cover" loading="lazy" onError={() => setFailedPhotos((current) => ({ ...current, [photo]: true }))} />
+    {validPhotos.map((photo, index) => <a key={`${photo}-${index}`} href={resolvePhoto(photo)} target="_blank" rel="noreferrer" title="Abrir foto del canje" className="block shrink-0 overflow-hidden rounded-md border border-border bg-muted shadow-sm transition-transform hover:scale-105">
+      <img src={resolvePhoto(photo)} alt={`Foto del canje ${index + 1}`} className="h-10 w-10 object-cover" loading="lazy" onError={() => setFailedPhotos((current) => ({ ...current, [photo]: true }))} />
     </a>)}
   </div>;
 }
