@@ -246,6 +246,6 @@ export async function loadBelowTradePhoto(saleId, kind = 'canje') {
   `, [String(saleId)]);
   const row = result.rows[0];
   return kind === 'boleta'
-    ? row?.receipt_photo || row?.data_receipt_photo || ''
-    : row?.exchange_photo || row?.data_exchange_photo || '';
+    ? row?.data_receipt_photo || row?.receipt_photo || ''
+    : row?.data_exchange_photo || row?.exchange_photo || '';
 }

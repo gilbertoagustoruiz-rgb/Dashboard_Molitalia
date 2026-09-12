@@ -119,11 +119,15 @@ export type TrendChartPoint = {
 };
 
 export type TrendTableRow = {
+  codigoVenta: string;
+  fecha: string;
   mes: string;
   region: string;
   semana: string;
   ciudad: string;
   mercado: string;
+  promotor: string;
+  cliente: string;
   totalCanjes: number;
   semanaAnterior: number;
   variacionSemanal: number | null;
@@ -539,42 +543,47 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     });
   };
   const weeklyLocationMap = new Map<string, number>();
-  const weeklyPhotoMap = new Map<string, TrendPhoto[]>();
   rows.forEach((row) => {
     const week = weekStart(row.fecha);
     if (!week) return;
     const key = `${week}|${row.region || 'Sin dato'}|${row.provincia || 'Sin dato'}|${row.mercado || 'Sin dato'}`;
-    weeklyLocationMap.set(key, (weeklyLocationMap.get(key) ?? 0) + row.canjesRealizados);
-    if (row.canjesRealizados > 0 || row.numeroCanjes > 0) {
-      const photos = weeklyPhotoMap.get(key) ?? [];
-      const addPhoto = (url: string | undefined, label: TrendPhoto['label']) => {
-        const cleanUrl = url?.trim();
-        if (cleanUrl && !photos.some((photo) => photo.url === cleanUrl && photo.label === label)) {
-          photos.push({ url: cleanUrl, label });
-        }
-      };
-      addPhoto(row.fotoBoleta, 'Boleta');
-      addPhoto(row.fotoCanje, 'Canje');
-      if (photos.length) weeklyPhotoMap.set(key, photos);
-    }
+    const canjes = row.canjesRealizados || row.numeroCanjes;
+    if (canjes > 0) weeklyLocationMap.set(key, (weeklyLocationMap.get(key) ?? 0) + canjes);
   });
-  const trendsTable = [...weeklyLocationMap.entries()].map(([key, totalCanjes]) => {
-    const [week, region, ciudad, mercado] = key.split('|');
-    const previousKey = `${addDays(week, -7)}|${region}|${ciudad}|${mercado}`;
-    const semanaAnterior = weeklyLocationMap.get(previousKey) ?? 0;
-    return {
-      mes: periodLabel(monthKey(week), 'monthly'),
-      region,
-      semana: periodLabel(week, 'weekly'),
-      ciudad,
-      mercado,
-      totalCanjes,
-      semanaAnterior,
-      variacionSemanal: semanaAnterior ? ((totalCanjes - semanaAnterior) / semanaAnterior) * 100 : null,
-      fotos: weeklyPhotoMap.get(key) ?? [],
-      week,
-    };
-  }).sort((left, right) => right.week.localeCompare(left.week) || left.region.localeCompare(right.region) || left.ciudad.localeCompare(right.ciudad)).map(({ week: _week, ...row }) => row);
+  const trendsTable = rows
+    .filter((row) => row.canjesRealizados > 0 || row.numeroCanjes > 0)
+    .map((row) => {
+      const week = weekStart(row.fecha);
+      const region = row.region || 'Sin dato';
+      const ciudad = row.provincia || 'Sin dato';
+      const mercado = row.mercado || 'Sin dato';
+      const key = `${week}|${region}|${ciudad}|${mercado}`;
+      const totalCanjes = row.canjesRealizados || row.numeroCanjes;
+      const previousKey = `${addDays(week, -7)}|${region}|${ciudad}|${mercado}`;
+      const semanaAnterior = weeklyLocationMap.get(previousKey) ?? 0;
+      const fotos = [
+        row.fotoBoleta?.trim() ? { url: row.fotoBoleta.trim(), label: 'Boleta' as const } : null,
+        row.fotoCanje?.trim() ? { url: row.fotoCanje.trim(), label: 'Canje' as const } : null,
+      ].filter((photo): photo is TrendPhoto => Boolean(photo));
+      return {
+        codigoVenta: row.codigoVenta,
+        fecha: row.fecha,
+        mes: periodLabel(monthKey(week), 'monthly'),
+        region,
+        semana: periodLabel(week, 'weekly'),
+        ciudad,
+        mercado,
+        promotor: row.promotor || 'Sin dato',
+        cliente: row.cliente || 'Sin dato',
+        totalCanjes,
+        semanaAnterior,
+        variacionSemanal: semanaAnterior ? ((totalCanjes - semanaAnterior) / semanaAnterior) * 100 : null,
+        fotos,
+        week,
+      };
+    })
+    .sort((left, right) => right.week.localeCompare(left.week) || right.fecha.localeCompare(left.fecha) || left.codigoVenta.localeCompare(right.codigoVenta))
+    .map(({ week: _week, ...row }) => row);
   const trends = {
     daily: buildTrend('daily'),
     weekly: buildTrend('weekly'),

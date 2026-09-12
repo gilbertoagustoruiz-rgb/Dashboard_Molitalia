@@ -625,17 +625,17 @@ function TrendSelect({ label, value, options, allLabel, onChange }: { label: str
 }
 
 function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
-  const exportRows = data.map(({ fotos, ...item }) => ({ ...item, 'Fotos de canjes': fotos.map((photo) => `${photo.label}: ${photo.url}`).join(' | ') }));
+  const exportRows = data.map(({ fotos, ...item }) => ({ ...item, 'Fotos de canjes': fotos.map((photo) => `${photo.label}: ${photo.url}`).join(' | ') || 'Sin foto' }));
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="tendencias-comparativo">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Comparativo semanal de canjes</h3>
-       <p className="mt-1 text-[11px] text-muted-foreground">Canjes entregados por región, ciudad y mercado frente a la semana anterior</p></div>
+        <p className="mt-1 text-[11px] text-muted-foreground">Una fila por venta con canje, sus fotos y comparación frente a la semana anterior</p></div>
        <ElementExportActions targetId="tendencias-comparativo" fileName="comparativo-semanal-canjes" rows={exportRows} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
-       <table className="w-full min-w-[1200px] text-left text-[11px]">
-         <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="w-[132px] px-4 py-2.5">Nombre de mes</th><th className="w-[92px] px-4 py-2.5">Región</th><th className="w-[126px] px-4 py-2.5">Semana</th><th className="w-[112px] px-4 py-2.5">Ciudad</th><th className="w-[132px] px-4 py-2.5">Mercado</th><th className="w-[168px] px-4 py-2.5 text-center">Fotos de boleta y canje</th><th className="w-[142px] px-4 py-2.5 text-right">Canjes entregados</th><th className="w-[122px] px-4 py-2.5 text-right">Semana anterior</th><th className="w-[122px] px-4 py-2.5 text-right">Variación semanal</th></tr></thead>
-         <tbody className="divide-y divide-border/40">{data.map((item, index) => <tr key={`${item.region}-${item.ciudad}-${item.mercado}-${item.semana}-${index}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold capitalize">{item.mes}</td><td className="px-4 py-2.5">{item.region}</td><td className="px-4 py-2.5 whitespace-nowrap">{item.semana}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.semanaAnterior)}</td><td className={`px-4 py-2.5 text-right font-data font-bold ${item.variacionSemanal === null ? 'text-muted-foreground' : item.variacionSemanal >= 0 ? 'text-primary' : 'text-destructive'}`}>{item.variacionSemanal === null ? '—' : `${item.variacionSemanal > 0 ? '+' : ''}${formatNumber(item.variacionSemanal, 1)}%`}</td></tr>)}</tbody>
+       <table className="w-full min-w-[1320px] text-left text-[11px]">
+         <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="w-[116px] px-4 py-2.5">Fecha</th><th className="w-[126px] px-4 py-2.5">Semana</th><th className="w-[86px] px-4 py-2.5 text-right">Canjes</th><th className="w-[170px] px-4 py-2.5 text-center">Fotos</th><th className="w-[132px] px-4 py-2.5">Código venta</th><th className="w-[112px] px-4 py-2.5">Región</th><th className="w-[112px] px-4 py-2.5">Ciudad</th><th className="w-[132px] px-4 py-2.5">Mercado</th><th className="w-[190px] px-4 py-2.5">Promotor</th><th className="w-[190px] px-4 py-2.5">Cliente</th><th className="w-[112px] px-4 py-2.5 text-right">Semana anterior</th><th className="w-[122px] px-4 py-2.5 text-right">Variación</th></tr></thead>
+         <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.codigoVenta}-${item.fecha}`} className="transition-colors hover:bg-primary/[0.035]"><td className="whitespace-nowrap px-4 py-2.5 font-semibold">{item.fecha}</td><td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td><td className="px-4 py-2.5 font-data text-[10px]">{item.codigoVenta}</td><td className="px-4 py-2.5">{item.region}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="max-w-[190px] truncate px-4 py-2.5" title={item.promotor}>{item.promotor}</td><td className="max-w-[190px] truncate px-4 py-2.5" title={item.cliente}>{item.cliente}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.semanaAnterior)}</td><td className={`px-4 py-2.5 text-right font-data font-bold ${item.variacionSemanal === null ? 'text-muted-foreground' : item.variacionSemanal >= 0 ? 'text-primary' : 'text-destructive'}`}>{item.variacionSemanal === null ? '—' : `${item.variacionSemanal > 0 ? '+' : ''}${formatNumber(item.variacionSemanal, 1)}%`}</td></tr>)}</tbody>
       </table>
     </div>
   </article>;
@@ -650,15 +650,15 @@ function CanjePhotoCell({ photos }: { photos: TrendPhoto[] }) {
   if (!visiblePhotos.some(Boolean)) {
     return <span className="text-[10px] text-muted-foreground">Sin foto</span>;
   }
-  return <div className="flex min-h-10 items-center justify-center gap-1.5">
+  return <div className="flex min-h-14 items-center justify-center gap-2">
     {visiblePhotos.map((photo, index) => photo
       ? <a key={`${photo.label}-${photo.url}`} href={resolvePhoto(photo)} target="_blank" rel="noreferrer" title={`Abrir foto de ${photo.label.toLowerCase()}`} className="block shrink-0 overflow-hidden rounded-md border border-border bg-muted shadow-sm transition-transform hover:scale-105">
         <div className="relative">
-          <img src={resolvePhoto(photo)} alt={`Foto de ${photo.label.toLowerCase()}`} className="h-10 w-10 object-cover" loading="lazy" onError={() => setFailedPhotos((current) => ({ ...current, [photo.url]: true }))} />
-          <span className="absolute inset-x-0 bottom-0 bg-foreground/75 px-0.5 py-0.5 text-center text-[7px] font-bold uppercase leading-none text-background">{photo.label}</span>
+           <img src={resolvePhoto(photo)} alt={`Foto de ${photo.label.toLowerCase()}`} className="h-14 w-14 object-cover" loading="lazy" onError={() => setFailedPhotos((current) => ({ ...current, [photo.url]: true }))} />
+           <span className="absolute inset-x-0 bottom-0 bg-foreground/75 px-0.5 py-1 text-center text-[8px] font-bold uppercase leading-none text-background">{photo.label}</span>
         </div>
       </a>
-      : <span key={`missing-${index}`} className="flex h-10 w-10 flex-col items-center justify-center rounded-md border border-dashed border-border bg-secondary/35 text-[7px] font-bold uppercase leading-tight text-muted-foreground"><span>{index === 0 ? 'Boleta' : 'Canje'}</span><span>sin foto</span></span>)}
+       : <span key={`missing-${index}`} className="flex h-14 w-14 flex-col items-center justify-center rounded-md border border-dashed border-border bg-secondary/35 text-[7px] font-bold uppercase leading-tight text-muted-foreground"><span>{index === 0 ? 'Boleta' : 'Canje'}</span><span>sin foto</span></span>)}
   </div>;
 }
 

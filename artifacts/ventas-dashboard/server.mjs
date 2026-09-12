@@ -184,15 +184,26 @@ async function handleDashboardPhoto(request, response, pathname) {
       sendJson(response, 404, { error: 'Foto no encontrada.' });
       return;
     }
-    const imageResponse = await fetch(source, { redirect: 'follow' });
-    const contentType = imageResponse.headers.get('content-type') || '';
-    if (!imageResponse.ok || !/^image\//i.test(contentType)) {
-      sendJson(response, 502, { error: 'No se pudo cargar la foto del canje.' });
+    let imageResponse;
+    let image;
+    let contentType = '';
+    for (const candidate of photoCandidates(source)) {
+      const candidateResponse = await fetch(candidate, { redirect: 'follow' });
+      if (!candidateResponse.ok) continue;
+      const candidateImage = Buffer.from(await candidateResponse.arrayBuffer());
+      const candidateType = imageContentType(candidateResponse.headers.get('content-type') || '', candidateImage);
+      if (!candidateType) continue;
+      imageResponse = candidateResponse;
+      image = candidateImage;
+      contentType = candidateType;
+      break;
+    }
+    if (!imageResponse || !image) {
+      sendJson(response, 502, { error: 'La referencia no contiene una imagen de Drive disponible.' });
       return;
     }
-    const image = Buffer.from(await imageResponse.arrayBuffer());
     response.writeHead(200, {
-      'Content-Type': contentType.split(';')[0],
+      'Content-Type': contentType,
       'Content-Length': image.length,
       'Cache-Control': 'private, max-age=60',
     });
@@ -206,6 +217,34 @@ function applySecurityHeaders(response) {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('X-Frame-Options', 'SAMEORIGIN');
   response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+}
+
+function imageContentType(contentType, image) {
+  if (/^image\//i.test(contentType)) return contentType.split(';')[0];
+  if (image.length >= 3 && image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff) return 'image/jpeg';
+  if (image.length >= 8 && image.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (image.length >= 6 && (image.subarray(0, 6).toString('ascii') === 'GIF87a' || image.subarray(0, 6).toString('ascii') === 'GIF89a')) return 'image/gif';
+  if (image.length >= 12 && image.subarray(0, 4).toString('ascii') === 'RIFF' && image.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  return '';
+}
+
+function photoCandidates(source) {
+  try {
+    const parsed = new URL(source);
+    if (parsed.hostname === 'drive.google.com' || parsed.hostname.endsWith('.googleusercontent.com')) {
+      const fileId = parsed.searchParams.get('id') || parsed.pathname.match(/\/d\/([^/]+)/)?.[1];
+      if (fileId) {
+        return [
+          `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download`,
+          `https://drive.google.com/uc?id=${encodeURIComponent(fileId)}&export=download`,
+          source,
+        ];
+      }
+    }
+  } catch {
+    return [source];
+  }
+  return [source];
 }
 
 const server = createServer();
