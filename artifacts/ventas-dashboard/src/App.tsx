@@ -398,7 +398,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
     <div className="mt-4 grid grid-cols-1 gap-2 border-t border-border/70 pt-3 lg:grid-cols-3">
       <SummaryPanel title="Ventas por región" subtitle="Venta en soles y unidades por región" data={dashboard.regions} metric="ingreso" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} money />
       <SummaryPanel title="Ventas por ciudad" subtitle="Venta en soles y unidades por ciudad" data={dashboard.cities} metric="ingreso" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} money />
-      <SummaryPanel title="Canjes por región" subtitle="Unidades de canje entregadas por región" data={locationData('region', 'canjesRealizados')} metric="unidades" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} />
+      <SummaryPanel title="Canjes por región" subtitle="Canjes entregados por región" data={locationData('region', 'canjesRealizados')} metric="unidades" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} />
       <SummaryPanel title="Ventas por mercado" subtitle="Venta en soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money />
       <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
       <SummaryPanel title="Contactos de degustación por región" subtitle="Número de contactos por región" data={locationData('region', 'degustacionUtilizada')} metric="unidades" color="#d5a638" onSelect={(name) => applyChartFilter('region', name)} valueLabel="Número de contactos de degustación" />
@@ -525,7 +525,7 @@ function TrendsView({ rows, onSelectPeriod }: { rows: SalesRow[]; onSelectPeriod
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Evolución comercial</p>
              <h3 className="mt-1 font-display text-xl font-bold">Tendencias por mecánicas promocionales</h3>
-             <p className="mt-1 text-[11px] text-muted-foreground">Compara clientes y unidades de canje entregadas; los filtros permiten segmentar por mecánica, región, ciudad y mercado.</p>
+             <p className="mt-1 text-[11px] text-muted-foreground">Compara clientes y canjes entregados; los filtros permiten segmentar por mecánica, región, ciudad y mercado.</p>
           </div>
            <div className="flex flex-col items-end gap-2">
           <ElementExportActions targetId="tendencias-grafico" fileName={`tendencia-${granularity}`} rows={chartData.map(({ markets: _markets, ...item }) => item)} />
@@ -574,13 +574,13 @@ function TrendSelect({ label, value, options, allLabel, onChange }: { label: str
 function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="tendencias-comparativo">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
-      <div><h3 className="font-display font-bold">Comparativo semanal de unidades de canje</h3>
-       <p className="mt-1 text-[11px] text-muted-foreground">Unidades de canje entregadas por región, ciudad y mercado frente a la semana anterior</p></div>
+      <div><h3 className="font-display font-bold">Comparativo semanal de canjes</h3>
+       <p className="mt-1 text-[11px] text-muted-foreground">Canjes entregados por región, ciudad y mercado frente a la semana anterior</p></div>
       <ElementExportActions targetId="tendencias-comparativo" fileName="comparativo-semanal-canjes" rows={data} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
        <table className="w-full min-w-[1040px] text-left text-[11px]">
-         <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Nombre de mes</th><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Semana</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5 text-right">Unidades de canje entregadas</th><th className="px-4 py-2.5 text-right">Semana anterior</th><th className="px-4 py-2.5 text-right">Variación semanal</th></tr></thead>
+         <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Nombre de mes</th><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Semana</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5 text-right">Canjes entregados</th><th className="px-4 py-2.5 text-right">Semana anterior</th><th className="px-4 py-2.5 text-right">Variación semanal</th></tr></thead>
          <tbody className="divide-y divide-border/40">{data.map((item, index) => <tr key={`${item.region}-${item.ciudad}-${item.mercado}-${item.semana}-${index}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold capitalize">{item.mes}</td><td className="px-4 py-2.5">{item.region}</td><td className="px-4 py-2.5 whitespace-nowrap">{item.semana}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.semanaAnterior)}</td><td className={`px-4 py-2.5 text-right font-data font-bold ${item.variacionSemanal === null ? 'text-muted-foreground' : item.variacionSemanal >= 0 ? 'text-primary' : 'text-destructive'}`}>{item.variacionSemanal === null ? '—' : `${item.variacionSemanal > 0 ? '+' : ''}${formatNumber(item.variacionSemanal, 1)}%`}</td></tr>)}</tbody>
       </table>
     </div>
@@ -620,18 +620,18 @@ function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }:
 }
 
 function PromotoriaDimensionChart({ title, data, onSelect }: { title: string; data: { name: string; canjes: number }[]; onSelect: (name: string) => void }) {
-  return <article className="panel h-full rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">{title}</h3><div className="h-[220px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 24, right: 12, left: 0, bottom: 24 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 9 }} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="canjes" name="Unidades de canje entregadas" fill="#6fcfc2" radius={[5, 5, 0, 0]} cursor="pointer"><LabelList dataKey="canjes" position="top" style={{ fontSize: 9 }} /></Bar></BarChart></ResponsiveContainer></div></article>;
+  return <article className="panel h-full rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">{title}</h3><div className="h-[220px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 24, right: 12, left: 0, bottom: 24 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 9 }} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Bar dataKey="canjes" name="Canjes entregados" fill="#6fcfc2" radius={[5, 5, 0, 0]} cursor="pointer"><LabelList dataKey="canjes" position="top" style={{ fontSize: 9 }} /></Bar></BarChart></ResponsiveContainer></div></article>;
 }
 
 function PromotoriaEvolutionChart({ data, onSelect }: { data: { date: string; canjes: number }[]; onSelect: (date: string) => void }) {
-  return <article className="panel mt-4 rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">Evolución de canjes realizados</h3><p className="mt-1 text-[11px] text-muted-foreground">Seguimiento diario antes de las tablas de detalle</p><div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><LineChart data={data} margin={{ top: 24, right: 16, left: 0, bottom: 12 }} onClick={(event: any) => { const date = event?.activePayload?.[0]?.payload?.date; if (date) onSelect(date); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="date" tick={{ fontSize: 9 }} minTickGap={28} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Line dataKey="canjes" name="Unidades de canje entregadas" stroke="#4968a0" strokeWidth={3} dot={{ r: 3, cursor: 'pointer' }} activeDot={{ r: 5, cursor: 'pointer' }}><LabelList dataKey="canjes" position="top" style={{ fontSize: 8 }} /></Line></LineChart></ResponsiveContainer></div></article>;
+  return <article className="panel mt-4 rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">Evolución de canjes realizados</h3><p className="mt-1 text-[11px] text-muted-foreground">Seguimiento diario antes de las tablas de detalle</p><div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><LineChart data={data} margin={{ top: 24, right: 16, left: 0, bottom: 12 }} onClick={(event: any) => { const date = event?.activePayload?.[0]?.payload?.date; if (date) onSelect(date); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="date" tick={{ fontSize: 9 }} minTickGap={28} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} /><Line dataKey="canjes" name="Canjes entregados" stroke="#4968a0" strokeWidth={3} dot={{ r: 3, cursor: 'pointer' }} activeDot={{ r: 5, cursor: 'pointer' }}><LabelList dataKey="canjes" position="top" style={{ fontSize: 8 }} /></Line></LineChart></ResponsiveContainer></div></article>;
 }
 
 function TopPromotersChart({ data, onSelect }: { data: PromotoriaData['topPromoters']; onSelect: (name: string) => void }) {
   return <article className="panel h-full overflow-hidden rounded-xl" data-export-id="promotoria-top-promotores">
     <div className="p-3 pb-0 sm:p-4 sm:pb-0">
-       <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">Top 10 impulsadoras por unidades entregadas</h3>
-      <p className="mt-1 text-[11px] text-muted-foreground">Promotores con mayor cantidad de unidades de canje entregadas</p></div>
+       <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">Top 10 impulsadoras por canjes entregados</h3>
+      <p className="mt-1 text-[11px] text-muted-foreground">Promotores con mayor cantidad de canjes entregados</p></div>
       <ElementExportActions targetId="promotoria-top-promotores" fileName="top-promotores-canjes" rows={data} /></div>
       <div className="h-[220px] w-full">
         <ResponsiveContainer width="100%" height="100%">
@@ -640,7 +640,7 @@ function TopPromotersChart({ data, onSelect }: { data: PromotoriaData['topPromot
             <XAxis type="number" axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
             <YAxis type="category" dataKey="promotor" axisLine={false} tickLine={false} width={105} tick={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} />
             <Tooltip content={<ChartTooltip />} />
-            <Bar dataKey="canjes" name="Unidades de canje entregadas" fill="#6fcfc2" radius={[0, 6, 6, 0]} maxBarSize={38} cursor="pointer"><LabelList dataKey="canjes" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} /></Bar>
+            <Bar dataKey="canjes" name="Canjes entregados" fill="#6fcfc2" radius={[0, 6, 6, 0]} maxBarSize={38} cursor="pointer"><LabelList dataKey="canjes" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} /></Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -670,7 +670,7 @@ function PromoterWeeklyTable({ data }: { data: PromotoriaData['weekly'] }) {
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="promotoria-semanal">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Detalle semanal por promotor</h3>
-      <p className="mt-1 text-[11px] text-muted-foreground">Unidades de canje entregadas y tendencia lineal de las tres últimas semanas</p></div>
+       <p className="mt-1 text-[11px] text-muted-foreground">Canjes entregados y tendencia lineal de las tres últimas semanas</p></div>
       <ElementExportActions targetId="promotoria-semanal" fileName="promotores-semanal" rows={exportRows} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
@@ -692,10 +692,10 @@ function PromoterMiniTrend({ data }: { data: PromotoriaData['weekly'][number]['w
     const y = height - padding - item.canjes / maximum * (height - padding * 2);
     return { ...item, x, y };
   });
-  return <svg viewBox={`0 0 ${width} ${height}`} className="mx-auto h-11 w-40" role="img" aria-label="Tendencia de unidades de canje entregadas durante las últimas tres semanas">
+  return <svg viewBox={`0 0 ${width} ${height}`} className="mx-auto h-11 w-40" role="img" aria-label="Tendencia de canjes entregados durante las últimas tres semanas">
     <line x1={padding} y1={height - padding} x2={width - padding} y2={height - padding} stroke="hsl(var(--border))" strokeWidth="1" />
     <polyline points={points.map((point) => `${point.x},${point.y}`).join(' ')} fill="none" stroke="#4968a0" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-    {points.map((point) => <circle key={point.key} cx={point.x} cy={point.y} r="4" fill="#6fcfc2" stroke="#4968a0" strokeWidth="1.5"><title>{`${point.label}: ${formatNumber(point.canjes)} unidades de canje entregadas`}</title></circle>)}
+    {points.map((point) => <circle key={point.key} cx={point.x} cy={point.y} r="4" fill="#6fcfc2" stroke="#4968a0" strokeWidth="1.5"><title>{`${point.label}: ${formatNumber(point.canjes)} canjes entregados`}</title></circle>)}
   </svg>;
 }
 
@@ -705,7 +705,7 @@ function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="promotoria-diario">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Resumen diario por promotor</h3>
-      <p className="mt-1 text-[11px] text-muted-foreground">Unidades de canje entregadas por día, ciudad, categoría y vendedor · {dateRange.from || 'sin fecha'} — {dateRange.to || 'sin fecha'}</p></div>
+       <p className="mt-1 text-[11px] text-muted-foreground">Canjes entregados por día, ciudad, categoría y vendedor · {dateRange.from || 'sin fecha'} — {dateRange.to || 'sin fecha'}</p></div>
       <ElementExportActions targetId="promotoria-diario" fileName="promotores-diario" rows={exportRows} />
     </div>
     <div className="scrollbar-thin max-h-[620px] overflow-auto">
@@ -726,7 +726,7 @@ function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['
           {dates.map((date) => {
             const canjes = item.canjesPorFecha[date.date] ?? 0;
             const intensity = canjes / maximum;
-            return <td key={date.date} title={`${date.date}: ${formatNumber(canjes)} unidades de canje entregadas`} className="border-b border-r border-border/50 px-1 py-2 text-center font-data font-bold text-foreground" style={{ backgroundColor: canjes ? `hsl(102 45% ${Math.round(94 - intensity * 48)}%)` : 'hsl(var(--card))' }}>{formatNumber(canjes)}</td>;
+             return <td key={date.date} title={`${date.date}: ${formatNumber(canjes)} canjes entregados`} className="border-b border-r border-border/50 px-1 py-2 text-center font-data font-bold text-foreground" style={{ backgroundColor: canjes ? `hsl(102 45% ${Math.round(94 - intensity * 48)}%)` : 'hsl(var(--card))' }}>{formatNumber(canjes)}</td>;
           })}
           <td className="sticky right-0 z-10 border-b border-l border-border/50 bg-card px-3 py-2 text-right font-data font-bold group-hover:bg-secondary">{formatNumber(item.totalCanjes)}</td>
         </tr>)}</tbody>
@@ -1008,10 +1008,10 @@ function KardexProductTable({ data, kind, onSelect }: { data: KardexRow[]; kind:
     used: canjes ? item.canjesRealizados : item.degustacionUtilizada,
     remaining: canjes ? item.canjesRestantes : item.degustacionRestante,
   }));
-  const exportRows = rows.map((item) => ({ Producto: item.name, 'Stock asignado': item.assigned, [canjes ? 'Unidades de canje entregadas' : 'Número de contactos de degustación']: item.used, 'Stock restante': item.remaining, 'Porcentaje de uso': item.assigned ? (canjes ? item.used : item.used / 30) / item.assigned * 100 : 0 }));
+  const exportRows = rows.map((item) => ({ Producto: item.name, 'Stock asignado': item.assigned, [canjes ? 'Canjes entregados' : 'Número de contactos de degustación']: item.used, 'Stock restante': item.remaining, 'Porcentaje de uso': item.assigned ? (canjes ? item.used : item.used / 30) / item.assigned * 100 : 0 }));
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id={`kardex-tabla-${kind}`}>
-    <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Detalle por producto</h3><p className="mt-1 text-[11px] text-muted-foreground">{canjes ? 'Stock y unidades de canje entregadas' : 'Stock y número de contactos de degustación'}</p></div><ElementExportActions targetId={`kardex-tabla-${kind}`} fileName={`kardex-${kind}-productos`} rows={exportRows} /></div>
-    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[720px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Producto</th><th className="px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">{canjes ? 'Unidades entregadas' : 'Número de contactos'}</th><th className="px-4 py-2.5 text-right">Stock restante</th><th className="px-4 py-2.5 text-right">% uso</th></tr></thead><tbody className="divide-y divide-border/40">{rows.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.assigned)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.used)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.remaining)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.assigned ? (canjes ? item.used : item.used / 30) / item.assigned * 100 : 0, 1)}%</td></tr>)}</tbody></table></div>
+    <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Detalle por producto</h3><p className="mt-1 text-[11px] text-muted-foreground">{canjes ? 'Stock y canjes entregados' : 'Stock y número de contactos de degustación'}</p></div><ElementExportActions targetId={`kardex-tabla-${kind}`} fileName={`kardex-${kind}-productos`} rows={exportRows} /></div>
+    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[720px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Producto</th><th className="px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">{canjes ? 'Canjes entregados' : 'Número de contactos'}</th><th className="px-4 py-2.5 text-right">Stock restante</th><th className="px-4 py-2.5 text-right">% uso</th></tr></thead><tbody className="divide-y divide-border/40">{rows.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.assigned)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.used)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.remaining)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.assigned ? (canjes ? item.used : item.used / 30) / item.assigned * 100 : 0, 1)}%</td></tr>)}</tbody></table></div>
   </article>;
 }
 
@@ -1031,10 +1031,10 @@ function RegionalStockByKindTable({ rows, kind }: { rows: SalesRow[]; kind: 'can
   });
   const data = [...grouped.values()].sort((a, b) => b.assigned - a.assigned);
   const totals = data.reduce((sum, item) => ({ assigned: sum.assigned + item.assigned, used: sum.used + item.used, remaining: sum.remaining + item.remaining }), { assigned: 0, used: 0, remaining: 0 });
-  const exportRows = data.map((item) => ({ Región: item.region, Ciudad: item.ciudad, Mercado: item.mercado, 'Stock asignado': item.assigned, [canjes ? 'Unidades entregadas' : 'Número de contactos de degustación']: item.used, 'Stock restante': item.remaining }));
+  const exportRows = data.map((item) => ({ Región: item.region, Ciudad: item.ciudad, Mercado: item.mercado, 'Stock asignado': item.assigned, [canjes ? 'Canjes entregados' : 'Número de contactos de degustación']: item.used, 'Stock restante': item.remaining }));
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id={`kardex-territorial-${kind}`}>
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Detalle por región, ciudad y mercado</h3><p className="mt-1 text-[11px] text-muted-foreground">{canjes ? 'Distribución territorial del stock para canje' : 'Distribución territorial del stock para degustación'}</p></div><ElementExportActions targetId={`kardex-territorial-${kind}`} fileName={`kardex-${kind}-territorial`} rows={exportRows} /></div>
-    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[760px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">{canjes ? 'Unidades entregadas' : 'Número de contactos'}</th><th className="px-4 py-2.5 text-right">Stock restante</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.region}-${item.ciudad}-${item.mercado}`}><td className="px-4 py-2.5 font-semibold">{item.region}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.assigned)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.used)}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.remaining)}</td></tr>)}</tbody><tfoot className="border-t border-border bg-secondary/35"><tr><td colSpan={3} className="px-4 py-2.5 font-bold">Total general</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.assigned)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.used)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.remaining)}</td></tr></tfoot></table></div>
+    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[760px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">{canjes ? 'Canjes entregados' : 'Número de contactos'}</th><th className="px-4 py-2.5 text-right">Stock restante</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.region}-${item.ciudad}-${item.mercado}`}><td className="px-4 py-2.5 font-semibold">{item.region}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.assigned)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.used)}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.remaining)}</td></tr>)}</tbody><tfoot className="border-t border-border bg-secondary/35"><tr><td colSpan={3} className="px-4 py-2.5 font-bold">Total general</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.assigned)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.used)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.remaining)}</td></tr></tfoot></table></div>
   </article>;
 }
 
