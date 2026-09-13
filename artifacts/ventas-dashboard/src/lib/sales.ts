@@ -82,6 +82,8 @@ export type MarketDetailSummary = CommercialSummary & {
 export type MechanicsSummary = CommercialSummary & {
   canjes: number;
   canjesRealizados: number;
+  brandUnits: Record<string, number>;
+  brandCanjes: Record<string, number>;
 };
 
 const MECHANIC_CATALOG = [
@@ -170,6 +172,8 @@ export type PromoterDailyRow = {
   categoria: string;
   canjesPorFecha: Record<string, number>;
   totalCanjes: number;
+  solesPorFecha: Record<string, number>;
+  totalSoles: number;
 };
 
 export type PromotoriaData = {
@@ -473,14 +477,30 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     const mechanic = getMechanicName(row);
     if (mechanic) mechanicGroups.get(mechanic)?.push(row);
   });
-  const mechanics = [...mechanicGroups.entries()].map(([name, items]) => ({
-    name,
-    ingreso: sum(items, 'ingresoTotal'),
-    unidades: sum(items, 'unidadesTotales'),
-    registros: items.length,
-    canjes: sum(items, 'numeroCanjes'),
-    canjesRealizados: sum(items, 'canjesRealizados'),
-  }));
+  const mechanics = [...mechanicGroups.entries()].map(([name, items]) => {
+    const brandUnits: Record<string, number> = {};
+    const brandCanjes: Record<string, number> = {};
+    items.forEach((row) => {
+      const allocations = parseBrandUnits(row);
+      allocations.forEach(({ name: brand, units }) => {
+        brandUnits[brand] = (brandUnits[brand] ?? 0) + units;
+      });
+      if (allocations.length === 1 && allocations[0]?.name) {
+        const brand = allocations[0].name;
+        brandCanjes[brand] = (brandCanjes[brand] ?? 0) + row.numeroCanjes;
+      }
+    });
+    return {
+      name,
+      ingreso: sum(items, 'ingresoTotal'),
+      unidades: sum(items, 'unidadesTotales'),
+      registros: items.length,
+      canjes: sum(items, 'numeroCanjes'),
+      canjesRealizados: sum(items, 'canjesRealizados'),
+      brandUnits,
+      brandCanjes,
+    };
+  });
   const kardex = [...groupBy(stockRows, 'producto').entries()].map(([name, items]) => ({
     name,
     canjes: sum(items, 'numeroCanjes'),
@@ -638,9 +658,11 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     const ciudad = row.provincia || 'Sin dato';
     const categoria = row.rolPromotor || 'Sin dato';
     const key = `${ciudad}|${categoria}|${promotor}`;
-    const current = dailyPromoterMap.get(key) ?? { promotor, ciudad, categoria, canjesPorFecha: {}, totalCanjes: 0 };
+    const current = dailyPromoterMap.get(key) ?? { promotor, ciudad, categoria, canjesPorFecha: {}, totalCanjes: 0, solesPorFecha: {}, totalSoles: 0 };
     current.canjesPorFecha[row.fecha] = (current.canjesPorFecha[row.fecha] ?? 0) + row.canjesRealizados;
     current.totalCanjes += row.canjesRealizados;
+    current.solesPorFecha[row.fecha] = (current.solesPorFecha[row.fecha] ?? 0) + row.ingresoTotal;
+    current.totalSoles += row.ingresoTotal;
     dailyPromoterMap.set(key, current);
   });
   const recentDates = latestDate ? Array.from({ length: 30 }, (_, index) => addDays(latestDate, index - 29)) : [];
