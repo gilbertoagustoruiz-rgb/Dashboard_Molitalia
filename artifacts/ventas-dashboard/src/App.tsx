@@ -867,7 +867,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
     <div className="mt-8 border-t border-border/70 pt-4">
       <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2">
         <MarketCanjeTable data={data} onSelect={onSelect} />
-        <MechanicsDetailTable data={dashboard.types} />
+         <MechanicsDetailTable data={dashboard.types} brands={dashboard.brands} totalUnits={dashboard.metrics.unidades} />
       </div>
     </div>
   </section>;
@@ -912,10 +912,29 @@ function MechanicsChartOnly({ data, onSelect }: { data: MechanicsSummary[]; onSe
   </article>;
 }
 
-function MechanicsDetailTable({ data }: { data: MechanicsSummary[] }) {
+function MechanicsDetailTable({ data, brands, totalUnits }: { data: MechanicsSummary[]; brands: CommercialSummary[]; totalUnits: number }) {
+  const normalize = (value: string) => value.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  const unitsForBrand = (aliases: string[]) => {
+    const targets = aliases.map(normalize);
+    const match = brands.find((item) => {
+      const name = normalize(item.name);
+      return targets.some((target) => name === target || name.includes(target) || target.includes(name));
+    });
+    return match?.unidades ?? 0;
+  };
+  const totals = [
+    { name: 'Total Todino', unidades: unitsForBrand(['TODINO', 'TODINNO']) },
+    { name: 'Total Costa', unidades: unitsForBrand(['COSTA']) },
+    { name: 'Total Pascualino', unidades: unitsForBrand(['PASCUALINO', 'PASQUALINO']) },
+    { name: 'Total Und Paneton', unidades: totalUnits },
+  ];
+  const exportRows = [
+    ...data.map(({ registros: _registros, ...item }) => item),
+    ...totals.map((item) => ({ Mecánica: item.name, 'Canjes registrados': '', 'Canjes entregados': '', 'Unidades vendidas': item.unidades })),
+  ];
   return <article className="panel h-full overflow-hidden rounded-xl" data-export-id="mercado-tabla-mecanicas">
-    <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Tabla detallada por mecánica</h3><p className="mt-1 text-[11px] text-muted-foreground">Canjes registrados y entregados por mecánica</p></div><ElementExportActions targetId="mercado-tabla-mecanicas" fileName="detalle-mecanicas" rows={data.map(({ registros: _registros, ...item }) => item)} /></div>
-    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[640px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Mecánica</th><th className="px-4 py-2.5 text-right">Canjes registrados</th><th className="px-4 py-2.5 text-right">Canjes entregados</th><th className="px-4 py-2.5 text-right">Unidades vendidas</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name}><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td></tr>)}</tbody></table></div>
+    <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Tabla detallada por mecánica</h3><p className="mt-1 text-[11px] text-muted-foreground">Canjes registrados y entregados por mecánica, con totales por marca y unidades de panetón</p></div><ElementExportActions targetId="mercado-tabla-mecanicas" fileName="detalle-mecanicas" rows={exportRows} /></div>
+    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[640px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Mecánica / total</th><th className="px-4 py-2.5 text-right">Canjes registrados</th><th className="px-4 py-2.5 text-right">Canjes entregados</th><th className="px-4 py-2.5 text-right">Unidades vendidas</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name}><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td></tr>)}<tr className="border-t-2 border-primary/20 bg-primary/[0.04]"><td colSpan={4} className="px-4 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-primary">Totales por marca y volumen</td></tr>{totals.map((item) => <tr key={item.name} className="bg-primary/[0.025]"><td className="px-4 py-2.5 pl-7 font-bold">{item.name}</td><td className="px-4 py-2.5 text-right font-data text-muted-foreground">—</td><td className="px-4 py-2.5 text-right font-data text-muted-foreground">—</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(item.unidades)}</td></tr>)}</tbody></table></div>
   </article>;
 }
 
