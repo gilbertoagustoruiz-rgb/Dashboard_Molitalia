@@ -928,13 +928,41 @@ function MechanicsDetailTable({ data, brands, totalUnits }: { data: MechanicsSum
     { name: 'Total Pascualino', unidades: unitsForBrand(['PASCUALINO', 'PASQUALINO']) },
     { name: 'Total Und Paneton', unidades: totalUnits },
   ];
+  const totalMechanicCanjes = data.reduce((sum, item) => sum + item.canjes, 0);
+  const totalMechanicCanjesRealizados = data.reduce((sum, item) => sum + item.canjesRealizados, 0);
   const exportRows = [
-    ...data.map(({ registros: _registros, ...item }) => item),
-    ...totals.map((item) => ({ Mecánica: item.name, 'Canjes registrados': '', 'Canjes entregados': '', 'Unidades vendidas': item.unidades })),
+    ...data.map(({ registros: _registros, ...item }) => ({
+      Mecánica: item.name,
+      'Canjes registrados': item.canjes,
+      'Canjes entregados': item.canjesRealizados,
+      'Unidades vendidas': item.unidades,
+      'Total Todino - Canjes': '',
+      'Total Todino - Unidades': '',
+      'Total Costa - Canjes': '',
+      'Total Costa - Unidades': '',
+      'Total Pascualino - Canjes': '',
+      'Total Pascualino - Unidades': '',
+      'Total Und Paneton - Canjes': '',
+      'Total Und Paneton - Unidades': '',
+    })),
+    {
+      Mecánica: 'Totales por marca y volumen',
+      'Canjes registrados': totalMechanicCanjes,
+      'Canjes entregados': totalMechanicCanjesRealizados,
+      'Unidades vendidas': totalUnits,
+      'Total Todino - Canjes': '',
+      'Total Todino - Unidades': totals[0].unidades,
+      'Total Costa - Canjes': '',
+      'Total Costa - Unidades': totals[1].unidades,
+      'Total Pascualino - Canjes': '',
+      'Total Pascualino - Unidades': totals[2].unidades,
+      'Total Und Paneton - Canjes': '',
+      'Total Und Paneton - Unidades': totals[3].unidades,
+    },
   ];
   return <article className="panel h-full overflow-hidden rounded-xl" data-export-id="mercado-tabla-mecanicas">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Tabla detallada por mecánica</h3><p className="mt-1 text-[11px] text-muted-foreground">Canjes registrados y entregados por mecánica, con totales por marca y unidades de panetón</p></div><ElementExportActions targetId="mercado-tabla-mecanicas" fileName="detalle-mecanicas" rows={exportRows} /></div>
-    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[640px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Mecánica / total</th><th className="px-4 py-2.5 text-right">Canjes registrados</th><th className="px-4 py-2.5 text-right">Canjes entregados</th><th className="px-4 py-2.5 text-right">Unidades vendidas</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name}><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td></tr>)}<tr className="border-t-2 border-primary/20 bg-primary/[0.04]"><td colSpan={4} className="px-4 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-primary">Totales por marca y volumen</td></tr>{totals.map((item) => <tr key={item.name} className="bg-primary/[0.025]"><td className="px-4 py-2.5 pl-7 font-bold">{item.name}</td><td className="px-4 py-2.5 text-right font-data text-muted-foreground">—</td><td className="px-4 py-2.5 text-right font-data text-muted-foreground">—</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(item.unidades)}</td></tr>)}</tbody></table></div>
+    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[1180px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th rowSpan={2} className="border-r border-border px-4 py-2.5 align-middle">Mecánica / total</th><th colSpan={2} className="border-r border-border px-4 py-2.5 text-center">Canjes por mecánica</th><th rowSpan={2} className="border-r border-border px-4 py-2.5 text-right align-middle">Unidades vendidas</th>{totals.map((item) => <th key={item.name} colSpan={2} className="border-r border-border px-4 py-2.5 text-center last:border-r-0">{item.name}</th>)}</tr><tr className="border-t border-border/60 text-[9px] tracking-[0.08em]"><th className="px-4 py-2 text-right">Registrados</th><th className="border-r border-border px-4 py-2 text-right">Entregados</th>{totals.map((item) => <Fragment key={`${item.name}-subheaders`}><th className="px-4 py-2 text-right">Canjes</th><th className="border-r border-border px-4 py-2 text-right last:border-r-0">Unidades</th></Fragment>)}</tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name}><td className="border-r border-border/60 px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td><td className="border-r border-border/60 px-4 py-2.5 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="border-r border-border/60 px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td>{totals.map((total) => <Fragment key={`${item.name}-${total.name}`}><td className="px-4 py-2.5 text-right font-data text-muted-foreground">—</td><td className="border-r border-border/60 px-4 py-2.5 text-right font-data text-muted-foreground">—</td></Fragment>)}</tr>)}<tr className="border-t-2 border-primary/20 bg-primary/[0.04]"><td className="px-4 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-primary">Totales por marca y volumen</td><td className="px-4 py-2 text-right font-data font-bold">{formatNumber(totalMechanicCanjes)}</td><td className="border-r border-border/60 px-4 py-2 text-right font-data font-bold">{formatNumber(totalMechanicCanjesRealizados)}</td><td className="border-r border-border/60 px-4 py-2 text-right font-data font-bold">{formatNumber(totalUnits)}</td>{totals.map((item) => <Fragment key={`${item.name}-total`}><td className="px-4 py-2 text-right font-data text-muted-foreground">—</td><td className="border-r border-border/60 px-4 py-2 text-right font-data font-bold last:border-r-0">{formatNumber(item.unidades)}</td></Fragment>)}</tr></tbody></table></div>
   </article>;
 }
 
