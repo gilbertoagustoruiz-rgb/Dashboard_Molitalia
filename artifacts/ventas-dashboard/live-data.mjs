@@ -279,7 +279,7 @@ async function loadBelowTradeDashboardDataFromApi() {
     const current = tastingActivityByMarket.get(marketId) || { units: 0, contacts: 0 };
     const usedUnits = numberValue(closure.tastingUsed);
     current.units += usedUnits;
-    current.contacts += numberValue(closure.leads, usedUnits * DEGUSTATION_CONTACTS_PER_UNIT);
+    current.contacts += usedUnits > 0 ? numberValue(closure.leads) : 0;
     tastingActivityByMarket.set(marketId, current);
   });
 
@@ -409,7 +409,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       SELECT
         COALESCE(a.market_ids[1], sc.market_id) AS market_id,
         SUM(COALESCE(sc.tasting_used, 0)) AS tasting_used,
-        SUM(COALESCE(sc.leads, 0)) AS contacts
+         SUM(CASE WHEN COALESCE(sc.tasting_used, 0) > 0 THEN COALESCE(sc.leads, 0) ELSE 0 END) AS contacts
       FROM public.session_closures sc
       LEFT JOIN public.assignments a ON a.promoter_id = COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id)
       WHERE COALESCE(UPPER(COALESCE(NULLIF(sc.data->>'status', ''), sc.status)), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
