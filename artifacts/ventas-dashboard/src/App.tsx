@@ -305,27 +305,35 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
 
   return (
     <div className="dashboard-shell min-h-[100dvh] text-foreground">
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-[250px] flex-col bg-sidebar px-4 py-5 text-sidebar-foreground transition-transform duration-200 lg:translate-x-0 ${mobileNav ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="flex items-center gap-3 px-3">
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground"><TrendingUp className="h-5 w-5" /><span className="absolute -bottom-1 -right-1 h-2.5 w-2.5 rounded-full border-2 border-sidebar bg-accent" /></div>
-          <div><p className="font-display text-[17px] font-bold tracking-tight">BELOW TRADE</p><p className="text-[10px] uppercase tracking-[0.18em] text-sidebar-foreground/55">comercial</p></div>
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-[250px] flex-col overflow-hidden bg-sidebar text-sidebar-foreground transition-transform duration-200 lg:translate-x-0 ${mobileNav ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="flex h-[76px] shrink-0 items-center justify-center border-b border-[#d9e1e6] bg-[#f8fafb]">
+          <div className="flex items-baseline leading-none text-[#172b3d]">
+            <span className="text-[17px] font-medium tracking-[-0.07em]">below</span>
+            <span className="ml-0.5 font-display text-[31px] font-light tracking-[-0.09em]">trade</span>
+          </div>
         </div>
-        <div className="mt-10 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-sidebar-foreground/40">Centro de decisiones</div>
-        <nav className="mt-3 space-y-1">
-          <button onClick={() => navigateToView('resumen')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors ${activeView === 'resumen' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><LayoutDashboard className={`h-4 w-4 ${activeView === 'resumen' ? 'text-sidebar-primary' : ''}`} /> Resumen Ejecutivo</button>
-          <button onClick={() => navigateToView('mercado')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors ${activeView === 'mercado' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><BarChart3 className={`h-4 w-4 ${activeView === 'mercado' ? 'text-sidebar-primary' : ''}`} /> Detalle de Acciones x Mercado</button>
-          <button onClick={() => navigateToView('tendencias')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors ${activeView === 'tendencias' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><TrendingUp className={`h-4 w-4 ${activeView === 'tendencias' ? 'text-sidebar-primary' : ''}`} /> Tendencias por Métricas</button>
-          <button onClick={() => navigateToView('kardex')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors ${activeView === 'kardex' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><PackageCheck className={`h-4 w-4 ${activeView === 'kardex' ? 'text-sidebar-primary' : ''}`} /> Kardex promocional</button>
-          <button onClick={() => navigateToView('promotoria')} className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors ${activeView === 'promotoria' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><Users className={`h-4 w-4 ${activeView === 'promotoria' ? 'text-sidebar-primary' : ''}`} /> Promotoría</button>
-        </nav>
-        <div className="mt-auto rounded-xl border border-sidebar-border bg-sidebar-accent/70 p-4">
-          <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-sidebar-primary">Fuente activa</p>
-          <p className="mt-2 truncate text-xs font-medium text-sidebar-foreground">{fileName}</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-sidebar-foreground/55">Datos procesados localmente en tu navegador.</p>
-           <button type="button" onClick={() => downloadElementExcel(salesExportRows(rows), 'ventas-completas', 'Ventas')} disabled={!rows.length} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary px-3 py-2 text-xs font-bold text-sidebar-primary-foreground transition-colors hover:bg-sidebar-primary/90 disabled:cursor-not-allowed disabled:opacity-50" title="Descargar toda la información usada para crear el reporte"><FileSpreadsheet className="h-3.5 w-3.5" /> Descargar Ventas</button>
-          {isAdmin && <button onClick={() => fileInputRef.current?.click()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-sidebar-border px-3 py-2 text-xs font-semibold transition-colors hover:bg-sidebar"><Upload className="h-3.5 w-3.5" /> Reemplazar base</button>}
+        <div className="flex min-h-0 flex-1 flex-col px-4 py-5">
+          <div className="px-3">
+            <p className="font-display text-[14px] font-bold tracking-tight">BELOW TRADE</p>
+            <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-sidebar-foreground/40">Comercial</p>
+          </div>
+          <div className="mt-7 px-3 text-[9px] font-bold uppercase tracking-[0.2em] text-sidebar-foreground/40">Centro de decisiones</div>
+          <nav className="mt-3 space-y-1">
+            <button onClick={() => navigateToView('resumen')} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[11px] font-semibold transition-colors ${activeView === 'resumen' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><LayoutDashboard className={`h-3.5 w-3.5 shrink-0 ${activeView === 'resumen' ? 'text-sidebar-primary' : ''}`} /> Resumen Ejecutivo</button>
+            <button onClick={() => navigateToView('mercado')} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[11px] font-semibold transition-colors ${activeView === 'mercado' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><BarChart3 className={`h-3.5 w-3.5 shrink-0 ${activeView === 'mercado' ? 'text-sidebar-primary' : ''}`} /> Detalle de Acciones x Mercado</button>
+            <button onClick={() => navigateToView('tendencias')} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[11px] font-semibold transition-colors ${activeView === 'tendencias' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><TrendingUp className={`h-3.5 w-3.5 shrink-0 ${activeView === 'tendencias' ? 'text-sidebar-primary' : ''}`} /> Tendencias por Métricas</button>
+            <button onClick={() => navigateToView('kardex')} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[11px] font-semibold transition-colors ${activeView === 'kardex' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><PackageCheck className={`h-3.5 w-3.5 shrink-0 ${activeView === 'kardex' ? 'text-sidebar-primary' : ''}`} /> Kardex promocional</button>
+            <button onClick={() => navigateToView('promotoria')} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[11px] font-semibold transition-colors ${activeView === 'promotoria' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><Users className={`h-3.5 w-3.5 shrink-0 ${activeView === 'promotoria' ? 'text-sidebar-primary' : ''}`} /> Promotoría</button>
+          </nav>
+          <div className="mt-auto rounded-xl border border-sidebar-border bg-sidebar-accent/70 p-3.5">
+            <p className="text-[9px] font-bold uppercase tracking-[0.17em] text-sidebar-primary">Fuente activa</p>
+            <p className="mt-2 truncate text-[11px] font-medium text-sidebar-foreground">{fileName}</p>
+            <p className="mt-1 text-[10px] leading-relaxed text-sidebar-foreground/55">Datos procesados localmente en tu navegador.</p>
+             <button type="button" onClick={() => downloadElementExcel(salesExportRows(rows), 'ventas-completas', 'Ventas')} disabled={!rows.length} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary px-3 py-2 text-[11px] font-bold text-sidebar-primary-foreground transition-colors hover:bg-sidebar-primary/90 disabled:cursor-not-allowed disabled:opacity-50" title="Descargar toda la información usada para crear el reporte"><FileSpreadsheet className="h-3.5 w-3.5" /> Descargar Ventas</button>
+            {isAdmin && <button onClick={() => fileInputRef.current?.click()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-sidebar-border px-3 py-2 text-[11px] font-semibold transition-colors hover:bg-sidebar"><Upload className="h-3.5 w-3.5" /> Reemplazar base</button>}
+          </div>
+          <button type="button" onClick={onExit} className="mt-3 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-[11px] font-semibold text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><LogOut className="h-3.5 w-3.5" /> Salir</button>
         </div>
-        <button type="button" onClick={onExit} className="mt-4 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><LogOut className="h-4 w-4" /> Salir</button>
       </aside>
       {mobileNav && <button aria-label="Cerrar menú" onClick={() => setMobileNav(false)} className="fixed inset-0 z-30 bg-foreground/30 lg:hidden" />}
       <main className={`min-w-0 lg:pl-[250px] ${filterPanelOpen ? 'xl:pr-[310px]' : ''}`}>
