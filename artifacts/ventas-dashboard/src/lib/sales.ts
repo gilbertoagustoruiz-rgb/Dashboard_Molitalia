@@ -421,11 +421,15 @@ function parseBrandUnits(row: SalesRow) {
     ? product.split('|')
     : [product.split('·')[0] || product];
   const brands = rawBrands.map((brand) => brand.trim()).filter(Boolean);
-  const unitParts = row.unidadesPorMarca.split('|').map(asNumber);
+  const unitParts = row.unidadesPorMarca.split(/[|·;]/).map((part) => {
+    const [label, value] = part.split(':');
+    return { label: label?.trim() || '', value: asNumber(value ?? part) };
+  }).filter((part) => part.label || part.value);
+  const unitsByBrand = new Map(unitParts.map((part) => [part.label.toUpperCase(), part.value]));
   const fallbackUnits = brands.length === 1 ? asNumber(row.unidadesPorMarca) || row.unidadesTotales : 0;
   return brands.map((name, index) => ({
     name,
-    units: unitParts[index] || (index === 0 ? fallbackUnits : 0),
+    units: unitsByBrand.get(name.toUpperCase()) ?? unitParts[index]?.value ?? (index === 0 ? fallbackUnits : 0),
   }));
 }
 

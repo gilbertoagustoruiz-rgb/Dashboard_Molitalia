@@ -62,6 +62,12 @@ function productName(row) {
   const data = row.data && typeof row.data === 'object' ? row.data : {};
   const direct = firstText(data, ['product', 'productName', 'productLabel', 'producto', 'sku']);
   if (direct) return direct;
+  if (data.mix && typeof data.mix === 'object') {
+    const brands = Object.entries(data.mix)
+      .filter(([, units]) => numberValue(units) > 0)
+      .map(([brand]) => brand);
+    if (brands.length) return brands.join(' | ');
+  }
   if (Array.isArray(data.products)) {
     const names = data.products
       .map((item) => typeof item === 'string' ? item : firstText(item, ['product', 'name', 'label', 'sku']))
@@ -474,6 +480,12 @@ async function loadBelowTradeDashboardDataFromDatabase() {
     const receiptPhoto = firstText(data, ['receiptPhoto', 'fotoBoleta']) || row.receipt_photo;
     const exchangePhoto = firstText(data, ['exchangePhoto', 'fotoCanje']) || row.exchange_photo;
     const saleId = encodeURIComponent(String(row.id || ''));
+    const mix = data.mix && typeof data.mix === 'object' ? data.mix : {};
+    const unitsPerBrand = firstText(data, ['unitsPerBrand', 'unidadesPorMarca'])
+      || Object.entries(mix)
+        .filter(([, brandUnits]) => numberValue(brandUnits) > 0)
+        .map(([brand, brandUnits]) => `${brand}: ${numberValue(brandUnits)}`)
+        .join(' · ');
     return blankSalesRow({
       codigoVenta: String(row.id || ''),
       fecha: dateOnly(saleDate),
@@ -487,7 +499,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       distrito: row.district || '',
       tipo: String(firstText(data, ['mode', 'type', 'tipo']) || row.mode || 'VENTA'),
       producto: productName(row),
-      unidadesPorMarca: firstText(data, ['unitsPerBrand', 'unidadesPorMarca']),
+      unidadesPorMarca: unitsPerBrand,
       montoUnitario: units ? amount / units : 0,
       unidadesTotales: units,
       peso: weight,

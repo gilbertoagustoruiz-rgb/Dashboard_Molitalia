@@ -1,3 +1,4 @@
 - [Ventas e inventario en vivo](live-sales-inventory-boundary.md) — el inventario remoto nunca debe contarse como venta; ambos flujos se agregan por separado.
 - [Entrega de fotos firmadas](signed-photo-delivery.md) — las fotos remotas deben pasar por una ruta interna del dashboard para cargarse en el navegador.
 - [Prioridad de fuente de ventas](sales-source-identity.md) — con conexión disponible, el aplicativo es la única fuente; Excel queda como respaldo.
+- [Desglose de marcas en ventas](sales-brand-mix.md) — PostgreSQL guarda las unidades por marca en `data.mix`; el adaptador debe normalizarlas al formato del dashboard.
