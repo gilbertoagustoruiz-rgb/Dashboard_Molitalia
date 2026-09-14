@@ -344,6 +344,16 @@ export function parseWorkbook(data: ArrayBuffer): SalesRow[] {
   }).filter((row) => Object.values(row).some((value) => value !== '' && value !== 0));
 }
 
+export function deriveStockSnapshots(rows: SalesRow[]) {
+  const snapshots = new Map<string, SalesRow>();
+  rows.forEach((row) => {
+    const key = `${row.region}|${row.departamento}|${row.provincia}|${row.distrito}|${row.mercado}`;
+    const current = snapshots.get(key);
+    if (!current || row.fecha >= current.fecha) snapshots.set(key, row);
+  });
+  return [...snapshots.values()];
+}
+
 function groupBy(rows: SalesRow[], key: keyof SalesRow) {
   const groups = new Map<string, SalesRow[]>();
   rows.forEach((row) => {
