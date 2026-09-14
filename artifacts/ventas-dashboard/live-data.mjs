@@ -349,9 +349,9 @@ async function loadBelowTradeDashboardDataFromDatabase() {
 
 export async function loadBelowTradeDashboardData() {
   try {
-    return await loadBelowTradeDashboardDataFromApi();
+    return await loadBelowTradeDashboardDataFromDatabase();
   } catch {
-    return loadBelowTradeDashboardDataFromDatabase();
+    return loadBelowTradeDashboardDataFromApi();
   }
 }
 
