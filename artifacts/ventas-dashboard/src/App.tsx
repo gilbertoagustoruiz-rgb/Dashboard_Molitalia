@@ -15,6 +15,7 @@ const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 const analystApi = (path: string) => `${import.meta.env.BASE_URL}api/analyst/${path}`;
 const dashboardDataApi = `${import.meta.env.BASE_URL}api/dashboard/data`;
+const dashboardEventsApi = `${import.meta.env.BASE_URL}api/dashboard/events`;
 
 type ExportRow = Record<string, unknown>;
 
@@ -233,15 +234,48 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
         return false;
       }
     };
+    let streamConnected = false;
+    let reconnectTimer: number | undefined;
+    let eventSource: EventSource | undefined;
+    const connectEventStream = () => {
+      if (cancelled || !liveDatabaseEnabled.current) return;
+      eventSource = new EventSource(dashboardEventsApi);
+      eventSource.onopen = () => {
+        streamConnected = true;
+      };
+      eventSource.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data) as { rows?: SalesRow[]; stockRows?: SalesRow[]; source?: string };
+          if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows) || cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return;
+          setError('');
+          setRows(payload.rows);
+          setStockRows(payload.stockRows);
+          setFileName(payload.source || 'Below Trade Panetones · SSE en vivo');
+        } catch {
+          // The regular refresh remains available if an event is malformed.
+        }
+      };
+      eventSource.onerror = () => {
+        streamConnected = false;
+        eventSource?.close();
+        if (!cancelled) {
+          window.clearTimeout(reconnectTimer);
+          reconnectTimer = window.setTimeout(connectEventStream, 5_000);
+        }
+      };
+    };
     void loadDatabase(true).then((loaded) => {
-      if (!loaded && !cancelled && initialLoadVersion === loadVersion.current) void loadExcelFallback();
+      if (loaded) connectEventStream();
+      else if (!cancelled && initialLoadVersion === loadVersion.current) void loadExcelFallback();
     });
     const interval = window.setInterval(() => {
-      if (liveDatabaseEnabled.current) void loadDatabase(false);
+      if (liveDatabaseEnabled.current && !streamConnected) void loadDatabase(false);
     }, 15_000);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
+      window.clearTimeout(reconnectTimer);
+      eventSource?.close();
     };
   }, []);
 

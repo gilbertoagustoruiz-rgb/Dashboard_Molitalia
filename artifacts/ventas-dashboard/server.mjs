@@ -10,6 +10,7 @@ const port = Number(process.env.PORT);
 const basePath = `/${String(process.env.BASE_PATH || '/').replace(/^\/+|\/+$/g, '')}`.replace(/^\/$/, '');
 const apiPrefix = `${basePath}/api/analyst`;
 const dashboardDataPath = `${basePath}/api/dashboard/data`;
+const dashboardEventsPath = `${basePath}/api/dashboard/events`;
 const dashboardPhotoPrefix = `${basePath}/api/dashboard/photo/`;
 const isProduction = process.env.NODE_ENV === 'production';
 const sessionCookie = 'below_trade_analyst';
@@ -162,6 +163,65 @@ async function handleDashboardData(request, response) {
   }
 }
 
+function dashboardSignature(payload) {
+  return JSON.stringify({
+    rows: (payload.rows || []).map((row) => [
+      row.codigoVenta, row.fecha, row.ingresoTotal, row.unidadesTotales,
+      row.numeroCanjes, row.canjesRealizados, row.estado,
+    ]),
+    stockRows: (payload.stockRows || []).map((row) => [
+      row.codigoVenta, row.fecha, row.canjesRealizados, row.stockCanjesRestante,
+      row.degustacionUtilizada, row.stockDegustacionRestante,
+    ]),
+  });
+}
+
+async function handleDashboardEvents(request, response) {
+  if (!isSameOrigin(request)) {
+    sendJson(response, 403, { error: 'Solicitud no permitida.' });
+    return;
+  }
+  if (request.method !== 'GET') {
+    sendJson(response, 405, { error: 'Método no permitido.' });
+    return;
+  }
+
+  response.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-store, must-revalidate',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+
+  let closed = false;
+  let lastSignature = '';
+  const sendSnapshot = async (force = false) => {
+    if (closed) return;
+    try {
+      const payload = await loadBelowTradeDashboardData();
+      const signature = dashboardSignature(payload);
+      if (force || signature !== lastSignature) {
+        lastSignature = signature;
+        response.write(`data: ${JSON.stringify(payload)}\n\n`);
+      }
+    } catch {
+      if (!closed) response.write(': fuente no disponible\n\n');
+    }
+  };
+  const poll = setInterval(() => void sendSnapshot(), 5_000);
+  const heartbeat = setInterval(() => {
+    if (!closed) response.write(': keep-alive\n\n');
+  }, 15_000);
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    clearInterval(poll);
+    clearInterval(heartbeat);
+  };
+  request.on('close', close);
+  await sendSnapshot(true);
+}
+
 async function handleDashboardPhoto(request, response, pathname) {
   if (!isSameOrigin(request)) {
     sendJson(response, 403, { error: 'Solicitud no permitida.' });
@@ -256,6 +316,11 @@ server.on('request', async (request, response) => {
 
   if (pathname === dashboardDataPath) {
     await handleDashboardData(request, response);
+    return;
+  }
+
+  if (pathname === dashboardEventsPath) {
+    await handleDashboardEvents(request, response);
     return;
   }
 
