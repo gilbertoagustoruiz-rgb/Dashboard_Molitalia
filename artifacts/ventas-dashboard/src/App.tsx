@@ -238,7 +238,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
     });
     const interval = window.setInterval(() => {
       if (liveDatabaseEnabled.current) void loadDatabase(false);
-    }, 60_000);
+    }, 15_000);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
