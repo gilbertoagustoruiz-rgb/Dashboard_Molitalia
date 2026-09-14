@@ -532,8 +532,8 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
   return <section className="mt-4">
       <div className="mb-4 overflow-x-auto pb-1">
        <div className="grid min-w-[1080px] grid-cols-6 gap-2">
-        <CompactMetricCard label="Stock de canjes" value={formatNumber(canjeStock)} accent="bg-chart-1/10 text-chart-1" />
-        <CompactMetricCard label="Canjes utilizados" value={formatNumber(canjeUsed)} accent="bg-chart-3/10 text-chart-3" />
+        <CompactMetricCard label="Stock de canjes asignado" value={formatNumber(canjeStock)} detail="Unidades asignadas a promotores" accent="bg-chart-1/10 text-chart-1" />
+        <CompactMetricCard label="Unidades de canje utilizadas" value={formatNumber(canjeUsed)} detail="Descontadas por ventas registradas" accent="bg-chart-3/10 text-chart-3" />
          <CompactMetricCard label="Stock de degustación asignado" value={formatNumber(degustacionStock)} detail="Unidades" accent="bg-chart-2/10 text-chart-2" />
          <CompactMetricCard label="Contactos de degustación" value={formatNumber(degustationContacts)} detail="Contactos realizados" />
          <CompactMetricCard label="Unidades utilizadas" value={formatNumber(degustationUnitsUsed)} detail="Contactos ÷ 30" />
@@ -565,21 +565,25 @@ function deriveCanjeProductKardex(rows: SalesRow[]): KardexRow[] {
     { name: 'Batea', match: /batea/i },
     { name: 'Mandil', match: /mandil/i },
   ];
+  const personalRows = rows.filter((row) => row.tipo === 'ASIGNACION_CANJE');
   const snapshots = new Map<string, SalesRow>();
-  rows.forEach((row) => {
+  if (!personalRows.length) rows.filter((row) => row.tipo === 'INVENTARIO_CANJE').forEach((row) => {
     const key = `${row.region}|${row.provincia}|${row.mercado}`;
     const current = snapshots.get(key);
-    if (!current || row.tipo === 'INVENTARIO' || row.fecha >= current.fecha) snapshots.set(key, row);
+    if (!current || row.fecha >= current.fecha) snapshots.set(key, row);
   });
-  const inventoryRows = [...snapshots.values()];
+  const inventoryRows = personalRows.length ? personalRows : [...snapshots.values()];
   return products.map((product) => {
-    const remaining = inventoryRows.reduce((total, row) => {
+    const matchingRows = inventoryRows.filter((row) => product.match.test(row.producto) || product.match.test(row.detalleStockCanjesRestante));
+    const assigned = matchingRows.reduce((total, row) => total + row.canjesEntregados, 0);
+    const used = matchingRows.reduce((total, row) => total + row.canjesRealizados, 0);
+    const remaining = matchingRows.reduce((total, row) => {
       const parts = (row.detalleStockCanjesRestante || '').split(/[·|,;]/).map((part) => part.trim());
       const detail = parts.find((part) => product.match.test(part));
       const value = detail?.match(/:\s*([\d.,]+)/)?.[1];
       return total + (value ? Number(value.replace(',', '.')) : 0);
     }, 0);
-    return { name: product.name, canjes: 0, canjesEntregados: 0, canjesRealizados: 0, canjesRestantes: remaining, degustacionEntregada: 0, degustacionUtilizada: 0, degustacionRestante: 0 };
+    return { name: product.name, canjes: 0, canjesEntregados: assigned, canjesRealizados: used, canjesRestantes: remaining, degustacionEntregada: 0, degustacionUtilizada: 0, degustacionRestante: 0 };
   });
 }
 
@@ -1090,11 +1094,11 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
   const targetId = `kardex-${kind}`;
   const exportRows = chartData.map((item) => isTasting
     ? { Producto: item.name, 'Stock asignado (unidades)': item[keys.entregado], 'Contactos realizados': item.degustacionUtilizada, 'Unidades utilizadas': item.degustacionUnidadesUtilizadas, 'Stock restante (unidades)': item[keys.restante] }
-    : { Producto: item.name, 'Stock disponible': item.canjesRestantes });
+    : { Producto: item.name, 'Stock asignado': item.canjesEntregados, 'Unidades utilizadas': item.canjesRealizados, 'Stock actual': item.canjesRestantes });
   return <article className="panel overflow-hidden rounded-xl" data-export-id={targetId}>
     <div className="p-4 pb-1 sm:p-5 sm:pb-5">
       <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">{title}</h3>
-      <p className="mt-1 text-[11px] text-muted-foreground">{isTasting ? 'Unidades asignadas, contactos y consumo' : 'Stock disponible por producto según el inventario conectado'}</p></div>
+      <p className="mt-1 text-[11px] text-muted-foreground">{isTasting ? 'Unidades asignadas, contactos y consumo' : 'Asignaciones personales y descuentos por ventas de promotores'}</p></div>
       <ElementExportActions targetId={targetId} fileName={targetId} rows={exportRows} /></div>
       <div className="h-[230px] w-full">
         <ResponsiveContainer width="100%" height="100%">
@@ -1108,7 +1112,11 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
               <Bar dataKey={keys.entregado} name="Stock de degustación asignado" fill="#4968a0" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey={keys.entregado} position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
               <Bar dataKey="degustacionUnidadesUtilizadas" name="Unidades de degustación utilizadas" fill="#268f7e" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey="degustacionUnidadesUtilizadas" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
               <Bar dataKey={keys.restante} name="Stock de degustación restante" fill="#d5a638" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey={keys.restante} position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
-            </> : <Bar dataKey="canjesRestantes" name="Stock de canje disponible" fill="#4968a0" radius={[4, 4, 0, 0]} maxBarSize={34}><LabelList dataKey="canjesRestantes" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>}
+            </> : <>
+              <Bar dataKey="canjesEntregados" name="Stock asignado" fill="#4968a0" radius={[4, 4, 0, 0]} maxBarSize={26}><LabelList dataKey="canjesEntregados" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
+              <Bar dataKey="canjesRealizados" name="Unidades utilizadas" fill="#268f7e" radius={[4, 4, 0, 0]} maxBarSize={26}><LabelList dataKey="canjesRealizados" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
+              <Bar dataKey="canjesRestantes" name="Stock actual" fill="#d5a638" radius={[4, 4, 0, 0]} maxBarSize={26}><LabelList dataKey="canjesRestantes" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
+            </>}
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -1182,11 +1190,15 @@ function RegionalStockTable({ rows }: { rows: SalesRow[] }) {
 function KardexProductTable({ data, kind, onSelect }: { data: KardexRow[]; kind: 'canjes' | 'degustacion'; onSelect: (name: string) => void }) {
   const canjes = kind === 'canjes';
   if (canjes) {
-    const exportRows = data.map((item) => ({ Producto: item.name, 'Stock disponible': item.canjesRestantes }));
-    const total = data.reduce((sum, item) => sum + item.canjesRestantes, 0);
+    const exportRows = data.map((item) => ({ Producto: item.name, 'Stock asignado': item.canjesEntregados, 'Unidades utilizadas': item.canjesRealizados, 'Stock actual': item.canjesRestantes }));
+    const totals = data.reduce((sum, item) => ({
+      assigned: sum.assigned + item.canjesEntregados,
+      used: sum.used + item.canjesRealizados,
+      remaining: sum.remaining + item.canjesRestantes,
+    }), { assigned: 0, used: 0, remaining: 0 });
     return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="kardex-tabla-canjes">
-      <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Detalle por producto</h3><p className="mt-1 text-[11px] text-muted-foreground">Stock disponible por producto según el detalle del inventario conectado</p></div><ElementExportActions targetId="kardex-tabla-canjes" fileName="kardex-canjes-productos" rows={exportRows} /></div>
-      <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[420px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Producto</th><th className="px-4 py-2.5 text-right">Stock disponible</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjesRestantes)}</td></tr>)}</tbody><tfoot className="border-t border-border bg-secondary/35"><tr><td className="px-4 py-2.5 font-bold">Total disponible</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(total)}</td></tr></tfoot></table></div>
+      <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Detalle por producto</h3><p className="mt-1 text-[11px] text-muted-foreground">Unidades asignadas a promotores, utilizadas en ventas y saldo actual</p></div><ElementExportActions targetId="kardex-tabla-canjes" fileName="kardex-canjes-productos" rows={exportRows} /></div>
+      <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[620px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Producto</th><th className="px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">Unidades utilizadas</th><th className="px-4 py-2.5 text-right">Stock actual</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjesEntregados)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.canjesRestantes)}</td></tr>)}</tbody><tfoot className="border-t border-border bg-secondary/35"><tr><td className="px-4 py-2.5 font-bold">Total</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.assigned)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.used)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.remaining)}</td></tr></tfoot></table></div>
     </article>;
   }
   const rows = data.map((item) => ({
@@ -1205,6 +1217,29 @@ function KardexProductTable({ data, kind, onSelect }: { data: KardexRow[]; kind:
 
 function RegionalStockByKindTable({ rows, kind }: { rows: SalesRow[]; kind: 'canjes' | 'degustacion' }) {
   const canjes = kind === 'canjes';
+  if (canjes) {
+    const productLabel = (value: string) => value === 'AVENA' ? 'Avena Clásica' : value === 'SPAGHETTI' ? 'Spaghetti' : value.charAt(0) + value.slice(1).toLowerCase();
+    const grouped = new Map<string, { promotor: string; categoria: string; mercado: string; producto: string; assigned: number; used: number; remaining: number }>();
+    rows.filter((row) => row.tipo === 'ASIGNACION_CANJE').forEach((row) => {
+      const promotor = row.promotor || 'Sin dato';
+      const categoria = row.rolPromotor || 'Sin dato';
+      const mercado = row.mercado || 'Sin dato';
+      const producto = productLabel(row.producto || 'Sin dato');
+      const key = `${promotor}|${producto}`;
+      const current = grouped.get(key) ?? { promotor, categoria, mercado, producto, assigned: 0, used: 0, remaining: 0 };
+      current.assigned += row.canjesEntregados;
+      current.used += row.canjesRealizados;
+      current.remaining += row.stockCanjesRestante;
+      grouped.set(key, current);
+    });
+    const data = [...grouped.values()].sort((a, b) => a.promotor.localeCompare(b.promotor) || a.producto.localeCompare(b.producto));
+    const totals = data.reduce((sum, item) => ({ assigned: sum.assigned + item.assigned, used: sum.used + item.used, remaining: sum.remaining + item.remaining }), { assigned: 0, used: 0, remaining: 0 });
+    const exportRows = data.map((item) => ({ Promotor: item.promotor, Categoría: item.categoria, Mercado: item.mercado, Producto: item.producto, 'Stock asignado': item.assigned, 'Unidades utilizadas': item.used, 'Stock actual': item.remaining }));
+    return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="kardex-canjes-promotor">
+      <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Stock de canjes por promotor</h3><p className="mt-1 text-[11px] text-muted-foreground">Asignaciones del módulo Canjes y descuentos internos por ventas registradas</p></div><ElementExportActions targetId="kardex-canjes-promotor" fileName="kardex-canjes-por-promotor" rows={exportRows} /></div>
+      <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[980px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Promotor</th><th className="px-4 py-2.5">Categoría</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5">Producto</th><th className="px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">Unidades utilizadas</th><th className="px-4 py-2.5 text-right">Stock actual</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.promotor}-${item.producto}`}><td className="px-4 py-2.5 font-semibold">{item.promotor}</td><td className="px-4 py-2.5">{item.categoria}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5 font-semibold">{item.producto}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.assigned)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.used)}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.remaining)}</td></tr>)}</tbody><tfoot className="border-t border-border bg-secondary/35"><tr><td colSpan={4} className="px-4 py-2.5 font-bold">Total</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.assigned)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.used)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.remaining)}</td></tr></tfoot></table></div>
+    </article>;
+  }
   const grouped = new Map<string, { region: string; ciudad: string; mercado: string; assigned: number; used: number; usedUnits: number; remaining: number }>();
   rows.forEach((row) => {
     const region = row.region || 'Sin dato';
