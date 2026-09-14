@@ -1121,30 +1121,49 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
   const exportRows = chartData.map((item) => isTasting
     ? { Producto: item.name, 'Stock asignado (unidades)': item[keys.entregado], 'Contactos realizados': item.degustacionUtilizada, 'Unidades utilizadas': item.degustacionUnidadesUtilizadas, 'Stock restante (unidades)': item[keys.restante] }
     : { Producto: item.name, 'Stock asignado': item.canjesEntregados, 'Unidades utilizadas': item.canjesRealizados, 'Stock actual': item.canjesRestantes });
+  const canjeMaximum = Math.max(1, ...chartData.flatMap((item) => [item.canjesEntregados, item.canjesRealizados, item.canjesRestantes]));
+  const canjeSeries = [
+    { key: 'canjesEntregados', label: 'Stock asignado', color: '#4968a0' },
+    { key: 'canjesRealizados', label: 'Unidades utilizadas', color: '#268f7e' },
+    { key: 'canjesRestantes', label: 'Stock actual', color: '#d5a638' },
+  ] as const;
   return <article className="panel overflow-hidden rounded-xl" data-export-id={targetId}>
     <div className="p-4 pb-1 sm:p-5 sm:pb-5">
       <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">{title}</h3>
       <p className="mt-1 text-[11px] text-muted-foreground">{isTasting ? 'Unidades asignadas, contactos y consumo' : 'Asignaciones personales y descuentos por ventas de promotores'}</p></div>
       <ElementExportActions targetId={targetId} fileName={targetId} rows={exportRows} /></div>
-      <div className="h-[230px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
+      <div className="mt-3 h-[250px] w-full">
+        {!isTasting ? <div className="flex h-full flex-col">
+          <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 pb-2 text-[10px] font-semibold text-muted-foreground">
+            {canjeSeries.map((series) => <span key={series.key} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: series.color }} />{series.label}</span>)}
+          </div>
+          <div className="grid min-h-0 flex-1 grid-cols-4 gap-2 border-b border-border px-1 pt-4">
+            {chartData.map((item) => <button key={item.name} type="button" onClick={() => onSelect(item.name)} className="group flex min-w-0 flex-col justify-end rounded-t-lg px-1 transition-colors hover:bg-primary/[0.035]">
+              <div className="flex h-[160px] items-end justify-center gap-1 sm:gap-2">
+                {canjeSeries.map((series) => {
+                  const value = Number(item[series.key] || 0);
+                  const height = value > 0 ? Math.max(8, value / canjeMaximum * 100) : 2;
+                  return <div key={series.key} className="flex h-full min-w-0 flex-1 flex-col justify-end">
+                    <span className="mb-1 text-center font-data text-[9px] font-bold text-foreground">{formatNumber(value)}</span>
+                    <span className="mx-auto block w-full max-w-[28px] rounded-t-[4px] transition-opacity group-hover:opacity-80" style={{ height: `${height}%`, minHeight: value > 0 ? 6 : 2, backgroundColor: series.color }} title={`${series.label}: ${formatNumber(value)}`} />
+                  </div>;
+                })}
+              </div>
+              <span className="mt-2 min-h-8 truncate text-center text-[10px] font-semibold text-foreground" title={item.label}>{item.label}</span>
+            </button>)}
+          </div>
+        </div> : <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chartData} margin={{ top: 18, right: 8, left: -12, bottom: 22 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}>
             <CartesianGrid className="chart-grid" vertical={false} />
             <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} />
             <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
             <Tooltip content={<ChartTooltip />} />
             <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '11px' }} />
-            {isTasting ? <>
-              <Bar dataKey={keys.entregado} name="Stock de degustación asignado" fill="#4968a0" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey={keys.entregado} position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
-              <Bar dataKey="degustacionUnidadesUtilizadas" name="Unidades de degustación utilizadas" fill="#268f7e" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey="degustacionUnidadesUtilizadas" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
-              <Bar dataKey={keys.restante} name="Stock de degustación restante" fill="#d5a638" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey={keys.restante} position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
-            </> : <>
-               <Bar dataKey="canjesEntregados" name="Stock asignado" fill="#4968a0" radius={[4, 4, 0, 0]} minPointSize={4} maxBarSize={26}><LabelList dataKey="canjesEntregados" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
-               <Bar dataKey="canjesRealizados" name="Unidades utilizadas" fill="#268f7e" radius={[4, 4, 0, 0]} minPointSize={4} maxBarSize={26}><LabelList dataKey="canjesRealizados" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
-               <Bar dataKey="canjesRestantes" name="Stock actual" fill="#d5a638" radius={[4, 4, 0, 0]} minPointSize={4} maxBarSize={26}><LabelList dataKey="canjesRestantes" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
-            </>}
+            <Bar dataKey={keys.entregado} name="Stock de degustación asignado" fill="#4968a0" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey={keys.entregado} position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
+            <Bar dataKey="degustacionUnidadesUtilizadas" name="Unidades de degustación utilizadas" fill="#268f7e" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey="degustacionUnidadesUtilizadas" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
+            <Bar dataKey={keys.restante} name="Stock de degustación restante" fill="#d5a638" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey={keys.restante} position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
           </BarChart>
-        </ResponsiveContainer>
+        </ResponsiveContainer>}
       </div>
     </div>
   </article>;

@@ -664,10 +664,12 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     promotor,
     weeks: recentWeekKeys.map((week) => ({ key: week, label: periodLabel(week, 'weekly'), canjes: promoterWeeklyMap.get(`${promotor}|${week}`) ?? 0 })),
   }));
-  const dailyStart = latestDate ? addDays(latestDate, -29) : '';
+  const firstSaleDate = [...new Set(rows.map((row) => row.fecha).filter(Boolean))].sort()[0] ?? '';
+  const dailyStart = firstSaleDate;
+  const dailyEnd = dailyStart ? addDays(dailyStart, 30) : '';
   const dailyPromoterMap = new Map<string, PromoterDailyRow>();
   rows.forEach((row) => {
-    if (!row.fecha || (dailyStart && row.fecha < dailyStart) || (latestDate && row.fecha > latestDate)) return;
+    if (!row.fecha || (dailyStart && row.fecha < dailyStart) || (dailyEnd && row.fecha > dailyEnd)) return;
     const promotor = row.promotor || 'Sin dato';
     const ciudad = row.provincia || 'Sin dato';
     const categoria = row.rolPromotor || 'Sin dato';
@@ -679,7 +681,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     current.totalSoles += row.ingresoTotal;
     dailyPromoterMap.set(key, current);
   });
-  const recentDates = latestDate ? Array.from({ length: 30 }, (_, index) => addDays(latestDate, index - 29)) : [];
+  const recentDates = dailyStart ? Array.from({ length: 31 }, (_, index) => addDays(dailyStart, index)) : [];
   const dailyDates = recentDates.map((date) => ({
     date,
     day: date.slice(8),
@@ -690,7 +692,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     promotor,
     canjes: sum(rows.filter((row) => (row.promotor || 'Sin dato') === promotor), 'canjesRealizados'),
   })).sort((left, right) => right.canjes - left.canjes).slice(0, 10);
-  const promotoria = { monthly: promoterMonthly, weekly: promoterWeekly, daily: promoterDaily, dailyDates, topPromoters, dateRange: { from: dailyStart, to: latestDate } };
+  const promotoria = { monthly: promoterMonthly, weekly: promoterWeekly, daily: promoterDaily, dailyDates, topPromoters, dateRange: { from: dailyStart, to: dailyEnd } };
   return {
     rows,
     stockRows,
