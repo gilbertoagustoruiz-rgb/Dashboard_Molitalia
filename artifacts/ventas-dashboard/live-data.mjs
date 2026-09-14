@@ -213,8 +213,9 @@ async function loadBelowTradeDashboardDataFromApi() {
   const canjeProductUsedByPromoter = new Map();
 
   const rows = sales.map((sale) => {
-    const marketId = String(sale.marketId || '');
     const promoterId = String(sale.promoterId || '');
+    const promoterAssignment = assignments.get(promoterId) || {};
+    const marketId = String(promoterAssignment.marketIds?.[0] || sale.marketId || '');
     const clientId = String(sale.clientId || '');
     const market = markets.get(marketId) || {};
     const promoter = users.get(promoterId) || {};
@@ -264,10 +265,16 @@ async function loadBelowTradeDashboardDataFromApi() {
     });
   });
 
-  const tastingUsedByMarket = new Map();
+  const tastingActivityByMarket = new Map();
   closures.forEach((closure) => {
-    const marketId = String(closure.marketId || '');
-    tastingUsedByMarket.set(marketId, (tastingUsedByMarket.get(marketId) ?? 0) + numberValue(closure.tastingUsed));
+    const promoterId = String(closure.promoterId || '');
+    const promoterAssignment = assignments.get(promoterId) || {};
+    const marketId = String(promoterAssignment.marketIds?.[0] || closure.marketId || '');
+    const current = tastingActivityByMarket.get(marketId) || { units: 0, contacts: 0 };
+    const usedUnits = numberValue(closure.tastingUsed);
+    current.units += usedUnits;
+    current.contacts += numberValue(closure.leads, usedUnits * DEGUSTATION_CONTACTS_PER_UNIT);
+    tastingActivityByMarket.set(marketId, current);
   });
 
   const personalAssignments = new Map();
@@ -299,7 +306,7 @@ async function loadBelowTradeDashboardDataFromApi() {
     const marketId = String(inventory.marketId || '');
     const market = markets.get(marketId) || {};
     const tastingRemaining = numberValue(inventory.tastingStock);
-    const tastingUsedUnits = tastingUsedByMarket.get(marketId) ?? 0;
+    const tastingActivity = tastingActivityByMarket.get(marketId) || { units: 0, contacts: 0 };
     return blankSalesRow({
       codigoVenta: `inventario-degustacion-${marketId}`,
       fecha: dateOnly(inventory.updatedAt),
@@ -309,8 +316,8 @@ async function loadBelowTradeDashboardDataFromApi() {
       provincia: market.province || '',
       distrito: market.district || '',
       tipo: 'INVENTARIO_DEGUSTACION',
-      stockDegustacionEntregado: tastingRemaining + tastingUsedUnits,
-      degustacionUtilizada: tastingUsedUnits * DEGUSTATION_CONTACTS_PER_UNIT,
+      stockDegustacionEntregado: tastingRemaining + tastingActivity.units,
+      degustacionUtilizada: tastingActivity.contacts,
       stockDegustacionRestante: tastingRemaining,
       estado: 'SINCRONIZADO',
     });
@@ -360,6 +367,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
     database.query(`
       SELECT
         s.*,
+        m.id AS effective_market_id,
         m.name AS market_name,
         m.region,
         m.department,
@@ -369,7 +377,8 @@ async function loadBelowTradeDashboardDataFromDatabase() {
         u.role AS promoter_role,
         c.name AS client_name
       FROM public.sales s
-      LEFT JOIN public.markets m ON m.id = COALESCE(NULLIF(s.data->>'marketId', ''), s.market_id)
+      LEFT JOIN public.assignments a ON a.promoter_id = COALESCE(NULLIF(s.data->>'promoterId', ''), s.promoter_id)
+      LEFT JOIN public.markets m ON m.id = COALESCE(a.market_ids[1], NULLIF(s.data->>'marketId', ''), s.market_id)
       LEFT JOIN public.users u ON u.id = COALESCE(NULLIF(s.data->>'promoterId', ''), s.promoter_id)
       LEFT JOIN public.clients c ON c.id = COALESCE(NULLIF(s.data->>'clientId', ''), s.client_id)
       WHERE COALESCE(UPPER(COALESCE(NULLIF(s.data->>'status', ''), s.status)), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
@@ -391,10 +400,14 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       ORDER BY m.name
     `),
     database.query(`
-      SELECT market_id, SUM(COALESCE(tasting_used, 0)) AS tasting_used
-      FROM public.session_closures
-      WHERE COALESCE(UPPER(status), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
-      GROUP BY market_id
+      SELECT
+        COALESCE(a.market_ids[1], sc.market_id) AS market_id,
+        SUM(COALESCE(sc.tasting_used, 0)) AS tasting_used,
+        SUM(COALESCE(sc.leads, 0)) AS contacts
+      FROM public.session_closures sc
+      LEFT JOIN public.assignments a ON a.promoter_id = COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id)
+      WHERE COALESCE(UPPER(COALESCE(NULLIF(sc.data->>'status', ''), sc.status)), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
+      GROUP BY COALESCE(a.market_ids[1], sc.market_id)
     `),
     database.query(`
       WITH personal_stock AS (
@@ -432,7 +445,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
   const rows = salesResult.rows.map((row) => {
     const data = row.data && typeof row.data === 'object' ? row.data : {};
     const { operations, units: canjeUnits } = saleCanjeValues(row);
-    const marketId = firstText(data, ['marketId']) || String(row.market_id || '');
+    const marketId = String(row.effective_market_id || firstText(data, ['marketId']) || row.market_id || '');
     canjesUsedByMarket.set(marketId, (canjesUsedByMarket.get(marketId) ?? 0) + canjeUnits);
     addCanjeProductUsage(
       canjeProductUsedByMarket,
@@ -489,8 +502,11 @@ async function loadBelowTradeDashboardDataFromDatabase() {
     });
   });
 
-  const tastingUsedByMarket = new Map(
-    closuresResult.rows.map((row) => [row.market_id, numberValue(row.tasting_used)]),
+  const tastingActivityByMarket = new Map(
+    closuresResult.rows.map((row) => [row.market_id, {
+      units: numberValue(row.tasting_used),
+      contacts: numberValue(row.contacts, numberValue(row.tasting_used) * DEGUSTATION_CONTACTS_PER_UNIT),
+    }]),
   );
 
   const personalStockRows = personalCanjeResult.rows.map((row) => {
@@ -515,7 +531,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
 
   const tastingStockRows = inventoryResult.rows.map((row) => {
     const tastingRemaining = numberValue(row.tasting_stock);
-    const tastingUsedUnits = tastingUsedByMarket.get(row.market_id) ?? 0;
+    const tastingActivity = tastingActivityByMarket.get(row.market_id) || { units: 0, contacts: 0 };
     return blankSalesRow({
       codigoVenta: `inventario-degustacion-${row.market_id}`,
       fecha: dateOnly(row.updated_at),
@@ -525,8 +541,8 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       provincia: row.province || '',
       distrito: row.district || '',
       tipo: 'INVENTARIO_DEGUSTACION',
-      stockDegustacionEntregado: tastingRemaining + tastingUsedUnits,
-      degustacionUtilizada: tastingUsedUnits * DEGUSTATION_CONTACTS_PER_UNIT,
+      stockDegustacionEntregado: tastingRemaining + tastingActivity.units,
+      degustacionUtilizada: tastingActivity.contacts,
       stockDegustacionRestante: tastingRemaining,
       estado: 'SINCRONIZADO',
     });

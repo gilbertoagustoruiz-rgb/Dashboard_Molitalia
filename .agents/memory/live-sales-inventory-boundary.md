@@ -14,3 +14,9 @@ Cuando existen asignaciones personales del módulo Canjes, el inventario general
 **Why:** Los movimientos `AJUSTE_CANJES` dirigidos a un promotor registran unidades por producto; las ventas posteriores consumen la mecánica del promotor que las realizó. Agregar el inventario general mezcla stock no asignado con stock personal.
 
 **How to apply:** Agrupar asignaciones por promotor y producto, restar los componentes de las ventas activas del mismo promotor y mostrar asignado, unidades utilizadas y saldo. Usar inventario general solo como respaldo si no existen asignaciones personales.
+
+La atribución territorial de ventas, canjes, cierres y contactos sigue el mercado vigente asignado al promotor.
+
+**Why:** Algunos registros históricos guardan un mercado vacío o distinto, aunque el promotor tenga una asignación vigente; usar ese campo distribuye la actividad en el mercado equivocado.
+
+**How to apply:** Resolver primero promotor → asignación → mercado y usar el mercado del registro solo si no existe asignación. Para contactos de degustación, sumar `leads` en el mercado resuelto.
