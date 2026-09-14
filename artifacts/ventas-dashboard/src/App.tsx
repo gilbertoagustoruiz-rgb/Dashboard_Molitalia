@@ -9,6 +9,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
+import belowTradeLogo from '@assets/image_1789345811585.png';
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -307,10 +308,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
     <div className="dashboard-shell min-h-[100dvh] text-foreground">
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-[250px] flex-col overflow-hidden bg-sidebar text-sidebar-foreground transition-transform duration-200 lg:translate-x-0 ${mobileNav ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex h-[76px] shrink-0 items-center justify-center border-b border-[#d9e1e6] bg-[#f8fafb]">
-          <div className="flex items-baseline leading-none text-[#172b3d]">
-            <span className="text-[17px] font-medium tracking-[-0.07em]">below</span>
-            <span className="ml-0.5 font-display text-[31px] font-light tracking-[-0.09em]">trade</span>
-          </div>
+          <img src={belowTradeLogo} alt="below trade — Soluciones en el punto de venta" className="h-full w-full object-contain px-2 py-2" />
         </div>
         <div className="flex min-h-0 flex-1 flex-col px-4 py-5">
           <div className="px-3">
