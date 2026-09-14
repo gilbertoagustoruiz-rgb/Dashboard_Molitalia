@@ -520,7 +520,7 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
   const [canjeProduct, setCanjeProduct] = useState('');
   const degustationContacts = rows.reduce((total, row) => total + row.degustacionUtilizada, 0);
   const degustationUnitsUsed = degustationContacts / 30;
-  const canjeProducts = useMemo(() => deriveCanjeProductKardex(rows), [rows]);
+  const canjeProducts = useMemo(() => deriveCanjeProductKardex(data, rows), [data, rows]);
   const canjeStock = rows.reduce((total, row) => total + row.canjesEntregados, 0);
   const canjeUsed = rows.reduce((total, row) => total + row.canjesRealizados, 0);
   const degustacionStock = rows.reduce((total, row) => total + row.stockDegustacionEntregado, 0);
@@ -558,13 +558,39 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
   </section>;
 }
 
-function deriveCanjeProductKardex(rows: SalesRow[]): KardexRow[] {
+function deriveCanjeProductKardex(kardexData: KardexRow[], rows: SalesRow[]): KardexRow[] {
   const products = [
     { name: 'Avena Clásica', match: /avena/i },
     { name: 'Spaguetti', match: /spag(?:hetti|uetti)/i },
     { name: 'Batea', match: /batea/i },
     { name: 'Mandil', match: /mandil/i },
   ];
+  const consolidated = products.map((product) => {
+    const matches = kardexData.filter((item) => product.match.test(item.name));
+    if (!matches.length) return null;
+    return {
+      name: product.name,
+      canjes: 0,
+      canjesEntregados: matches.reduce((total, item) => total + item.canjesEntregados, 0),
+      canjesRealizados: matches.reduce((total, item) => total + item.canjesRealizados, 0),
+      canjesRestantes: matches.reduce((total, item) => total + item.canjesRestantes, 0),
+      degustacionEntregada: 0,
+      degustacionUtilizada: 0,
+      degustacionRestante: 0,
+    };
+  });
+  if (consolidated.some((item) => item && (item.canjesEntregados > 0 || item.canjesRestantes > 0))) {
+    return consolidated.map((item, index) => item ?? {
+      name: products[index].name,
+      canjes: 0,
+      canjesEntregados: 0,
+      canjesRealizados: 0,
+      canjesRestantes: 0,
+      degustacionEntregada: 0,
+      degustacionUtilizada: 0,
+      degustacionRestante: 0,
+    });
+  }
   const personalRows = rows.filter((row) => row.tipo === 'ASIGNACION_CANJE');
   const snapshots = new Map<string, SalesRow>();
   if (!personalRows.length) rows.filter((row) => row.tipo === 'INVENTARIO_CANJE').forEach((row) => {
@@ -1113,9 +1139,9 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
               <Bar dataKey="degustacionUnidadesUtilizadas" name="Unidades de degustación utilizadas" fill="#268f7e" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey="degustacionUnidadesUtilizadas" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
               <Bar dataKey={keys.restante} name="Stock de degustación restante" fill="#d5a638" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey={keys.restante} position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
             </> : <>
-              <Bar dataKey="canjesEntregados" name="Stock asignado" fill="#4968a0" radius={[4, 4, 0, 0]} maxBarSize={26}><LabelList dataKey="canjesEntregados" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
-              <Bar dataKey="canjesRealizados" name="Unidades utilizadas" fill="#268f7e" radius={[4, 4, 0, 0]} maxBarSize={26}><LabelList dataKey="canjesRealizados" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
-              <Bar dataKey="canjesRestantes" name="Stock actual" fill="#d5a638" radius={[4, 4, 0, 0]} maxBarSize={26}><LabelList dataKey="canjesRestantes" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
+               <Bar dataKey="canjesEntregados" name="Stock asignado" fill="#4968a0" radius={[4, 4, 0, 0]} minPointSize={4} maxBarSize={26}><LabelList dataKey="canjesEntregados" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
+               <Bar dataKey="canjesRealizados" name="Unidades utilizadas" fill="#268f7e" radius={[4, 4, 0, 0]} minPointSize={4} maxBarSize={26}><LabelList dataKey="canjesRealizados" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
+               <Bar dataKey="canjesRestantes" name="Stock actual" fill="#d5a638" radius={[4, 4, 0, 0]} minPointSize={4} maxBarSize={26}><LabelList dataKey="canjesRestantes" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
             </>}
           </BarChart>
         </ResponsiveContainer>
