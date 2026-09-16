@@ -174,6 +174,8 @@ export type PromoterDailyRow = {
   totalCanjes: number;
   solesPorFecha: Record<string, number>;
   totalSoles: number;
+  unidadesPorFecha: Record<string, number>;
+  totalUnidades: number;
 };
 
 export type PromotoriaData = {
@@ -674,11 +676,13 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     const ciudad = row.provincia || 'Sin dato';
     const categoria = row.rolPromotor || 'Sin dato';
     const key = `${ciudad}|${categoria}|${promotor}`;
-    const current = dailyPromoterMap.get(key) ?? { promotor, ciudad, categoria, canjesPorFecha: {}, totalCanjes: 0, solesPorFecha: {}, totalSoles: 0 };
+    const current = dailyPromoterMap.get(key) ?? { promotor, ciudad, categoria, canjesPorFecha: {}, totalCanjes: 0, solesPorFecha: {}, totalSoles: 0, unidadesPorFecha: {}, totalUnidades: 0 };
     current.canjesPorFecha[row.fecha] = (current.canjesPorFecha[row.fecha] ?? 0) + row.canjesRealizados;
     current.totalCanjes += row.canjesRealizados;
     current.solesPorFecha[row.fecha] = (current.solesPorFecha[row.fecha] ?? 0) + row.ingresoTotal;
     current.totalSoles += row.ingresoTotal;
+    current.unidadesPorFecha[row.fecha] = (current.unidadesPorFecha[row.fecha] ?? 0) + row.unidadesTotales;
+    current.totalUnidades += row.unidadesTotales;
     dailyPromoterMap.set(key, current);
   });
   const recentDates = dailyStart ? Array.from({ length: 31 }, (_, index) => addDays(dailyStart, index)) : [];

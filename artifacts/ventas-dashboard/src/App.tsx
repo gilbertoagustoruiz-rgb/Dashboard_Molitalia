@@ -614,7 +614,7 @@ function deriveCanjeProductKardex(kardexData: KardexRow[], rows: SalesRow[]): Ka
 }
 
 function TrendsView({ rows, onSelectPeriod }: { rows: SalesRow[]; onSelectPeriod: (from: string, to: string) => void }) {
-  const [granularity, setGranularity] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
+  const [granularity, setGranularity] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [market, setMarket] = useState('');
   const [region, setRegion] = useState('');
   const [city, setCity] = useState('');
@@ -699,7 +699,7 @@ function TrendSelect({ label, value, options, allLabel, onChange }: { label: str
 }
 
 function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
-  const exportRows = data.map(({ fotos, ...item }) => ({ ...item, 'Fotos de canjes': fotos.map((photo) => `${photo.label}: ${photo.url}`).join(' | ') || 'Sin foto' }));
+  const exportRows = data.map(({ fotos, codigoVenta: _codigoVenta, promotor, ...item }) => ({ ...item, Promotor: promotor, 'Fotos de canjes': fotos.map((photo) => `${photo.label}: ${photo.url}`).join(' | ') || 'Sin foto' }));
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="tendencias-comparativo">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Comparativo semanal de canjes</h3>
@@ -707,9 +707,9 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
        <ElementExportActions targetId="tendencias-comparativo" fileName="comparativo-semanal-canjes" rows={exportRows} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
-       <table className="w-full min-w-[1320px] text-left text-[11px]">
-         <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="w-[116px] px-4 py-2.5">Fecha</th><th className="w-[126px] px-4 py-2.5">Semana</th><th className="w-[86px] px-4 py-2.5 text-right">Canjes</th><th className="w-[170px] px-4 py-2.5 text-center">Fotos</th><th className="w-[132px] px-4 py-2.5">Código venta</th><th className="w-[112px] px-4 py-2.5">Región</th><th className="w-[112px] px-4 py-2.5">Ciudad</th><th className="w-[132px] px-4 py-2.5">Mercado</th><th className="w-[190px] px-4 py-2.5">Promotor</th><th className="w-[190px] px-4 py-2.5">Cliente</th><th className="w-[112px] px-4 py-2.5 text-right">Semana anterior</th><th className="w-[122px] px-4 py-2.5 text-right">Variación</th></tr></thead>
-         <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.codigoVenta}-${item.fecha}`} className="transition-colors hover:bg-primary/[0.035]"><td className="whitespace-nowrap px-4 py-2.5 font-semibold">{item.fecha}</td><td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td><td className="px-4 py-2.5 font-data text-[10px]">{item.codigoVenta}</td><td className="px-4 py-2.5">{item.region}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="max-w-[190px] truncate px-4 py-2.5" title={item.promotor}>{item.promotor}</td><td className="max-w-[190px] truncate px-4 py-2.5" title={item.cliente}>{item.cliente}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.semanaAnterior)}</td><td className={`px-4 py-2.5 text-right font-data font-bold ${item.variacionSemanal === null ? 'text-muted-foreground' : item.variacionSemanal >= 0 ? 'text-primary' : 'text-destructive'}`}>{item.variacionSemanal === null ? '—' : `${item.variacionSemanal > 0 ? '+' : ''}${formatNumber(item.variacionSemanal, 1)}%`}</td></tr>)}</tbody>
+        <table className="w-full min-w-[1150px] text-left text-[11px]">
+          <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="w-[116px] px-4 py-2.5">Fecha</th><th className="w-[126px] px-4 py-2.5">Semana</th><th className="w-[86px] px-4 py-2.5 text-right">Canjes</th><th className="w-[170px] px-4 py-2.5 text-center">Fotos</th><th className="w-[112px] px-4 py-2.5">Región</th><th className="w-[112px] px-4 py-2.5">Ciudad</th><th className="w-[132px] px-4 py-2.5">Mercado</th><th className="w-[190px] px-4 py-2.5">Cliente</th><th className="w-[190px] px-4 py-2.5">Promotor</th><th className="w-[112px] px-4 py-2.5 text-right">Semana anterior</th><th className="w-[122px] px-4 py-2.5 text-right">Variación</th></tr></thead>
+          <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.codigoVenta}-${item.fecha}`} className="transition-colors hover:bg-primary/[0.035]"><td className="whitespace-nowrap px-4 py-2.5 font-semibold">{item.fecha}</td><td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td><td className="px-4 py-2.5">{item.region}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="max-w-[190px] truncate px-4 py-2.5" title={item.cliente}>{item.cliente}</td><td className="max-w-[190px] truncate px-4 py-2.5" title={item.promotor}>{item.promotor}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.semanaAnterior)}</td><td className={`px-4 py-2.5 text-right font-data font-bold ${item.variacionSemanal === null ? 'text-muted-foreground' : item.variacionSemanal >= 0 ? 'text-primary' : 'text-destructive'}`}>{item.variacionSemanal === null ? '—' : `${item.variacionSemanal > 0 ? '+' : ''}${formatNumber(item.variacionSemanal, 1)}%`}</td></tr>)}</tbody>
       </table>
     </div>
   </article>;
@@ -849,24 +849,27 @@ function PromoterMiniTrend({ data }: { data: PromotoriaData['weekly'][number]['w
 }
 
 function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['daily']; dates: PromotoriaData['dailyDates']; dateRange: PromotoriaData['dateRange'] }) {
-  const [metric, setMetric] = useState<'canjes' | 'soles'>('canjes');
+  const [metric, setMetric] = useState<'canjes' | 'soles' | 'unidades'>('canjes');
   const isMoney = metric === 'soles';
-  const maximum = Math.max(1, ...data.flatMap((item) => Object.values(isMoney ? item.solesPorFecha : item.canjesPorFecha)));
+  const isUnits = metric === 'unidades';
+  const metricLabel = isMoney ? 'Ventas en soles' : isUnits ? 'Ventas en unidades' : 'Canjes entregados';
+  const maximum = Math.max(1, ...data.flatMap((item) => Object.values(isMoney ? item.solesPorFecha : isUnits ? item.unidadesPorFecha : item.canjesPorFecha)));
   const exportRows = data.map((item) => Object.fromEntries([
     ['Ciudad', item.ciudad],
     ['Categoría', item.categoria],
     ['Promotor', item.promotor],
-    ...dates.map((date) => [date.date, isMoney ? formatMoney(item.solesPorFecha[date.date] ?? 0) : item.canjesPorFecha[date.date] ?? 0]),
-    ['Total', isMoney ? formatMoney(item.totalSoles) : item.totalCanjes],
+    ...dates.map((date) => [date.date, isMoney ? formatMoney(item.solesPorFecha[date.date] ?? 0) : isUnits ? item.unidadesPorFecha[date.date] ?? 0 : item.canjesPorFecha[date.date] ?? 0]),
+    ['Total', isMoney ? formatMoney(item.totalSoles) : isUnits ? item.totalUnidades : item.totalCanjes],
   ]));
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="promotoria-diario">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
-      <div><h3 className="font-display font-bold">Resumen diario por promotor</h3>
-       <p className="mt-1 text-[11px] text-muted-foreground">{isMoney ? 'Ventas en soles' : 'Canjes entregados'} por día, ciudad, categoría y vendedor · {dateRange.from || 'sin fecha'} — {dateRange.to || 'sin fecha'}</p></div>
+       <div><h3 className="font-display font-bold">Resumen diario por promotor</h3>
+        <p className="mt-1 text-[11px] text-muted-foreground">{metricLabel} por día, ciudad, categoría y vendedor · {dateRange.from || 'sin fecha'} — {dateRange.to || 'sin fecha'}</p></div>
       <div className="flex items-center gap-2">
         <div className="flex rounded-lg border border-border bg-background p-0.5" role="group" aria-label="Métrica del resumen diario">
-          <button type="button" onClick={() => setMetric('canjes')} className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold transition-colors ${!isMoney ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>Canjes</button>
+           <button type="button" onClick={() => setMetric('canjes')} className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold transition-colors ${metric === 'canjes' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>Canjes</button>
           <button type="button" onClick={() => setMetric('soles')} className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold transition-colors ${isMoney ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>Ventas S/</button>
+           <button type="button" onClick={() => setMetric('unidades')} className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold transition-colors ${isUnits ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>Ventas Und.</button>
         </div>
         <ElementExportActions targetId="promotoria-diario" fileName={`promotores-diario-${metric}`} rows={exportRows} />
       </div>
@@ -887,11 +890,11 @@ function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['
           <td className="sticky left-[120px] z-10 border-b border-r border-border/50 bg-card px-3 py-2 group-hover:bg-secondary">{item.categoria}</td>
           <td className="sticky left-[280px] z-10 border-b border-r border-border/50 bg-card px-3 py-2 font-semibold group-hover:bg-secondary">{item.promotor}</td>
           {dates.map((date) => {
-            const value = isMoney ? item.solesPorFecha[date.date] ?? 0 : item.canjesPorFecha[date.date] ?? 0;
+             const value = isMoney ? item.solesPorFecha[date.date] ?? 0 : isUnits ? item.unidadesPorFecha[date.date] ?? 0 : item.canjesPorFecha[date.date] ?? 0;
             const intensity = value / maximum;
-             return <td key={date.date} title={`${date.date}: ${isMoney ? formatMoney(value) : `${formatNumber(value)} canjes entregados`}`} className="border-b border-r border-border/50 px-1 py-2 text-center font-data font-bold text-foreground" style={{ backgroundColor: value ? `hsl(102 45% ${Math.round(94 - intensity * 48)}%)` : 'hsl(var(--card))' }}>{isMoney ? formatMoney(value) : formatNumber(value)}</td>;
+              return <td key={date.date} title={`${date.date}: ${isMoney ? formatMoney(value) : `${formatNumber(value)} ${isUnits ? 'unidades vendidas' : 'canjes entregados'}`}`} className="border-b border-r border-border/50 px-1 py-2 text-center font-data font-bold text-foreground" style={{ backgroundColor: value ? `hsl(102 45% ${Math.round(94 - intensity * 48)}%)` : 'hsl(var(--card))' }}>{isMoney ? formatMoney(value) : formatNumber(value)}</td>;
           })}
-          <td className="sticky right-0 z-10 border-b border-l border-border/50 bg-card px-3 py-2 text-right font-data font-bold group-hover:bg-secondary">{isMoney ? formatMoney(item.totalSoles) : formatNumber(item.totalCanjes)}</td>
+           <td className="sticky right-0 z-10 border-b border-l border-border/50 bg-card px-3 py-2 text-right font-data font-bold group-hover:bg-secondary">{isMoney ? formatMoney(item.totalSoles) : formatNumber(isUnits ? item.totalUnidades : item.totalCanjes)}</td>
         </tr>)}</tbody>
       </table>
     </div>
@@ -940,7 +943,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
       <MarketRegionBarChart data={data} metric="canjes" onSelect={(name) => applyChartFilter('region', name)} />
     </div>
     <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
-      <MarketRankingChart title="Top 10 de ventas por mercado" data={data.slice(0, 10)} metric="ingreso" color="#4968a0" onSelect={onSelect} />
+       <MarketRankingChart title="Top 10 de ventas por Ciudad" data={data.slice(0, 10)} metric="ingreso" color="#4968a0" onSelect={onSelect} />
       <MarketRankingChart title="Top 10 de canjes por mercado" data={[...data].sort((a, b) => b.canjes - a.canjes).slice(0, 10)} metric="canjes" color="#ee8062" onSelect={onSelect} />
     </div>
     <div>
