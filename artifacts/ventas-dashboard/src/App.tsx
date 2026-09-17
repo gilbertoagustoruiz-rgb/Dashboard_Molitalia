@@ -699,7 +699,19 @@ function TrendSelect({ label, value, options, allLabel, onChange }: { label: str
 }
 
 function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
-  const exportRows = data.map(({ fotos, codigoVenta: _codigoVenta, promotor, ...item }) => ({ ...item, Promotor: promotor, 'Fotos de canjes': fotos.map((photo) => `${photo.label}: ${photo.url}`).join(' | ') || 'Sin foto' }));
+  const exportRows = data.map(({ fotos, codigoVenta: _codigoVenta, promotor, ...item }) => ({
+    Fecha: item.fecha,
+    Semana: item.semana,
+    Canjes: item.totalCanjes,
+    Región: item.region,
+    Ciudad: item.ciudad,
+    Mercado: item.mercado,
+    Cliente: item.cliente,
+    'Semana anterior': item.semanaAnterior,
+    Variación: item.variacionSemanal,
+    'Fotos de canjes': fotos.map((photo) => `${photo.label}: ${photo.url}`).join(' | ') || 'Sin foto',
+    Promotor: promotor,
+  }));
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="tendencias-comparativo">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Comparativo semanal de canjes</h3>
@@ -708,8 +720,8 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
     </div>
     <div className="scrollbar-thin overflow-x-auto">
         <table className="w-full min-w-[1150px] text-left text-[11px]">
-          <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="w-[116px] px-4 py-2.5">Fecha</th><th className="w-[126px] px-4 py-2.5">Semana</th><th className="w-[86px] px-4 py-2.5 text-right">Canjes</th><th className="w-[170px] px-4 py-2.5 text-center">Fotos</th><th className="w-[112px] px-4 py-2.5">Región</th><th className="w-[112px] px-4 py-2.5">Ciudad</th><th className="w-[132px] px-4 py-2.5">Mercado</th><th className="w-[190px] px-4 py-2.5">Cliente</th><th className="w-[190px] px-4 py-2.5">Promotor</th><th className="w-[112px] px-4 py-2.5 text-right">Semana anterior</th><th className="w-[122px] px-4 py-2.5 text-right">Variación</th></tr></thead>
-          <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.codigoVenta}-${item.fecha}`} className="transition-colors hover:bg-primary/[0.035]"><td className="whitespace-nowrap px-4 py-2.5 font-semibold">{item.fecha}</td><td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td><td className="px-4 py-2.5">{item.region}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="max-w-[190px] truncate px-4 py-2.5" title={item.cliente}>{item.cliente}</td><td className="max-w-[190px] truncate px-4 py-2.5" title={item.promotor}>{item.promotor}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.semanaAnterior)}</td><td className={`px-4 py-2.5 text-right font-data font-bold ${item.variacionSemanal === null ? 'text-muted-foreground' : item.variacionSemanal >= 0 ? 'text-primary' : 'text-destructive'}`}>{item.variacionSemanal === null ? '—' : `${item.variacionSemanal > 0 ? '+' : ''}${formatNumber(item.variacionSemanal, 1)}%`}</td></tr>)}</tbody>
+          <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="w-[116px] px-4 py-2.5">Fecha</th><th className="w-[126px] px-4 py-2.5">Semana</th><th className="w-[86px] px-4 py-2.5 text-right">Canjes</th><th className="w-[170px] px-4 py-2.5 text-center">Fotos</th><th className="w-[112px] px-4 py-2.5">Región</th><th className="w-[112px] px-4 py-2.5">Ciudad</th><th className="w-[132px] px-4 py-2.5">Mercado</th><th className="w-[190px] px-4 py-2.5">Cliente</th><th className="w-[112px] px-4 py-2.5 text-right">Semana anterior</th><th className="w-[122px] px-4 py-2.5 text-right">Variación</th><th className="w-[190px] px-4 py-2.5">Promotor</th></tr></thead>
+          <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.codigoVenta}-${item.fecha}`} className="transition-colors hover:bg-primary/[0.035]"><td className="whitespace-nowrap px-4 py-2.5 font-semibold">{item.fecha}</td><td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td><td className="px-4 py-2.5">{item.region}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="max-w-[190px] truncate px-4 py-2.5" title={item.cliente}>{item.cliente}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.semanaAnterior)}</td><td className={`px-4 py-2.5 text-right font-data font-bold ${item.variacionSemanal === null ? 'text-muted-foreground' : item.variacionSemanal >= 0 ? 'text-primary' : 'text-destructive'}`}>{item.variacionSemanal === null ? '—' : `${item.variacionSemanal > 0 ? '+' : ''}${formatNumber(item.variacionSemanal, 1)}%`}</td><td className="max-w-[190px] truncate px-4 py-2.5" title={item.promotor}>{item.promotor}</td></tr>)}</tbody>
       </table>
     </div>
   </article>;
