@@ -38,10 +38,11 @@ function getPool() {
   }
   if (!pool) {
     const connectionUrl = new URL(process.env.BELOW_TRADE_DATABASE_URL);
+    const sslMode = connectionUrl.searchParams.get('sslmode')?.toLowerCase();
     connectionUrl.searchParams.delete('sslmode');
     pool = new Pool({
       connectionString: connectionUrl.toString(),
-      ssl: { rejectUnauthorized: true },
+      ssl: { rejectUnauthorized: sslMode !== 'require' },
       max: 3,
       connectionTimeoutMillis: 7_000,
       idleTimeoutMillis: 30_000,

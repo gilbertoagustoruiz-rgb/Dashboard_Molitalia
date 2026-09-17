@@ -752,7 +752,7 @@ export function filterRows(rows: SalesRow[], filters: FilterState) {
 }
 
 export function formatMoney(value: number) {
-  return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', maximumFractionDigits: 0 }).format(value);
+  return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 }
 
 export function formatNumber(value: number, maximumFractionDigits = 0) {
