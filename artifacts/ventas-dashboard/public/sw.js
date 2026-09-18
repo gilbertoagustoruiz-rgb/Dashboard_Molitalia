@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ventas-dashboard-v1';
+const CACHE_NAME = 'ventas-dashboard-v2';
 const APP_SHELL = new URL('./', self.registration.scope).toString();
 const MANIFEST = new URL('manifest.webmanifest', self.registration.scope).toString();
 const LOGO = new URL('logo.svg', self.registration.scope).toString();

@@ -1,14 +1,14 @@
 {
-  "name": "Reporte Ejecutivo de Ventas",
-  "short_name": "Ventas BT",
-  "description": "Dashboard ejecutivo de ventas, unidades, canjes, degustación y promotoría de Below Trade.",
+  "name": "Rp-Comercial Todino",
+  "short_name": "Rp-Comercial Todino",
+  "description": "Reporte comercial de ventas, unidades, canjes, degustación y promotoría.",
   "lang": "es-PE",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f6f9fb",
-  "theme_color": "#183c4e",
+  "background_color": "#ffdc00",
+  "theme_color": "#ffdc00",
   "icons": [
     {
       "src": "icons/icon-192.png",
