@@ -3,3 +3,4 @@
 - [Prioridad de fuente de ventas](sales-source-identity.md) — con conexión disponible, el aplicativo es la única fuente; Excel queda como respaldo.
 - [Desglose de marcas en ventas](sales-brand-mix.md) — PostgreSQL guarda las unidades por marca en `data.mix`; el adaptador debe normalizarlas al formato del dashboard.
 - [TLS de DigitalOcean](digitalocean-postgres-tls.md) — las conexiones con `sslmode=require` necesitan TLS sin validar una CA pública para evitar el fallback al API anterior.
+- [Actualización de íconos PWA](pwa-icon-cache.md) — cada cambio de marca debe usar rutas nuevas y versionar manifiesto/service worker para vencer la caché del dispositivo.

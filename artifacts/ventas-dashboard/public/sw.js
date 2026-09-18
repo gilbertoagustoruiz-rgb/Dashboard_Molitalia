@@ -1,6 +1,6 @@
 const CACHE_NAME = 'ventas-dashboard-v3';
 const APP_SHELL = new URL('./', self.registration.scope).toString();
-const MANIFEST = new URL('manifest.webmanifest', self.registration.scope).toString();
+const MANIFEST = new URL('manifest.webmanifest?v=todino-1', self.registration.scope).toString();
 const TODINO_ICON = new URL('icons/todino-512.png', self.registration.scope).toString();
 const TODINO_MASKABLE_ICON = new URL('icons/todino-512-maskable.png', self.registration.scope).toString();
 
