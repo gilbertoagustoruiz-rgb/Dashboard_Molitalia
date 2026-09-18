@@ -1,19 +1,65 @@
-const clearLegacyState = async () => {
-  const cacheNames = await caches.keys();
-  await Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)));
-  await self.registration.unregister();
+const CACHE_NAME = 'ventas-dashboard-v1';
+const APP_SHELL = new URL('./', self.registration.scope).toString();
+const MANIFEST = new URL('manifest.webmanifest', self.registration.scope).toString();
+const LOGO = new URL('logo.svg', self.registration.scope).toString();
+const FAVICON = new URL('favicon.svg', self.registration.scope).toString();
 
-  const windows = await self.clients.matchAll({
-    type: 'window',
-    includeUncontrolled: true,
-  });
-  await Promise.all(windows.map((client) => client.navigate(client.url)));
-};
+const isSameOrigin = (url) => url.origin === self.location.origin;
+const isApiRequest = (url) => /\/api(?:\/|$)/.test(url.pathname);
+const isStaticAsset = (request) => ['style', 'script', 'image', 'font', 'manifest'].includes(request.destination);
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll([APP_SHELL, MANIFEST, LOGO, FAVICON]))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(clearLegacyState());
+  event.waitUntil(
+    caches.keys()
+      .then((cacheNames) => Promise.all(
+        cacheNames
+          .filter((cacheName) => cacheName !== CACHE_NAME)
+          .map((cacheName) => caches.delete(cacheName)),
+      ))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (!isSameOrigin(url) || isApiRequest(url) || url.pathname.endsWith('/sw.js')) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            void caches.open(CACHE_NAME).then((cache) => cache.put(APP_SHELL, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(APP_SHELL)),
+    );
+    return;
+  }
+
+  if (!isStaticAsset(request)) return;
+
+  event.respondWith(
+    caches.match(request)
+      .then((cached) => cached || fetch(request).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })),
+  );
 });

@@ -353,12 +353,19 @@ server.on('request', async (request, response) => {
     '.css': 'text/css; charset=utf-8',
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
+    '.webmanifest': 'application/manifest+json; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
+    '.png': 'image/png',
     '.svg': 'image/svg+xml',
     '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   };
   response.setHeader('Content-Type', contentTypes[extension] || 'application/octet-stream');
-  response.setHeader('Cache-Control', extension === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable');
+  response.setHeader(
+    'Cache-Control',
+    ['.html', '.webmanifest', '.js'].includes(extension)
+      ? 'no-cache'
+      : 'public, max-age=31536000, immutable',
+  );
   createReadStream(safeFile).pipe(response);
 });
 
