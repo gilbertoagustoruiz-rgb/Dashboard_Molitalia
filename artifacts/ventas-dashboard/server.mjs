@@ -275,7 +275,10 @@ async function handleDashboardPhoto(request, response, pathname) {
 
 function applySecurityHeaders(response) {
   response.setHeader('X-Content-Type-Options', 'nosniff');
-  response.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  response.setHeader(
+    'Content-Security-Policy',
+    "frame-ancestors 'self' https://replit.com https://*.replit.com https://*.replit.dev https://*.replit.app",
+  );
   response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 }
 
