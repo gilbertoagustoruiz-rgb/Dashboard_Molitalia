@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ventas-dashboard-v3';
+const CACHE_NAME = 'ventas-dashboard-v4';
 const APP_SHELL = new URL('./', self.registration.scope).toString();
 const MANIFEST = new URL('manifest.webmanifest?v=todino-1', self.registration.scope).toString();
 const TODINO_ICON = new URL('icons/todino-512.png', self.registration.scope).toString();
@@ -7,6 +7,20 @@ const TODINO_MASKABLE_ICON = new URL('icons/todino-512-maskable.png', self.regis
 const isSameOrigin = (url) => url.origin === self.location.origin;
 const isApiRequest = (url) => /\/api(?:\/|$)/.test(url.pathname);
 const isStaticAsset = (request) => ['style', 'script', 'image', 'font', 'manifest'].includes(request.destination);
+const isNetworkFirstAsset = (request) => ['style', 'script', 'manifest'].includes(request.destination);
+
+const fetchAndCache = (request) => {
+  const networkRequest = new Request(request, { cache: 'no-store' });
+  return fetch(networkRequest)
+    .then((response) => {
+      if (response.ok) {
+        const copy = response.clone();
+        void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+      }
+      return response;
+    })
+    .catch(() => caches.match(request));
+};
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -53,13 +67,8 @@ self.addEventListener('fetch', (event) => {
   if (!isStaticAsset(request)) return;
 
   event.respondWith(
-    caches.match(request)
-      .then((cached) => cached || fetch(request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      })),
+    isNetworkFirstAsset(request)
+      ? fetchAndCache(request)
+      : caches.match(request).then((cached) => cached || fetchAndCache(request)),
   );
 });
