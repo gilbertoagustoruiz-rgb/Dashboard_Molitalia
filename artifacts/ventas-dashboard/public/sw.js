@@ -1,8 +1,8 @@
-const CACHE_NAME = 'ventas-dashboard-v2';
+const CACHE_NAME = 'ventas-dashboard-v3';
 const APP_SHELL = new URL('./', self.registration.scope).toString();
 const MANIFEST = new URL('manifest.webmanifest', self.registration.scope).toString();
-const LOGO = new URL('logo.svg', self.registration.scope).toString();
-const FAVICON = new URL('favicon.svg', self.registration.scope).toString();
+const TODINO_ICON = new URL('icons/todino-512.png', self.registration.scope).toString();
+const TODINO_MASKABLE_ICON = new URL('icons/todino-512-maskable.png', self.registration.scope).toString();
 
 const isSameOrigin = (url) => url.origin === self.location.origin;
 const isApiRequest = (url) => /\/api(?:\/|$)/.test(url.pathname);
@@ -11,7 +11,7 @@ const isStaticAsset = (request) => ['style', 'script', 'image', 'font', 'manifes
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll([APP_SHELL, MANIFEST, LOGO, FAVICON]))
+      .then((cache) => cache.addAll([APP_SHELL, MANIFEST, TODINO_ICON, TODINO_MASKABLE_ICON]))
       .then(() => self.skipWaiting()),
   );
 });
