@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
 import { parseWorkbook, deriveDashboard, deriveStockSnapshots, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
@@ -24,6 +25,124 @@ function downloadElementExcel(rows: ExportRow[], fileName: string, sheetName = '
   const workbook = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
   XLSX.writeFile(workbook, `${fileName}.xlsx`, { compression: true });
+}
+
+function resolvePhotoUrl(url: string) {
+  const path = url.startsWith('/api/dashboard/photo/')
+    ? `${import.meta.env.BASE_URL.replace(/\/$/, '')}${url}`
+    : url;
+  return new URL(path, window.location.origin).href;
+}
+
+async function imageToBase64(url: string) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('No se pudo cargar el logo para el Excel.');
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  let binary = '';
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  return `data:image/png;base64,${btoa(binary)}`;
+}
+
+async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Below Trade';
+  workbook.created = new Date();
+  workbook.modified = new Date();
+  workbook.title = 'Reporte Comparativo semanal de canjes';
+  workbook.subject = 'Comparativo semanal de canjes';
+
+  const worksheet = workbook.addWorksheet('Comparativo semanal', {
+    views: [{ state: 'frozen', ySplit: 5 }],
+    properties: { defaultRowHeight: 20 },
+  });
+  worksheet.columns = [
+    { key: 'fecha', width: 14 },
+    { key: 'semana', width: 19 },
+    { key: 'canjes', width: 11 },
+    { key: 'fotoBoleta', width: 54 },
+    { key: 'fotoCanje', width: 54 },
+    { key: 'region', width: 16 },
+    { key: 'ciudad', width: 16 },
+    { key: 'mercado', width: 20 },
+    { key: 'cliente', width: 28 },
+    { key: 'semanaAnterior', width: 17 },
+    { key: 'variacion', width: 14 },
+    { key: 'promotor', width: 24 },
+  ];
+
+  worksheet.mergeCells('A1:C2');
+  worksheet.mergeCells('D1:L2');
+  worksheet.mergeCells('A3:L3');
+  worksheet.mergeCells('A4:L4');
+  worksheet.getRow(1).height = 25;
+  worksheet.getRow(2).height = 25;
+  worksheet.getRow(3).height = 20;
+  worksheet.getRow(4).height = 10;
+  worksheet.getCell('D1').value = 'Reporte Comparativo semanal de canjes';
+  worksheet.getCell('D1').font = { name: 'Arial', size: 18, bold: true, color: { argb: 'FFFFFFFF' } };
+  worksheet.getCell('D1').alignment = { vertical: 'middle', horizontal: 'left' };
+  worksheet.getCell('D1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF183C4E' } };
+  worksheet.getCell('A3').value = 'Una fila por venta con canje, sus fotos y comparación frente a la semana anterior';
+  worksheet.getCell('A3').font = { name: 'Arial', size: 10, italic: true, color: { argb: 'FF64748B' } };
+  worksheet.getCell('A3').alignment = { vertical: 'middle' };
+  worksheet.getCell('A4').value = `Generado: ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date())}`;
+  worksheet.getCell('A4').font = { name: 'Arial', size: 9, color: { argb: 'FF64748B' } };
+
+  const logoBase64 = await imageToBase64(belowTradeLogo);
+  const logoId = workbook.addImage({ base64: logoBase64, extension: 'png' });
+  worksheet.addImage(logoId, { tl: { col: 0.12, row: 0.12 }, ext: { width: 170, height: 48 } });
+
+  const headerRow = worksheet.getRow(5);
+  headerRow.values = ['Fecha', 'Semana', 'Canjes', 'URL foto boleta', 'URL foto canje', 'Región', 'Ciudad', 'Mercado', 'Cliente', 'Semana anterior', 'Variación', 'Promotor'];
+  headerRow.height = 30;
+  headerRow.eachCell((cell) => {
+    cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF183C4E' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = { bottom: { style: 'medium', color: { argb: 'FF42B9AB' } } };
+  });
+
+  rows.forEach((item, index) => {
+    const photoByLabel = (label: TrendPhoto['label']) => item.fotos.find((photo) => photo.label === label)?.url;
+    const boletaUrl = photoByLabel('Boleta');
+    const canjeUrl = photoByLabel('Canje');
+    const row = worksheet.addRow({
+      fecha: item.fecha,
+      semana: item.semana,
+      canjes: item.totalCanjes,
+      fotoBoleta: boletaUrl ? { text: resolvePhotoUrl(boletaUrl), hyperlink: resolvePhotoUrl(boletaUrl) } : 'Sin foto',
+      fotoCanje: canjeUrl ? { text: resolvePhotoUrl(canjeUrl), hyperlink: resolvePhotoUrl(canjeUrl) } : 'Sin foto',
+      region: item.region,
+      ciudad: item.ciudad,
+      mercado: item.mercado,
+      cliente: item.cliente,
+      semanaAnterior: item.semanaAnterior,
+      variacion: item.variacionSemanal === null ? '—' : `${item.variacionSemanal > 0 ? '+' : ''}${formatNumber(item.variacionSemanal, 1)}%`,
+      promotor: item.promotor,
+    });
+    row.height = 30;
+    row.eachCell((cell, columnNumber) => {
+      cell.font = { name: 'Arial', size: 9, color: { argb: 'FF233142' } };
+      cell.alignment = { vertical: 'middle', horizontal: [3, 10, 11].includes(columnNumber) ? 'right' : 'left', wrapText: true };
+      cell.border = { bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } } };
+      if (index % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4FAF9' } };
+    });
+    [4, 5].forEach((columnNumber) => {
+      const cell = row.getCell(columnNumber);
+      if (cell.hyperlink) cell.font = { name: 'Arial', size: 9, underline: true, color: { argb: 'FF147D78' } };
+    });
+    row.getCell(3).font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF147D78' } };
+    row.getCell(11).font = { name: 'Arial', size: 9, bold: true, color: { argb: item.variacionSemanal !== null && item.variacionSemanal < 0 ? 'FFC24141' : 'FF147D78' } };
+  });
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const downloadUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = downloadUrl;
+  anchor.download = 'comparativo-semanal-canjes.xlsx';
+  anchor.click();
+  URL.revokeObjectURL(downloadUrl);
 }
 
 function salesExportRows(rows: SalesRow[]): ExportRow[] {
@@ -79,9 +198,9 @@ function printElementAsPdf(targetId: string) {
   window.setTimeout(cleanup, 1000);
 }
 
-function ElementExportActions({ targetId, fileName, rows }: { targetId: string; fileName: string; rows: ExportRow[] }) {
+function ElementExportActions({ targetId, fileName, rows, onExcel }: { targetId: string; fileName: string; rows: ExportRow[]; onExcel?: () => void | Promise<void> }) {
   return <div className="no-print flex shrink-0 items-center gap-1.5">
-    <button type="button" onClick={() => downloadElementExcel(rows, fileName)} className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1.5 text-[10px] font-bold text-muted-foreground transition-colors hover:border-primary hover:text-primary" title="Descargar este elemento en Excel"><FileSpreadsheet className="h-3.5 w-3.5" /> Excel</button>
+    <button type="button" onClick={() => void (onExcel ? onExcel() : downloadElementExcel(rows, fileName))} className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1.5 text-[10px] font-bold text-muted-foreground transition-colors hover:border-primary hover:text-primary" title="Descargar este elemento en Excel"><FileSpreadsheet className="h-3.5 w-3.5" /> Excel</button>
     <button type="button" onClick={() => printElementAsPdf(targetId)} className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1.5 text-[10px] font-bold text-muted-foreground transition-colors hover:border-primary hover:text-primary" title="Guardar este elemento como PDF a color"><FileText className="h-3.5 w-3.5" /> PDF</button>
   </div>;
 }
@@ -699,24 +818,11 @@ function TrendSelect({ label, value, options, allLabel, onChange }: { label: str
 }
 
 function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
-  const exportRows = data.map(({ fotos, codigoVenta: _codigoVenta, promotor, ...item }) => ({
-    Fecha: item.fecha,
-    Semana: item.semana,
-    Canjes: item.totalCanjes,
-    Región: item.region,
-    Ciudad: item.ciudad,
-    Mercado: item.mercado,
-    Cliente: item.cliente,
-    'Semana anterior': item.semanaAnterior,
-    Variación: item.variacionSemanal,
-    'Fotos de canjes': fotos.map((photo) => `${photo.label}: ${photo.url}`).join(' | ') || 'Sin foto',
-    Promotor: promotor,
-  }));
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="tendencias-comparativo">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Comparativo semanal de canjes</h3>
         <p className="mt-1 text-[11px] text-muted-foreground">Una fila por venta con canje, sus fotos y comparación frente a la semana anterior</p></div>
-       <ElementExportActions targetId="tendencias-comparativo" fileName="comparativo-semanal-canjes" rows={exportRows} />
+       <ElementExportActions targetId="tendencias-comparativo" fileName="comparativo-semanal-canjes" rows={[]} onExcel={() => downloadTrendComparisonExcel(data)} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
         <table className="w-full min-w-[1150px] text-left text-[11px]">
