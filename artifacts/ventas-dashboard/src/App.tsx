@@ -1223,7 +1223,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
     </div>
     <div>
       <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
-        <MarketDetailPanel data={data} onSelect={onSelect} />
+         <MarketDetailPanel rows={dashboard.rows} onSelect={onSelect} />
         <MarketClientTable data={data} onSelect={onSelect} />
       </div>
     </div>
@@ -1347,14 +1347,67 @@ function MarketRegionBarChart({ data, metric, onSelect }: { data: MarketDetailSu
   </article>;
 }
 
-function MarketDetailPanel({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
-  const exportRows = data.map((item) => ({ Mercado: item.name, Ciudad: item.ciudad, Canjes: item.canjes, Kilos: item.kilos, Venta: item.ingreso }));
+function MarketDetailPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: (name: string) => void }) {
+  const grouped = new Map<string, Map<string, Map<string, { canjes: number; kilos: number; ingreso: number }>>>();
+  rows.forEach((row) => {
+    const departamento = row.departamento || 'Sin dato';
+    const ciudad = row.provincia || 'Sin dato';
+    const mercado = row.mercado || 'Sin dato';
+    const cities = grouped.get(departamento) ?? new Map<string, Map<string, { canjes: number; kilos: number; ingreso: number }>>();
+    const markets = cities.get(ciudad) ?? new Map<string, { canjes: number; kilos: number; ingreso: number }>();
+    const current = markets.get(mercado) ?? { canjes: 0, kilos: 0, ingreso: 0 };
+    current.canjes += row.numeroCanjes;
+    current.kilos += row.peso;
+    current.ingreso += row.ingresoTotal;
+    markets.set(mercado, current);
+    cities.set(ciudad, markets);
+    grouped.set(departamento, cities);
+  });
+
+  const departments = [...grouped.entries()].sort(([left], [right]) => left.localeCompare(right, 'es'));
+  const detailRows = departments.flatMap(([departamento, cities]) => [...cities.entries()]
+    .flatMap(([ciudad, markets]) => [...markets.entries()].map(([mercado, values]) => ({ departamento, ciudad, mercado, ...values })))
+    .sort((left, right) => right.ingreso - left.ingreso));
+  const totals = detailRows.reduce((total, item) => ({
+    canjes: total.canjes + item.canjes,
+    kilos: total.kilos + item.kilos,
+    ingreso: total.ingreso + item.ingreso,
+  }), { canjes: 0, kilos: 0, ingreso: 0 });
+  const exportRows = departments.flatMap(([departamento, cities]) => {
+    const items = [...cities.entries()]
+      .flatMap(([ciudad, markets]) => [...markets.entries()].map(([mercado, values]) => ({ Departamento: departamento, Ciudad: ciudad, Mercado: mercado, Canjes: values.canjes, Kilos: values.kilos, 'Venta soles': values.ingreso })))
+      .sort((left, right) => right['Venta soles'] - left['Venta soles']);
+    const subtotal = items.reduce((total, item) => ({
+      canjes: total.canjes + item.Canjes,
+      kilos: total.kilos + item.Kilos,
+      ingreso: total.ingreso + item['Venta soles'],
+    }), { canjes: 0, kilos: 0, ingreso: 0 });
+    return [...items, { Departamento: `Subtotal ${departamento}`, Ciudad: '', Mercado: '', Canjes: subtotal.canjes, Kilos: subtotal.kilos, 'Venta soles': subtotal.ingreso }];
+  });
+  const tableRows = departments.flatMap(([departamento, cities]) => {
+    const items = [...cities.entries()]
+      .flatMap(([ciudad, markets]) => [...markets.entries()].map(([mercado, values]) => ({ departamento, ciudad, mercado, ...values })))
+      .sort((left, right) => right.ingreso - left.ingreso);
+    const subtotal = items.reduce((total, item) => ({
+      canjes: total.canjes + item.canjes,
+      kilos: total.kilos + item.kilos,
+      ingreso: total.ingreso + item.ingreso,
+    }), { canjes: 0, kilos: 0, ingreso: 0 });
+    return { departamento, items, subtotal };
+  });
   return <article className="panel overflow-hidden rounded-xl" data-export-id="mercado-detalle-principal">
     <div className="flex items-center justify-between gap-3 border-b border-border p-4"><h3 className="font-display font-bold">Resumen por mercado y ciudad</h3><ElementExportActions targetId="mercado-detalle-principal" fileName="detalle-mercado-ciudad" rows={exportRows} /></div>
     <div className="scrollbar-thin overflow-x-auto">
-      <table className="w-full min-w-[720px] text-left text-[11px]">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Nombre de mercado</th><th className="px-4 py-2.5">Ciudad / provincia</th><th className="px-4 py-2.5 text-right">Detalle de canjes (und)</th><th className="px-4 py-2.5 text-right">Kilos vendidos</th><th className="px-4 py-2.5 text-right">Venta en soles</th></tr></thead>
-        <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.kilos, 1)}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatMoney(item.ingreso)}</td></tr>)}</tbody>
+      <table className="w-full min-w-[900px] text-left text-[11px]">
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Departamento</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5 text-right">Canjes</th><th className="px-4 py-2.5 text-right">Kilos</th><th className="px-4 py-2.5 text-right">Venta soles</th></tr></thead>
+        <tbody className="divide-y divide-border/40">
+          {tableRows.map(({ departamento, items, subtotal }) => <Fragment key={departamento}>
+            <tr className="bg-secondary/45"><td colSpan={3} className="px-4 py-2.5 font-display font-bold text-foreground">Departamento: {departamento}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(subtotal.canjes)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(subtotal.kilos, 1)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatMoney(subtotal.ingreso)}</td></tr>
+            {items.map((item) => <tr key={`${item.departamento}-${item.ciudad}-${item.mercado}`} onClick={() => onSelect(item.mercado)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 text-muted-foreground">{item.departamento}</td><td className="px-4 py-2.5 font-semibold">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.kilos, 1)}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatMoney(item.ingreso)}</td></tr>)}
+            <tr className="border-t border-primary/20 bg-primary/[0.04]"><td colSpan={3} className="px-4 py-2.5 font-bold text-primary">Subtotal {departamento}</td><td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.canjes)}</td><td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.kilos, 1)}</td><td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatMoney(subtotal.ingreso)}</td></tr>
+          </Fragment>)}
+          <tr className="border-t-2 border-primary/30 bg-primary/10"><td colSpan={3} className="px-4 py-2.5 font-display font-bold">Total general</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.canjes)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.kilos, 1)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatMoney(totals.ingreso)}</td></tr>
+        </tbody>
       </table>
     </div>
   </article>;
