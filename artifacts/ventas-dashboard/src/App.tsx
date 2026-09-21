@@ -1240,16 +1240,16 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
 function MarketCanjeTable({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
   const rows = [...data].sort((a, b) => b.canjes - a.canjes);
   const total = rows.reduce((sum, item) => sum + item.canjes, 0);
-  const exportRows = rows.map((item) => ({ Mercado: item.name, Ciudad: item.ciudad, 'Canjes registrados': item.canjes, 'Participación de canjes': total ? item.canjes / total * 100 : 0, 'Unidades vendidas': item.unidades, 'Venta en soles': item.ingreso }));
+  const exportRows = rows.map((item) => ({ Ciudad: item.ciudad, Mercado: item.name, 'Canjes registrados': item.canjes, 'Participación de canjes': total ? item.canjes / total * 100 : 0, 'Unidades vendidas': item.unidades, 'Venta en soles': item.ingreso }));
   return <article className="panel overflow-hidden rounded-xl" data-export-id="mercado-detalle-canjes">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
-      <div><h3 className="font-display font-bold">Tabla detallada de canjes por mercado</h3><p className="mt-1 text-[11px] text-muted-foreground">Mercado, ciudad, canjes registrados y participación</p></div>
+      <div><h3 className="font-display font-bold">Tabla detallada de canjes por mercado</h3><p className="mt-1 text-[11px] text-muted-foreground">Ciudad, mercado, canjes registrados y participación</p></div>
       <ElementExportActions targetId="mercado-detalle-canjes" fileName="detalle-canjes-mercado" rows={exportRows} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
       <table className="w-full min-w-[760px] text-left text-[11px]">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5 text-right">Canjes registrados</th><th className="px-4 py-2.5 text-right">Participación</th><th className="px-4 py-2.5 text-right">Unidades vendidas</th><th className="px-4 py-2.5 text-right">Venta en soles</th></tr></thead>
-        <tbody className="divide-y divide-border/40">{rows.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.canjes)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(total ? item.canjes / total * 100 : 0, 1)}%</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ingreso)}</td></tr>)}</tbody>
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5 text-right">Canjes registrados</th><th className="px-4 py-2.5 text-right">Participación</th><th className="px-4 py-2.5 text-right">Unidades vendidas</th><th className="px-4 py-2.5 text-right">Venta en soles</th></tr></thead>
+        <tbody className="divide-y divide-border/40">{rows.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.canjes)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(total ? item.canjes / total * 100 : 0, 1)}%</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ingreso)}</td></tr>)}</tbody>
       </table>
     </div>
   </article>;
