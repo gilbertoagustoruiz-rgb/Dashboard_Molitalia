@@ -145,6 +145,92 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
   URL.revokeObjectURL(downloadUrl);
 }
 
+async function downloadSalesExcel(rows: SalesRow[]) {
+  const rawRows = salesExportRows(rows);
+  const exportRows = rawRows.map((item) => {
+    const row = { ...item };
+    (['URL foto boleta', 'URL foto canje'] as const).forEach((key) => {
+      const value = typeof row[key] === 'string' ? row[key] as string : '';
+      if (value) {
+        const url = resolvePhotoUrl(value);
+        row[key] = { text: url, hyperlink: url };
+      }
+    });
+    return row;
+  });
+  const keys = Object.keys(exportRows[0] ?? { Estado: 'Sin datos para los filtros activos' });
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Below Trade';
+  workbook.created = new Date();
+  workbook.modified = new Date();
+  workbook.title = 'Reporte completo de ventas';
+  workbook.subject = 'Ventas, canjes y degustación';
+
+  const worksheet = workbook.addWorksheet('Ventas', {
+    views: [{ state: 'frozen', ySplit: 5 }],
+    properties: { defaultRowHeight: 20 },
+  });
+  worksheet.columns = keys.map((key) => ({
+    key,
+    width: key.startsWith('URL foto') ? 54 : key.length > 24 ? 28 : Math.max(14, Math.min(24, key.length + 3)),
+  }));
+  const lastColumn = keys.length;
+  worksheet.mergeCells(1, 1, 2, 3);
+  worksheet.mergeCells(1, 4, 2, lastColumn);
+  worksheet.mergeCells(3, 1, 3, lastColumn);
+  worksheet.mergeCells(4, 1, 4, lastColumn);
+  worksheet.getRow(1).height = 25;
+  worksheet.getRow(2).height = 25;
+  worksheet.getRow(3).height = 20;
+  worksheet.getRow(4).height = 10;
+  worksheet.getCell('D1').value = 'Reporte completo de ventas';
+  worksheet.getCell('D1').font = { name: 'Arial', size: 18, bold: true, color: { argb: 'FFFFFFFF' } };
+  worksheet.getCell('D1').alignment = { vertical: 'middle', horizontal: 'left' };
+  worksheet.getCell('D1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF183C4E' } };
+  worksheet.getCell('A3').value = 'Ventas, unidades, canjes, degustación, promotoría y enlaces de evidencia fotográfica';
+  worksheet.getCell('A3').font = { name: 'Arial', size: 10, italic: true, color: { argb: 'FF64748B' } };
+  worksheet.getCell('A3').alignment = { vertical: 'middle' };
+  worksheet.getCell('A4').value = `Generado: ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date())}`;
+  worksheet.getCell('A4').font = { name: 'Arial', size: 9, color: { argb: 'FF64748B' } };
+
+  const logoBase64 = await imageToBase64(belowTradeLogo);
+  const logoId = workbook.addImage({ base64: logoBase64, extension: 'png' });
+  worksheet.addImage(logoId, { tl: { col: 0.12, row: 0.12 }, ext: { width: 170, height: 48 } });
+
+  const headerRow = worksheet.getRow(5);
+  headerRow.values = keys;
+  headerRow.height = 36;
+  headerRow.eachCell((cell) => {
+    cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF183C4E' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = { bottom: { style: 'medium', color: { argb: 'FF42B9AB' } } };
+  });
+
+  exportRows.forEach((item, index) => {
+    const row = worksheet.addRow(item);
+    row.height = 30;
+    row.eachCell((cell, columnNumber) => {
+      cell.font = { name: 'Arial', size: 9, color: { argb: 'FF233142' } };
+      cell.alignment = { vertical: 'middle', horizontal: typeof cell.value === 'number' ? 'right' : 'left', wrapText: true };
+      cell.border = { bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } } };
+      if (index % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4FAF9' } };
+      if ([keys.indexOf('URL foto boleta') + 1, keys.indexOf('URL foto canje') + 1].includes(columnNumber) && cell.hyperlink) {
+        cell.font = { name: 'Arial', size: 9, underline: true, color: { argb: 'FF147D78' } };
+      }
+    });
+  });
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const downloadUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = downloadUrl;
+  anchor.download = 'ventas-completas.xlsx';
+  anchor.click();
+  URL.revokeObjectURL(downloadUrl);
+}
+
 function salesExportRows(rows: SalesRow[]): ExportRow[] {
   return rows.map((row) => ({
     'Código de venta': row.codigoVenta,
@@ -480,7 +566,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
             <p className="text-[9px] font-bold uppercase tracking-[0.17em] text-sidebar-primary">Fuente activa</p>
             <p className="mt-2 truncate text-[11px] font-medium text-sidebar-foreground">{fileName}</p>
             <p className="mt-1 text-[10px] leading-relaxed text-sidebar-foreground/55">Datos procesados localmente en tu navegador.</p>
-             <button type="button" onClick={() => downloadElementExcel(salesExportRows(rows), 'ventas-completas', 'Ventas')} disabled={!rows.length} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary px-3 py-2 text-[11px] font-bold text-sidebar-primary-foreground transition-colors hover:bg-sidebar-primary/90 disabled:cursor-not-allowed disabled:opacity-50" title="Descargar toda la información usada para crear el reporte"><FileSpreadsheet className="h-3.5 w-3.5" /> Descargar Ventas</button>
+             <button type="button" onClick={() => void downloadSalesExcel(rows)} disabled={!rows.length} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary px-3 py-2 text-[11px] font-bold text-sidebar-primary-foreground transition-colors hover:bg-sidebar-primary/90 disabled:cursor-not-allowed disabled:opacity-50" title="Descargar toda la información usada para crear el reporte"><FileSpreadsheet className="h-3.5 w-3.5" /> Descargar Ventas</button>
             {isAdmin && <button onClick={() => fileInputRef.current?.click()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-sidebar-border px-3 py-2 text-[11px] font-semibold transition-colors hover:bg-sidebar"><Upload className="h-3.5 w-3.5" /> Reemplazar base</button>}
           </div>
           <button type="button" onClick={onExit} className="mt-3 flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-[11px] font-semibold text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"><LogOut className="h-3.5 w-3.5" /> Salir</button>
