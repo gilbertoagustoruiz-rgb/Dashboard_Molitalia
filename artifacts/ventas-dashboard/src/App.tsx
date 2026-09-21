@@ -1392,9 +1392,19 @@ function MarketDetailPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: (na
           {cityGroups.map(({ ciudad, items, subtotal }) => {
             const isExpanded = expandedCities[ciudad] ?? true;
             return <Fragment key={ciudad}>
-              <tr className="bg-secondary/45"><td colSpan={5} className="px-4 py-2.5"><button type="button" aria-expanded={isExpanded} aria-label={`${isExpanded ? 'Contraer' : 'Expandir'} ${ciudad}`} onClick={() => setExpandedCities((current) => ({ ...current, [ciudad]: !isExpanded }))} className="inline-flex items-center gap-2 font-display font-bold text-foreground"><span className="font-data text-primary">{isExpanded ? '▾' : '▸'}</span>{ciudad}</button></td></tr>
+              <tr className="bg-secondary/45">
+                {isExpanded
+                  ? <td colSpan={5} className="px-4 py-2.5"><button type="button" aria-expanded={isExpanded} aria-label={`${isExpanded ? 'Contraer' : 'Expandir'} ${ciudad}`} onClick={() => setExpandedCities((current) => ({ ...current, [ciudad]: !isExpanded }))} className="inline-flex items-center gap-2 font-display font-bold text-foreground"><span className="font-data text-primary">{isExpanded ? '▾' : '▸'}</span>{ciudad}</button></td>
+                  : <>
+                    <td className="px-4 py-2.5"><button type="button" aria-expanded={isExpanded} aria-label={`${isExpanded ? 'Contraer' : 'Expandir'} ${ciudad}`} onClick={() => setExpandedCities((current) => ({ ...current, [ciudad]: !isExpanded }))} className="inline-flex items-center gap-2 font-display font-bold text-foreground"><span className="font-data text-primary">{isExpanded ? '▾' : '▸'}</span>{ciudad}</button></td>
+                    <td className="px-4 py-2.5"></td>
+                    <td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.canjes)}</td>
+                    <td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.kilos, 3)}</td>
+                    <td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatMoney(subtotal.ingreso)}</td>
+                  </>}
+              </tr>
               {isExpanded && items.map((item) => <tr key={`${item.ciudad}-${item.mercado}`} onClick={() => onSelect(item.mercado)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 pl-8 font-semibold">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.kilos, 1)}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatMoney(item.ingreso)}</td></tr>)}
-               <tr className="border-t border-primary/20 bg-primary/[0.04]"><td className="px-4 py-2.5 pl-8" aria-label={`Total de ${ciudad}`}></td><td className="px-4 py-2.5 font-bold text-primary">Total</td><td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.canjes)}</td><td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.kilos, 3)}</td><td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatMoney(subtotal.ingreso)}</td></tr>
+               {isExpanded && <tr className="border-t border-primary/20 bg-primary/[0.04]"><td className="px-4 py-2.5 pl-8" aria-label={`Total de ${ciudad}`}></td><td className="px-4 py-2.5 font-bold text-primary">Total</td><td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.canjes)}</td><td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.kilos, 3)}</td><td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatMoney(subtotal.ingreso)}</td></tr>}
             </Fragment>;
           })}
           <tr className="border-t-2 border-primary/30 bg-primary/10"><td colSpan={2} className="px-4 py-2.5 font-display font-bold">Total general</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.canjes)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.kilos, 1)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatMoney(totals.ingreso)}</td></tr>
