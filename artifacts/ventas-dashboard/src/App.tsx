@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { parseWorkbook, deriveDashboard, deriveStockSnapshots, emptyFilters, filterRows, formatMoney, formatNumber, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { parseWorkbook, deriveDashboard, deriveStockSnapshots, emptyFilters, filterRows, formatMoney, formatNumber, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -1224,7 +1224,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
     <div>
       <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
          <MarketDetailPanel rows={dashboard.rows} onSelect={onSelect} />
-        <MarketClientTable data={data} onSelect={onSelect} />
+         <MarketClientTable rows={dashboard.rows} onSelect={onSelect} />
       </div>
     </div>
 
@@ -1404,33 +1404,84 @@ function MarketDetailPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: (na
   </article>;
 }
 
-function MarketClientTable({ data, onSelect }: { data: MarketDetailSummary[]; onSelect: (name: string) => void }) {
-  const exportRows = data.map((item) => ({ Mercado: item.name, Clientes: item.clientes, Ciudad: item.ciudad, Unidades: item.unidades, 'Tendencia semanal': item.weeklyTrend.map((point) => `${point.week}: ${point.units}`).join(' | ') }));
+type MarketCanjeTrendPoint = { week: string; canjes: number };
+type MarketCanjeRow = { ciudad: string; mercado: string; canjes: number; weeklyTrend: MarketCanjeTrendPoint[] };
+type MarketCanjeCityGroup = { ciudad: string; items: MarketCanjeRow[]; subtotal: MarketCanjeRow };
+
+function aggregateCanjeTrend(rows: SalesRow[]): MarketCanjeTrendPoint[] {
+  const weeklyCanjes = new Map<string, number>();
+  rows.forEach((row) => {
+    const week = weekStart(row.fecha);
+    if (week) weeklyCanjes.set(week, (weeklyCanjes.get(week) ?? 0) + row.numeroCanjes);
+  });
+  return [...weeklyCanjes.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([week, canjes]) => ({ week, canjes }));
+}
+
+function MarketClientTable({ rows, onSelect }: { rows: SalesRow[]; onSelect: (name: string) => void }) {
+  const [expandedCities, setExpandedCities] = useState<Record<string, boolean>>({});
+  const cityGroups: MarketCanjeCityGroup[] = [...new Set(rows.map((row) => row.provincia || 'Sin dato'))]
+    .map((ciudad) => {
+      const cityRows = rows.filter((row) => (row.provincia || 'Sin dato') === ciudad);
+      const marketNames = [...new Set(cityRows.map((row) => row.mercado || 'Sin dato'))];
+      const items = marketNames.map((mercado) => {
+        const marketRows = cityRows.filter((row) => (row.mercado || 'Sin dato') === mercado);
+        return { ciudad, mercado, canjes: marketRows.reduce((sum, row) => sum + row.numeroCanjes, 0), weeklyTrend: aggregateCanjeTrend(marketRows) };
+      }).sort((left, right) => right.canjes - left.canjes || left.mercado.localeCompare(right.mercado, 'es'));
+      return {
+        ciudad,
+        items,
+        subtotal: { ciudad, mercado: 'Total', canjes: cityRows.reduce((sum, row) => sum + row.numeroCanjes, 0), weeklyTrend: aggregateCanjeTrend(cityRows) },
+      };
+    })
+    .sort((left, right) => left.ciudad.localeCompare(right.ciudad, 'es'));
+  const totalCanjes = rows.reduce((sum, row) => sum + row.numeroCanjes, 0);
+  const exportRows = cityGroups.flatMap(({ ciudad, items, subtotal }) => [
+    ...items.map((item) => ({ Ciudad: ciudad, Mercado: item.mercado, Canjes: item.canjes, 'Tendencia semanal': item.weeklyTrend.map((point) => `${point.week}: ${point.canjes}`).join(' | ') })),
+    { Ciudad: ciudad, Mercado: 'Total', Canjes: subtotal.canjes, 'Tendencia semanal': subtotal.weeklyTrend.map((point) => `${point.week}: ${point.canjes}`).join(' | ') },
+  ]);
   return <article className="panel overflow-hidden rounded-xl" data-export-id="mercado-clientes">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Detalle de mercado</h3>
-      <p className="mt-1 text-[11px] text-muted-foreground">Clientes, ciudad, unidades y evolución semanal</p></div>
+      <p className="mt-1 text-[11px] text-muted-foreground">Ciudad → mercado, canjes y evolución semanal</p></div>
       <ElementExportActions targetId="mercado-clientes" fileName="mercado-clientes-tendencia" rows={exportRows} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
-      <table className="w-full min-w-[720px] text-left text-[11px]">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Nombre de mercado</th><th className="px-4 py-2.5 text-right">Cantidad de clientes</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5 text-right">Unidades</th><th className="px-4 py-2.5">Tendencia semanal</th></tr></thead>
-        <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.clientes)}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5"><WeeklyTrend trend={item.weeklyTrend} /></td></tr>)}</tbody>
+      <table className="w-full min-w-[620px] text-left text-[11px]">
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5 text-right">Canjes</th><th className="px-4 py-2.5">Tendencia semanal</th></tr></thead>
+        <tbody className="divide-y divide-border/40">
+          {cityGroups.map(({ ciudad, items, subtotal }) => {
+            const isExpanded = expandedCities[ciudad] ?? true;
+            return <Fragment key={ciudad}>
+              <tr className="bg-secondary/45"><td colSpan={4} className="px-4 py-2.5"><button type="button" aria-expanded={isExpanded} aria-label={`${isExpanded ? 'Contraer' : 'Expandir'} ${ciudad}`} onClick={() => setExpandedCities((current) => ({ ...current, [ciudad]: !isExpanded }))} className="inline-flex items-center gap-2 font-display font-bold text-foreground"><span className="font-data text-primary">{isExpanded ? '▾' : '▸'}</span>{ciudad}<span className="text-[10px] font-semibold text-muted-foreground">({items.length} mercados)</span></button></td></tr>
+              {isExpanded && items.map((item) => <tr key={`${item.ciudad}-${item.mercado}`} onClick={() => onSelect(item.mercado)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 pl-8 font-semibold">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.canjes)}</td><td className="px-4 py-2.5"><WeeklyCanjeTrend trend={item.weeklyTrend} /></td></tr>)}
+              {isExpanded && <tr className="border-t border-primary/20 bg-primary/[0.04]"><td className="px-4 py-2.5 pl-8 font-bold text-primary">{ciudad}</td><td className="px-4 py-2.5 font-bold text-primary">Total</td><td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.canjes)}</td><td className="px-4 py-2.5"><WeeklyCanjeTrend trend={subtotal.weeklyTrend} /></td></tr>}
+            </Fragment>;
+          })}
+          <tr className="border-t-2 border-primary/30 bg-primary/10"><td colSpan={2} className="px-4 py-2.5 font-display font-bold">Total general</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totalCanjes)}</td><td className="px-4 py-2.5"><WeeklyCanjeTrend trend={aggregateCanjeTrend(rows)} /></td></tr>
+        </tbody>
       </table>
     </div>
   </article>;
 }
 
-function WeeklyTrend({ trend }: { trend: MarketDetailSummary['weeklyTrend'] }) {
-  const maximum = Math.max(1, ...trend.map((point) => point.units));
-  const first = trend[0]?.units ?? 0;
-  const last = trend.at(-1)?.units ?? 0;
+function WeeklyCanjeTrend({ trend }: { trend: MarketCanjeTrendPoint[] }) {
+  const first = trend[0]?.canjes ?? 0;
+  const last = trend.at(-1)?.canjes ?? 0;
   const change = first ? ((last - first) / first) * 100 : 0;
-  return <div className="flex min-w-[180px] items-center gap-2">
-    <div className="flex h-8 w-28 items-end gap-0.5" aria-label="Unidades vendidas por semana">
-      {trend.map((point) => <span key={point.week} title={`Semana del ${point.week}: ${formatNumber(point.units)} unidades`} className="min-w-1 flex-1 rounded-t-sm bg-primary/75" style={{ height: `${Math.max(12, point.units / maximum * 100)}%` }} />)}
+  return <div className="flex min-w-[190px] items-center gap-2">
+    <div className="h-10 w-32" aria-label="Canjes registrados por semana">
+      {trend.length ? <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={trend} margin={{ top: 5, right: 4, left: 4, bottom: 2 }}>
+          <XAxis dataKey="week" hide />
+          <YAxis hide domain={[0, 'auto']} />
+          <Tooltip content={<ChartTooltip />} />
+          <Line dataKey="canjes" name="Canjes" stroke="#ee8062" strokeWidth={2} dot={{ r: 2 }} activeDot={{ r: 3 }} />
+        </LineChart>
+      </ResponsiveContainer> : <span className="text-[10px] text-muted-foreground">Sin datos</span>}
     </div>
-    <span className={`min-w-12 text-right font-data text-[10px] font-bold ${change >= 0 ? 'text-primary' : 'text-destructive'}`}>{change > 0 ? '+' : ''}{formatNumber(change, 1)}%</span>
+    <span className={`min-w-12 text-right font-data text-[10px] font-bold ${change >= 0 ? 'text-primary' : 'text-destructive'}`}>{first ? `${change > 0 ? '+' : ''}${formatNumber(change, 1)}%` : '—'}</span>
   </div>;
 }
 

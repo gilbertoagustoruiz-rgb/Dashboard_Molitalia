@@ -369,7 +369,7 @@ function sum(rows: SalesRow[], key: keyof SalesRow) {
   return rows.reduce((total, row) => total + Number(row[key] || 0), 0);
 }
 
-function weekStart(value: string) {
+export function weekStart(value: string) {
   const date = new Date(`${value}T12:00:00Z`);
   if (Number.isNaN(date.getTime())) return '';
   const daysSinceMonday = (date.getUTCDay() + 6) % 7;
