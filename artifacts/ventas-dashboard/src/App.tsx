@@ -701,6 +701,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
       <SummaryPanel title="Ventas por mercado" subtitle="Venta en soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money />
       <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
       <SummaryPanel title="Contactos de degustación por región" subtitle="Número de contactos por región" data={locationData('region', 'degustacionUtilizada')} metric="unidades" color="#d5a638" onSelect={(name) => applyChartFilter('region', name)} valueLabel="Número de contactos de degustación" />
+       <CitySalesMetricPanel rows={dashboard.rows} onSelect={(name) => applyChartFilter('provincia', name)} />
     </div>
 
   </section>;
@@ -1126,6 +1127,75 @@ function BasicSummaryTable({ data, money, valueLabel = 'Unidades Vendidas' }: { 
 function SummaryPanel({ title, subtitle, data, metric, color, onSelect, money, valueLabel = 'Unidades Vendidas' }: { title: string; subtitle: string; data: CommercialSummary[]; metric: 'ingreso' | 'unidades'; color: string; onSelect: (name: string) => void; money?: boolean; valueLabel?: string }) {
   const targetId = `resumen-${title.toLowerCase().replaceAll(' ', '-').replaceAll('/', '-')}`;
   return <article className="panel overflow-hidden rounded-xl" data-export-id={targetId} data-chart-title={title} data-chart-data-count={data.length}><div className="p-3 pb-0 sm:p-4 sm:pb-0"><div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">{title}</h3><p className="mt-1 text-[11px] text-muted-foreground">{subtitle}</p></div><ElementExportActions targetId={targetId} fileName={targetId} rows={data.map(({ registros: _registros, ...item }) => item)} /></div><div className="h-[200px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 24, right: 10, left: 0, bottom: 0 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} tickFormatter={(value) => money ? `S/${Math.round(value / 1000)}k` : formatNumber(value)} /><Tooltip content={<ChartTooltip />} /><Bar dataKey={metric} name={money ? 'Ingreso' : valueLabel} fill={color} radius={[5, 5, 0, 0]} maxBarSize={36} cursor="pointer"><LabelList dataKey={metric} position="top" formatter={(value: unknown) => money ? formatMoney(Number(value)) : formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} /></Bar></BarChart></ResponsiveContainer></div></div><BasicSummaryTable data={data} money={money} valueLabel={valueLabel} /></article>;
+}
+
+type CitySalesMetric = 'peso' | 'ingreso' | 'unidades';
+
+function CitySalesMetricPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: (name: string) => void }) {
+  const [metric, setMetric] = useState<CitySalesMetric>('peso');
+  const metricConfig: Record<CitySalesMetric, { label: string; name: string; color: string }> = {
+    peso: { label: 'KILOS', name: 'Venta en kilos', color: '#6fcfc2' },
+    ingreso: { label: 'SOLES', name: 'Venta en soles', color: '#4968a0' },
+    unidades: { label: 'UNIDADES', name: 'Unidades vendidas', color: '#ee8062' },
+  };
+  const data = useMemo(() => {
+    const grouped = new Map<string, { name: string; peso: number; ingreso: number; unidades: number }>();
+    rows.forEach((row) => {
+      const name = row.provincia || 'Sin dato';
+      const current = grouped.get(name) ?? { name, peso: 0, ingreso: 0, unidades: 0 };
+      current.peso += row.peso;
+      current.ingreso += row.ingresoTotal;
+      current.unidades += row.unidadesTotales;
+      grouped.set(name, current);
+    });
+    return [...grouped.values()].sort((left, right) => right[metric] - left[metric]);
+  }, [metric, rows]);
+  const selectedMetric = metricConfig[metric];
+  const exportRows = data.map((item) => ({
+    Ciudad: item.name,
+    'Venta en kilos': item.peso,
+    'Venta en soles': item.ingreso,
+    'Unidades vendidas': item.unidades,
+  }));
+  const targetId = 'resumen-ventas-metricas-ciudad';
+
+  return <article className="panel overflow-hidden rounded-xl lg:col-span-2" data-export-id={targetId}>
+    <div className="p-3 pb-0 sm:p-4 sm:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-display font-bold">Ventas por ciudad</h3>
+          <p className="mt-1 text-[11px] text-muted-foreground">Selecciona la métrica para comparar el desempeño por ciudad</p>
+        </div>
+        <ElementExportActions targetId={targetId} fileName="ventas-metricas-por-ciudad" rows={exportRows} />
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Métrica de ventas por ciudad">
+        {(Object.keys(metricConfig) as CitySalesMetric[]).map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={metric === option}
+            onClick={() => setMetric(option)}
+            className={`rounded-lg px-3 py-1.5 text-[10px] font-bold tracking-[0.08em] transition-colors ${metric === option ? 'bg-primary text-primary-foreground shadow-sm' : 'border border-border bg-card text-muted-foreground hover:border-primary hover:text-primary'}`}
+          >
+            {metricConfig[option].label}
+          </button>
+        ))}
+      </div>
+      <div className="h-[235px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 24, right: 12, left: 0, bottom: 8 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}>
+            <CartesianGrid className="chart-grid" vertical={false} />
+            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} />
+            <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} tickFormatter={(value) => metric === 'ingreso' ? `S/${Math.round(value / 1000)}k` : formatNumber(value, metric === 'peso' ? 1 : 0)} />
+            <Tooltip content={<ChartTooltip />} />
+            <Bar dataKey={metric} name={selectedMetric.name} fill={selectedMetric.color} radius={[5, 5, 0, 0]} maxBarSize={42} cursor="pointer">
+              <LabelList dataKey={metric} position="top" formatter={(value: unknown) => metric === 'ingreso' ? formatMoney(Number(value)) : formatNumber(Number(value), metric === 'peso' ? 1 : 0)} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  </article>;
 }
 
 function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
