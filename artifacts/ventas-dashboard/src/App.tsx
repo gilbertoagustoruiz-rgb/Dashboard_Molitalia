@@ -175,8 +175,8 @@ function salesExportRows(rows: SalesRow[]): ExportRow[] {
     'Stock canjes restante': row.stockCanjesRestante,
     'Detalle stock canjes restante': row.detalleStockCanjesRestante,
     Estado: row.estado,
-    'Foto de boleta': row.fotoBoleta ?? '',
-    'Foto del canje': row.fotoCanje ?? '',
+    'URL foto boleta': row.fotoBoleta ?? '',
+    'URL foto canje': row.fotoCanje ?? '',
   }));
 }
 
