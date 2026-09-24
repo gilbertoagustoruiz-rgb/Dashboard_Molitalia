@@ -24,6 +24,7 @@ export type SalesRow = {
   numeroCanjes: number;
   comentario: string;
   stockDegustacionEntregado: number;
+  stockDegustacionUtilizada?: number;
   degustacionUtilizada: number;
   stockDegustacionRestante: number;
   canjesEntregados: number;
@@ -103,6 +104,7 @@ export type KardexRow = {
   canjesRealizados: number;
   canjesRestantes: number;
   degustacionEntregada: number;
+  degustacionStockUtilizada?: number;
   degustacionUtilizada: number;
   degustacionRestante: number;
 };
@@ -235,7 +237,7 @@ const headers: Array<keyof SalesRow> = [
   'codigoVenta', 'fecha', 'promotor', 'rolPromotor', 'cliente', 'mercado', 'region',
   'departamento', 'provincia', 'distrito', 'tipo', 'producto', 'unidadesPorMarca',
   'montoUnitario', 'unidadesTotales', 'peso', 'ingresoTotal', 'bonificacion',
-  'numeroCanjes', 'comentario', 'stockDegustacionEntregado', 'degustacionUtilizada',
+  'numeroCanjes', 'comentario', 'stockDegustacionEntregado', 'stockDegustacionUtilizada', 'degustacionUtilizada',
   'stockDegustacionRestante', 'canjesEntregados', 'canjesRealizados',
   'stockCanjesRestante', 'detalleStockCanjesRestante', 'estado',
 ];
@@ -262,6 +264,7 @@ const headerAliases: Record<keyof SalesRow, string[]> = {
   numeroCanjes: ['número de canjes', 'numero de canjes', 'número canjes', 'numerodecanjes'],
   comentario: ['comentario'],
   stockDegustacionEntregado: ['stock degustación entregado', 'stock degustacion entregado'],
+  stockDegustacionUtilizada: ['unidades degustación descontadas del stock', 'unidades degustacion descontadas del stock'],
   degustacionUtilizada: ['degustación utilizada', 'degustacion utilizada'],
   stockDegustacionRestante: ['stock degustación restante', 'stock degustacion restante'],
   canjesEntregados: ['canjes entregados'],
@@ -540,18 +543,26 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     degustacionUtilizada: sum(items, 'degustacionUtilizada'),
     degustacionRestante: sum(items, 'stockDegustacionRestante'),
   })).sort((a, b) => b.canjesRealizados + b.degustacionUtilizada - (a.canjesRealizados + a.degustacionUtilizada));
+  const assignedTastingRows = stockRows.filter((row) => row.tipo === 'ASIGNACION_DEGUSTACION');
+  const marketTastingRows = stockRows.filter((row) => row.tipo === 'INVENTARIO_DEGUSTACION');
+  const tastingStockRows = assignedTastingRows.length
+    ? assignedTastingRows
+    : marketTastingRows.length ? marketTastingRows : stockRows;
   const degustacionKardex: KardexRow[] = [{
     name: 'Panetón Todino',
     canjes: 0,
     canjesEntregados: 0,
     canjesRealizados: 0,
     canjesRestantes: 0,
-    degustacionEntregada: sum(stockRows, 'stockDegustacionEntregado'),
-    degustacionUtilizada: sum(stockRows, 'degustacionUtilizada'),
-    degustacionRestante: sum(stockRows, 'stockDegustacionRestante'),
+    degustacionEntregada: sum(tastingStockRows, 'stockDegustacionEntregado'),
+    ...(assignedTastingRows.length
+      ? { degustacionStockUtilizada: sum(assignedTastingRows, 'stockDegustacionUtilizada') }
+      : {}),
+    degustacionUtilizada: sum(tastingStockRows, 'degustacionUtilizada'),
+    degustacionRestante: sum(tastingStockRows, 'stockDegustacionRestante'),
   }];
   const stock = [
-    { name: 'Degustación', entregado: sum(stockRows, 'stockDegustacionEntregado'), utilizado: sum(stockRows, 'degustacionUtilizada'), restante: sum(stockRows, 'stockDegustacionRestante') },
+    { name: 'Degustación', entregado: sum(tastingStockRows, 'stockDegustacionEntregado'), utilizado: sum(tastingStockRows, 'degustacionUtilizada'), restante: sum(tastingStockRows, 'stockDegustacionRestante') },
     { name: 'Canjes', entregado: sum(stockRows, 'canjesEntregados'), utilizado: sum(stockRows, 'canjesRealizados'), restante: sum(stockRows, 'stockCanjesRestante') },
   ];
   const stockEntregado = stock.reduce((n, item) => n + item.entregado, 0);

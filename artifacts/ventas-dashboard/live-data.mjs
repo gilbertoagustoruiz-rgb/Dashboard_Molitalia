@@ -2,6 +2,7 @@ import pg from 'pg';
 
 const { Pool } = pg;
 const DEGUSTATION_CONTACTS_PER_UNIT = 30;
+const BASE_TASTING_STOCK_PER_PROMOTER = 50;
 const EXCLUDED_PROMOTER_NAME = 'PROMOTOR PRUEBA';
 const EXCLUDED_PROMOTER_DNI = '12345678';
 const BELOW_TRADE_APP_URL = String(process.env.BELOW_TRADE_APP_URL || 'https://below-trade-panetones.replit.app').replace(/\/+$/, '');
@@ -170,6 +171,34 @@ function canjeProductKey(value) {
   return '';
 }
 
+function canjeAdjustmentProductQuantities(movement) {
+  const data = movement?.data && typeof movement.data === 'object' ? movement.data : movement || {};
+  const quantity = numberValue(movement?.quantity ?? data.quantity);
+  const products = { AVENA: 0, SPAGHETTI: 0, BATEA: 0, MANDIL: 0 };
+  const components = movement?.canjeComponents || data.canjeComponents || data.redemptionComponents;
+  if (components && typeof components === 'object' && Object.keys(components).length) {
+    Object.entries(components).forEach(([name, units]) => {
+      const key = canjeProductKey(name);
+      if (key) products[key] += numberValue(units) * quantity;
+    });
+    return products;
+  }
+
+  const item = firstText(data, ['itemId', 'item_id', 'product', 'productName', 'name'])
+    || firstText(movement, ['itemId', 'item_id', 'product', 'productName', 'name']);
+  const parsedComponents = canjeProductUsage(null, item, 1);
+  if (Object.values(parsedComponents).some((units) => units > 0)) {
+    Object.keys(products).forEach((key) => {
+      products[key] = parsedComponents[key] * quantity;
+    });
+    return products;
+  }
+
+  const directProduct = canjeProductKey(item);
+  if (directProduct) products[directProduct] = quantity;
+  return products;
+}
+
 function personalCanjeStockRow({ promoterId, promoter, role, product, assigned, used, updatedAt, market = {} }) {
   const current = Math.max(0, numberValue(assigned) - numberValue(used));
   return blankSalesRow({
@@ -188,6 +217,29 @@ function personalCanjeStockRow({ promoterId, promoter, role, product, assigned, 
     canjesRealizados: numberValue(used),
     stockCanjesRestante: current,
     detalleStockCanjesRestante: `${product}: ${current}`,
+    estado: 'SINCRONIZADO',
+  });
+}
+
+function personalTastingStockRow({ promoterId, promoter, role, adjustments, used, contacts, updatedAt, market = {} }) {
+  const assigned = Math.max(0, BASE_TASTING_STOCK_PER_PROMOTER + numberValue(adjustments));
+  const stockUsed = Math.max(0, numberValue(used));
+  return blankSalesRow({
+    codigoVenta: `asignacion-degustacion-${promoterId}`,
+    fecha: dateOnly(updatedAt),
+    promotor: promoter || promoterId || 'Sin dato',
+    rolPromotor: role || '',
+    mercado: market.name || 'Asignación personal',
+    region: market.region || '',
+    departamento: market.department || '',
+    provincia: market.province || '',
+    distrito: market.district || '',
+    tipo: 'ASIGNACION_DEGUSTACION',
+    producto: 'Panetón (degustación)',
+    stockDegustacionEntregado: assigned,
+    stockDegustacionUtilizada: stockUsed,
+    degustacionUtilizada: numberValue(contacts),
+    stockDegustacionRestante: Math.max(0, assigned - stockUsed),
     estado: 'SINCRONIZADO',
   });
 }
@@ -246,7 +298,10 @@ async function loadBelowTradeDashboardDataFromApi() {
   const markets = new Map((snapshot.markets || []).map((row) => [String(row.id), row]));
   const users = new Map((snapshot.users || []).map((row) => [String(row.id), row]));
   const clients = new Map((snapshot.clients || []).map((row) => [String(row.id), row]));
-  const assignments = new Map((snapshot.assignments || []).map((row) => [String(row.promoterId || ''), row]));
+  const assignments = new Map((snapshot.assignments || []).map((row) => [
+    String(row.promoterId || row.promoter_id || ''),
+    row,
+  ]));
   const sales = activeRows(snapshot.sales);
   const isExcludedSnapshotRecord = (record) => {
     const promoterId = String(record.promoterId || record.promoter_id || record.data?.promoterId || '');
@@ -318,29 +373,59 @@ async function loadBelowTradeDashboardDataFromApi() {
   });
 
   const tastingActivityByMarket = new Map();
+  const tastingActivityByPromoter = new Map();
   closures.forEach((closure) => {
-    const promoterId = String(closure.promoterId || '');
+    const data = closure.data && typeof closure.data === 'object' ? closure.data : {};
+    const promoterId = String(closure.promoterId || closure.promoter_id || data.promoterId || '');
     const promoterAssignment = assignments.get(promoterId) || {};
-    const marketId = String(promoterAssignment.marketIds?.[0] || closure.marketId || '');
+    const marketId = String(promoterAssignment.marketIds?.[0] || closure.marketId || data.marketId || '');
     const current = tastingActivityByMarket.get(marketId) || { units: 0, contacts: 0 };
-    const usedUnits = numberValue(closure.tastingUsed);
+    const usedUnits = firstNumber(closure, ['tastingUsed'], firstNumber(data, ['tastingUsed']));
+    const contacts = firstNumber(closure, ['leads', 'contacts'], firstNumber(data, ['leads', 'contacts']));
     current.units += usedUnits;
-    current.contacts += usedUnits > 0 ? numberValue(closure.leads) : 0;
+    current.contacts += usedUnits > 0 ? contacts : 0;
     tastingActivityByMarket.set(marketId, current);
+    if (promoterId) {
+      const promoterActivity = tastingActivityByPromoter.get(promoterId) || { units: 0, contacts: 0 };
+      promoterActivity.units += usedUnits;
+      promoterActivity.contacts += usedUnits > 0 ? contacts : 0;
+      tastingActivityByPromoter.set(promoterId, promoterActivity);
+    }
   });
 
   const personalAssignments = new Map();
   activeRows(snapshot.movements).forEach((movement) => {
-    if (normalizedText(movement.kind) !== 'AJUSTE_CANJES') return;
-    const promoterId = String(movement.promoterId || (String(movement.marketId || '').startsWith('PERSONAL:') ? String(movement.marketId).slice(9) : ''));
+    const data = movement.data && typeof movement.data === 'object' ? movement.data : movement;
+    if (normalizedText(movement.kind || data.kind) !== 'AJUSTE_CANJES') return;
+    const marketId = String(movement.marketId || data.marketId || '');
+    const promoterId = String(movement.promoterId || data.promoterId || (marketId.startsWith('PERSONAL:') ? marketId.slice(9) : ''));
     if (isExcludedSnapshotRecord({ ...movement, promoterId })) return;
-    const product = canjeProductKey(movement.itemId);
-    if (!promoterId || !product) return;
-    const key = `${promoterId}|${product}`;
-    const current = personalAssignments.get(key) || { promoterId, product, assigned: 0, updatedAt: '' };
-    current.assigned += numberValue(movement.quantity);
-    if (String(movement.date || '') > current.updatedAt) current.updatedAt = String(movement.date || '');
-    personalAssignments.set(key, current);
+    if (!promoterId) return;
+    const updatedAt = String(movement.date || movement.movementDate || data.date || '');
+    Object.entries(canjeAdjustmentProductQuantities(movement)).forEach(([product, assigned]) => {
+      if (!assigned) return;
+      const key = `${promoterId}|${product}`;
+      const current = personalAssignments.get(key) || { promoterId, product, assigned: 0, updatedAt: '' };
+      current.assigned += assigned;
+      if (updatedAt > current.updatedAt) current.updatedAt = updatedAt;
+      personalAssignments.set(key, current);
+    });
+  });
+  const tastingMovementsByPromoter = new Map();
+  activeRows(snapshot.movements).forEach((movement) => {
+    const data = movement.data && typeof movement.data === 'object' ? movement.data : movement;
+    const kind = normalizedText(movement.kind || data.kind);
+    if (kind !== 'AJUSTE_DEGUSTACION' && kind !== 'DEGUSTACION') return;
+    const marketId = String(movement.marketId || data.marketId || '');
+    const promoterId = String(movement.promoterId || data.promoterId || (marketId.startsWith('PERSONAL:') ? marketId.slice(9) : ''));
+    if (!promoterId || isExcludedSnapshotRecord({ ...movement, promoterId })) return;
+    const current = tastingMovementsByPromoter.get(promoterId) || { adjustments: 0, used: 0, updatedAt: '' };
+    const quantity = numberValue(movement.quantity ?? data.quantity);
+    if (kind === 'AJUSTE_DEGUSTACION') current.adjustments += quantity;
+    if (kind === 'DEGUSTACION') current.used += quantity;
+    const updatedAt = String(movement.date || movement.movementDate || data.date || '');
+    if (updatedAt > current.updatedAt) current.updatedAt = updatedAt;
+    tastingMovementsByPromoter.set(promoterId, current);
   });
   const personalStockRows = [...personalAssignments.values()].filter((assignment) => {
     const profile = users.get(assignment.promoterId) || {};
@@ -354,6 +439,34 @@ async function loadBelowTradeDashboardDataFromApi() {
       promoter: promoter.name,
       role: promoter.roleLabel || promoter.role,
       used: canjeProductUsedByPromoter.get(assignment.promoterId)?.[assignment.product] || 0,
+      market,
+    });
+  });
+
+  const assignedPromoterProfiles = new Map();
+  (snapshot.assignments || []).forEach((assignment) => {
+    const promoterId = String(assignment.promoterId || assignment.promoter_id || '');
+    if (!promoterId || assignedPromoterProfiles.has(promoterId)) return;
+    const marketId = String(assignment.marketIds?.[0] || assignment.market_ids?.[0] || assignment.marketId || assignment.market_id || '');
+    if (!marketId) return;
+    const profile = users.get(promoterId) || {};
+    if (isExcludedPromoter({ id: promoterId, name: profile.name, profile })) return;
+    assignedPromoterProfiles.set(promoterId, assignment);
+  });
+  const personalTastingStockRows = [...assignedPromoterProfiles.entries()].map(([promoterId, promoterAssignment]) => {
+    const promoter = users.get(promoterId) || {};
+    const marketId = String(promoterAssignment.marketIds?.[0] || promoterAssignment.market_ids?.[0] || promoterAssignment.marketId || promoterAssignment.market_id || '');
+    const market = markets.get(marketId) || {};
+    const movement = tastingMovementsByPromoter.get(promoterId) || {};
+    const activity = tastingActivityByPromoter.get(promoterId) || {};
+    return personalTastingStockRow({
+      promoterId,
+      promoter: promoter.name,
+      role: promoter.roleLabel || promoter.role,
+      adjustments: movement.adjustments,
+      used: movement.used,
+      contacts: activity.contacts,
+      updatedAt: movement.updatedAt,
       market,
     });
   });
@@ -407,7 +520,10 @@ async function loadBelowTradeDashboardDataFromApi() {
       estado: 'SINCRONIZADO',
     });
   });
-  const stockRows = [...(personalStockRows.length ? personalStockRows : legacyCanjeStockRows), ...tastingStockRows];
+  const stockRows = [
+    ...(personalStockRows.length ? personalStockRows : legacyCanjeStockRows),
+    ...(personalTastingStockRows.length ? personalTastingStockRows : tastingStockRows),
+  ];
 
   return {
     rows,
@@ -419,7 +535,7 @@ async function loadBelowTradeDashboardDataFromApi() {
 
 async function loadBelowTradeDashboardDataFromDatabase() {
   const database = getPool();
-  const [salesResult, inventoryResult, closuresResult, personalCanjeResult] = await Promise.all([
+  const [salesResult, inventoryResult, closuresResult, personalCanjeResult, promoterTastingResult] = await Promise.all([
     database.query(`
       SELECT
         s.*,
@@ -478,9 +594,10 @@ async function loadBelowTradeDashboardDataFromDatabase() {
     `),
     database.query(`
       SELECT
+        COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id) AS promoter_id,
         COALESCE(a.market_ids[1], sc.market_id) AS market_id,
         SUM(COALESCE(sc.tasting_used, 0)) AS tasting_used,
-         SUM(CASE WHEN COALESCE(sc.tasting_used, 0) > 0 THEN COALESCE(sc.leads, 0) ELSE 0 END) AS contacts
+        SUM(CASE WHEN COALESCE(sc.tasting_used, 0) > 0 THEN COALESCE(sc.leads, 0) ELSE 0 END) AS contacts
       FROM public.session_closures sc
       LEFT JOIN public.assignments a ON a.promoter_id = COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id)
       LEFT JOIN public.users u ON u.id = COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id)
@@ -498,23 +615,17 @@ async function loadBelowTradeDashboardDataFromDatabase() {
           NULLIF(sc.data->>'promoterDocumentNumber', ''),
           NULLIF(sc.promoter_id, '')
         ), '[^0-9]', '', 'g') <> '${EXCLUDED_PROMOTER_DNI}'
-      GROUP BY COALESCE(a.market_ids[1], sc.market_id)
+      GROUP BY
+        COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id),
+        COALESCE(a.market_ids[1], sc.market_id)
     `),
     database.query(`
-      WITH personal_stock AS (
-        SELECT
-          COALESCE(NULLIF(data->>'promoterId', ''), REGEXP_REPLACE(market_id, '^PERSONAL:', '')) AS promoter_id,
-          COALESCE(NULLIF(data->>'itemId', ''), item_id) AS product,
-          SUM(COALESCE(quantity, 0)) AS assigned,
-          MAX(COALESCE(NULLIF(data->>'date', '')::timestamptz, movement_date)) AS updated_at
-        FROM public.inventory_movements
-        WHERE kind = 'AJUSTE_CANJES'
-          AND (market_id LIKE 'PERSONAL:%' OR COALESCE(data->>'promoterId', '') <> '')
-          AND COALESCE(UPPER(status), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
-        GROUP BY 1, 2
-      )
       SELECT
-        ps.*,
+        COALESCE(NULLIF(im.data->>'promoterId', ''), REGEXP_REPLACE(im.market_id, '^PERSONAL:', '')) AS promoter_id,
+        COALESCE(NULLIF(im.data->>'itemId', ''), im.item_id) AS item_id,
+        im.quantity,
+        im.data,
+        COALESCE(NULLIF(im.data->>'date', '')::timestamptz, im.movement_date) AS updated_at,
         u.name AS promoter_name,
         u.role AS promoter_role,
         COALESCE(
@@ -530,11 +641,77 @@ async function loadBelowTradeDashboardDataFromDatabase() {
         m.department,
         m.province,
         m.district
-      FROM personal_stock ps
-      LEFT JOIN public.users u ON u.id = ps.promoter_id
-      LEFT JOIN public.assignments a ON a.promoter_id = ps.promoter_id
-      LEFT JOIN public.markets m ON m.id = a.market_ids[1]
-      ORDER BY u.name, ps.product
+      FROM public.inventory_movements im
+      LEFT JOIN public.users u ON u.id = COALESCE(NULLIF(im.data->>'promoterId', ''), REGEXP_REPLACE(im.market_id, '^PERSONAL:', ''))
+      LEFT JOIN LATERAL (
+        SELECT assignment.market_ids[1] AS market_id
+        FROM public.assignments assignment
+        WHERE assignment.promoter_id = COALESCE(NULLIF(im.data->>'promoterId', ''), REGEXP_REPLACE(im.market_id, '^PERSONAL:', ''))
+        ORDER BY assignment.market_ids[1]
+        LIMIT 1
+      ) a ON TRUE
+      LEFT JOIN public.markets m ON m.id = a.market_id
+      WHERE im.kind = 'AJUSTE_CANJES'
+        AND (im.market_id LIKE 'PERSONAL:%' OR COALESCE(im.data->>'promoterId', '') <> '')
+        AND COALESCE(UPPER(im.status), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
+      ORDER BY u.name, im.movement_date
+    `),
+    database.query(`
+      WITH assigned_promoters AS (
+        SELECT DISTINCT ON (a.promoter_id)
+          a.promoter_id,
+          a.market_ids[1] AS market_id
+        FROM public.assignments a
+        WHERE a.market_ids[1] IS NOT NULL
+        ORDER BY a.promoter_id, a.market_ids[1]
+      ),
+      tasting_movements AS (
+        SELECT
+          COALESCE(NULLIF(data->>'promoterId', ''), REGEXP_REPLACE(market_id, '^PERSONAL:', '')) AS promoter_id,
+          SUM(CASE WHEN kind = 'AJUSTE_DEGUSTACION' THEN COALESCE(quantity, 0) ELSE 0 END) AS adjustments,
+          SUM(CASE WHEN kind = 'DEGUSTACION' THEN COALESCE(quantity, 0) ELSE 0 END) AS used,
+          MAX(COALESCE(NULLIF(data->>'date', '')::timestamptz, movement_date)) AS updated_at
+        FROM public.inventory_movements
+        WHERE kind IN ('AJUSTE_DEGUSTACION', 'DEGUSTACION')
+          AND (market_id LIKE 'PERSONAL:%' OR COALESCE(data->>'promoterId', '') <> '')
+          AND COALESCE(UPPER(status), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
+        GROUP BY 1
+      )
+      SELECT
+        ap.promoter_id,
+        COALESCE(tm.adjustments, 0) AS adjustments,
+        COALESCE(tm.used, 0) AS used,
+        tm.updated_at,
+        u.name AS promoter_name,
+        u.role AS promoter_role,
+        COALESCE(
+          to_jsonb(u)->>'dni',
+          to_jsonb(u)->>'document',
+          to_jsonb(u)->>'documentNumber',
+          to_jsonb(u)->>'document_number',
+          to_jsonb(u)->>'numeroDocumento',
+          to_jsonb(u)->>'documento'
+        ) AS promoter_document,
+        m.name AS market_name,
+        m.region,
+        m.department,
+        m.province,
+        m.district
+      FROM assigned_promoters ap
+      LEFT JOIN tasting_movements tm ON tm.promoter_id = ap.promoter_id
+      LEFT JOIN public.users u ON u.id = ap.promoter_id
+      LEFT JOIN public.markets m ON m.id = ap.market_id
+      WHERE UPPER(COALESCE(u.name, '')) NOT LIKE '%${EXCLUDED_PROMOTER_NAME}%'
+        AND REGEXP_REPLACE(COALESCE(
+          to_jsonb(u)->>'dni',
+          to_jsonb(u)->>'document',
+          to_jsonb(u)->>'documentNumber',
+          to_jsonb(u)->>'document_number',
+          to_jsonb(u)->>'numeroDocumento',
+          to_jsonb(u)->>'documento',
+          NULLIF(ap.promoter_id, '')
+        ), '[^0-9]', '', 'g') <> '${EXCLUDED_PROMOTER_DNI}'
+      ORDER BY u.name
     `),
   ]);
 
@@ -616,36 +793,90 @@ async function loadBelowTradeDashboardDataFromDatabase() {
     });
   });
 
-  const tastingActivityByMarket = new Map(
-    closuresResult.rows.map((row) => [row.market_id, {
+  const tastingActivityByMarket = new Map();
+  const tastingActivityByPromoter = new Map();
+  closuresResult.rows.forEach((row) => {
+    const activity = {
       units: numberValue(row.tasting_used),
       contacts: numberValue(row.contacts, numberValue(row.tasting_used) * DEGUSTATION_CONTACTS_PER_UNIT),
-    }]),
-  );
+    };
+    const marketActivity = tastingActivityByMarket.get(row.market_id) || { units: 0, contacts: 0 };
+    marketActivity.units += activity.units;
+    marketActivity.contacts += activity.contacts;
+    tastingActivityByMarket.set(row.market_id, marketActivity);
+    if (row.promoter_id) {
+      const promoterActivity = tastingActivityByPromoter.get(row.promoter_id) || { units: 0, contacts: 0 };
+      promoterActivity.units += activity.units;
+      promoterActivity.contacts += activity.contacts;
+      tastingActivityByPromoter.set(row.promoter_id, promoterActivity);
+    }
+  });
 
-  const personalStockRows = personalCanjeResult.rows.filter((row) => !isExcludedPromoter({
+  const personalAssignments = new Map();
+  personalCanjeResult.rows.forEach((row) => {
+    const promoterId = String(row.promoter_id || '');
+    if (!promoterId || isExcludedPromoter({
+      id: promoterId,
+      name: row.promoter_name || '',
+      profile: { documentNumber: row.promoter_document },
+    })) return;
+    const movement = { ...row, itemId: row.item_id, quantity: row.quantity };
+    const updatedAt = String(row.updated_at || '');
+    Object.entries(canjeAdjustmentProductQuantities(movement)).forEach(([product, assigned]) => {
+      if (!assigned) return;
+      const key = `${promoterId}|${product}`;
+      const current = personalAssignments.get(key) || {
+        promoterId,
+        product,
+        assigned: 0,
+        updatedAt: '',
+        promoterName: row.promoter_name,
+        promoterRole: row.promoter_role,
+        promoterDocument: row.promoter_document,
+        market: {
+          name: row.market_name,
+          region: row.region,
+          department: row.department,
+          province: row.province,
+          district: row.district,
+        },
+      };
+      current.assigned += assigned;
+      if (updatedAt > current.updatedAt) current.updatedAt = updatedAt;
+      personalAssignments.set(key, current);
+    });
+  });
+  const personalStockRows = [...personalAssignments.values()].map((assignment) => personalCanjeStockRow({
+    promoterId: assignment.promoterId,
+    promoter: assignment.promoterName,
+    role: assignment.promoterRole,
+    product: assignment.product,
+    assigned: assignment.assigned,
+    used: canjeProductUsedByPromoter.get(assignment.promoterId)?.[assignment.product] || 0,
+    updatedAt: assignment.updatedAt,
+    market: assignment.market,
+  }));
+
+  const personalTastingStockRows = promoterTastingResult.rows.filter((row) => !isExcludedPromoter({
     id: String(row.promoter_id || ''),
     name: row.promoter_name || '',
     profile: { documentNumber: row.promoter_document },
-  })).map((row) => {
-    const product = canjeProductKey(row.product);
-    return personalCanjeStockRow({
-      promoterId: String(row.promoter_id || ''),
-      promoter: row.promoter_name,
-      role: row.promoter_role,
-      product,
-      assigned: row.assigned,
-      used: canjeProductUsedByPromoter.get(String(row.promoter_id || ''))?.[product] || 0,
-      updatedAt: row.updated_at,
-      market: {
-        name: row.market_name,
-        region: row.region,
-        department: row.department,
-        province: row.province,
-        district: row.district,
-      },
-    });
-  });
+  })).map((row) => personalTastingStockRow({
+    promoterId: String(row.promoter_id || ''),
+    promoter: row.promoter_name,
+    role: row.promoter_role,
+    adjustments: row.adjustments,
+    used: row.used,
+    contacts: tastingActivityByPromoter.get(String(row.promoter_id || ''))?.contacts || 0,
+    updatedAt: row.updated_at,
+    market: {
+      name: row.market_name,
+      region: row.region,
+      department: row.department,
+      province: row.province,
+      district: row.district,
+    },
+  }));
 
   const tastingStockRows = inventoryResult.rows.map((row) => {
     const tastingRemaining = numberValue(row.tasting_stock);
@@ -693,7 +924,10 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       estado: 'SINCRONIZADO',
     });
   });
-  const stockRows = [...(personalStockRows.length ? personalStockRows : legacyCanjeStockRows), ...tastingStockRows];
+  const stockRows = [
+    ...(personalStockRows.length ? personalStockRows : legacyCanjeStockRows),
+    ...(personalTastingStockRows.length ? personalTastingStockRows : tastingStockRows),
+  ];
 
   return {
     rows,

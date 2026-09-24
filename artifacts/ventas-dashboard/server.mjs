@@ -170,7 +170,9 @@ function dashboardSignature(payload) {
       row.numeroCanjes, row.canjesRealizados, row.estado,
     ]),
     stockRows: (payload.stockRows || []).map((row) => [
-      row.codigoVenta, row.fecha, row.canjesRealizados, row.stockCanjesRestante,
+      row.codigoVenta, row.fecha, row.tipo, row.promotor, row.producto,
+      row.canjesEntregados, row.canjesRealizados, row.stockCanjesRestante,
+      row.stockDegustacionEntregado, row.stockDegustacionUtilizada,
       row.degustacionUtilizada, row.stockDegustacionRestante,
     ]),
   });

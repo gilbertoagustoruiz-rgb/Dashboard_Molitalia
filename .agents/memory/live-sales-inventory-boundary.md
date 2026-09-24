@@ -20,3 +20,9 @@ La atribución territorial de ventas, canjes, cierres y contactos sigue el merca
 **Why:** Algunos registros históricos guardan un mercado vacío o distinto, aunque el promotor tenga una asignación vigente; usar ese campo distribuye la actividad en el mercado equivocado.
 
 **How to apply:** Resolver primero promotor → asignación → mercado y usar el mercado del registro solo si no existe asignación. Para contactos de degustación, sumar `leads` únicamente cuando el mismo cierre tenga consumo real de degustación (`tasting_used > 0`); ignorar `leads` aislados con consumo cero.
+
+El stock de Panetón (degustación) inicia en 50 unidades por promotor; reposiciones personales se suman y los movimientos `DEGUSTACION` descuentan unidades físicas. Contactos ÷ 30 es un indicador separado, no el saldo del kardex.
+
+**Why:** Los cierres de sesión registran contactos y los movimientos de inventario registran cantidades físicas; ambas fuentes pueden divergir.
+
+**How to apply:** Calcular el saldo por promotor con base de 50 + ajustes personales − movimientos físicos, limitarlo a cero y mostrar contactos ÷ 30 aparte. No mezclar la reserva general del mercado con stock personal.
