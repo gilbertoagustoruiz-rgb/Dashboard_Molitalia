@@ -766,7 +766,7 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
     </div>
     <div className="mt-3 grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
       <div>
-        <KardexProductTable data={filteredCanjeProducts} kind="canjes" onSelect={handleProductSelect} />
+        <KardexProductTable data={filteredCanjeProducts} kind="canjes" onSelect={handleProductSelect} degustacionKardex={degustacionKardex} />
       </div>
       <div>
         <RegionalStockByKindTable rows={rows} kind="degustacion" />
@@ -1710,18 +1710,27 @@ function RegionalStockTable({ rows }: { rows: SalesRow[] }) {
   </article>;
 }
 
-function KardexProductTable({ data, kind, onSelect }: { data: KardexRow[]; kind: 'canjes' | 'degustacion'; onSelect: (name: string) => void }) {
+function KardexProductTable({ data, kind, onSelect, degustacionKardex = [] }: { data: KardexRow[]; kind: 'canjes' | 'degustacion'; onSelect: (name: string) => void; degustacionKardex?: KardexRow[] }) {
   const canjes = kind === 'canjes';
   if (canjes) {
-    const exportRows = data.map((item) => ({ Producto: item.name, 'Stock asignado': item.canjesEntregados, 'Unidades utilizadas': item.canjesRealizados, 'Stock actual': item.canjesRestantes }));
-    const totals = data.reduce((sum, item) => ({
+    const tastingSource = degustacionKardex[0];
+    const tastingRow: KardexRow | undefined = tastingSource ? {
+      ...tastingSource,
+      name: 'Panetón (degustación)',
+      canjesEntregados: tastingSource.degustacionEntregada,
+      canjesRealizados: tastingSource.degustacionUtilizada / 30,
+      canjesRestantes: tastingSource.degustacionRestante,
+    } : undefined;
+    const productRows = tastingRow ? [...data, tastingRow] : data;
+    const exportRows = productRows.map((item) => ({ Producto: item.name, 'Stock asignado': item.canjesEntregados, 'Unidades utilizadas': item.canjesRealizados, 'Stock actual': item.canjesRestantes }));
+    const totals = productRows.reduce((sum, item) => ({
       assigned: sum.assigned + item.canjesEntregados,
       used: sum.used + item.canjesRealizados,
       remaining: sum.remaining + item.canjesRestantes,
     }), { assigned: 0, used: 0, remaining: 0 });
     return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="kardex-tabla-canjes">
       <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Detalle por producto</h3><p className="mt-1 text-[11px] text-muted-foreground">Unidades asignadas a promotores, utilizadas en ventas y saldo actual</p></div><ElementExportActions targetId="kardex-tabla-canjes" fileName="kardex-canjes-productos" rows={exportRows} /></div>
-      <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[620px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Producto</th><th className="px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">Unidades utilizadas</th><th className="px-4 py-2.5 text-right">Stock actual</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjesEntregados)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.canjesRestantes)}</td></tr>)}</tbody><tfoot className="border-t border-border bg-secondary/35"><tr><td className="px-4 py-2.5 font-bold">Total</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.assigned)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.used)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.remaining)}</td></tr></tfoot></table></div>
+      <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[620px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Producto</th><th className="px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">Unidades utilizadas</th><th className="px-4 py-2.5 text-right">Stock actual</th></tr></thead><tbody className="divide-y divide-border/40">{productRows.map((item) => { const isTasting = item.name === 'Panetón (degustación)'; return <tr key={item.name} onClick={isTasting ? undefined : () => onSelect(item.name)} className={isTasting ? 'border-t border-border/70 bg-secondary/20' : 'cursor-pointer transition-colors hover:bg-primary/[0.035]'}><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjesEntregados)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.canjesRestantes)}</td></tr>; })}</tbody><tfoot className="border-t border-border bg-secondary/35"><tr><td className="px-4 py-2.5 font-bold">Total</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.assigned)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.used)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.remaining)}</td></tr></tfoot></table></div>
     </article>;
   }
   const rows = data.map((item) => ({
