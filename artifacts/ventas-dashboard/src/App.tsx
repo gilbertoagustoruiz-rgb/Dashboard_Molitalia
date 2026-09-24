@@ -1723,26 +1723,54 @@ function KardexProductTable({ data, kind, onSelect }: { data: KardexRow[]; kind:
 function RegionalStockByKindTable({ rows, kind }: { rows: SalesRow[]; kind: 'canjes' | 'degustacion' }) {
   const canjes = kind === 'canjes';
   if (canjes) {
-    const productLabel = (value: string) => value === 'AVENA' ? 'Avena Clásica' : value === 'SPAGHETTI' ? 'Spaghetti' : value.charAt(0) + value.slice(1).toLowerCase();
-    const grouped = new Map<string, { promotor: string; categoria: string; mercado: string; producto: string; assigned: number; used: number; remaining: number }>();
+    const productLabel = (value: string) => {
+      if (/avena/i.test(value)) return 'Avena Clásica';
+      if (/spag/i.test(value)) return 'Spaghetti';
+      if (/batea/i.test(value)) return 'Batea';
+      if (/mandil/i.test(value)) return 'Mandil';
+      return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
+    };
+    const grouped = new Map<string, { ciudad: string; mercado: string; products: Map<string, { assigned: number; used: number; remaining: number }> }>();
     rows.filter((row) => row.tipo === 'ASIGNACION_CANJE').forEach((row) => {
-      const promotor = row.promotor || 'Sin dato';
-      const categoria = row.rolPromotor || 'Sin dato';
+      const ciudad = row.provincia || 'Sin dato';
       const mercado = row.mercado || 'Sin dato';
       const producto = productLabel(row.producto || 'Sin dato');
-      const key = `${promotor}|${producto}`;
-      const current = grouped.get(key) ?? { promotor, categoria, mercado, producto, assigned: 0, used: 0, remaining: 0 };
-      current.assigned += row.canjesEntregados;
-      current.used += row.canjesRealizados;
-      current.remaining += row.stockCanjesRestante;
+      const key = JSON.stringify([ciudad, mercado]);
+      const current = grouped.get(key) ?? { ciudad, mercado, products: new Map() };
+      const amounts = current.products.get(producto) ?? { assigned: 0, used: 0, remaining: 0 };
+      amounts.assigned += row.canjesEntregados;
+      amounts.used += row.canjesRealizados;
+      amounts.remaining += row.stockCanjesRestante;
+      current.products.set(producto, amounts);
       grouped.set(key, current);
     });
-    const data = [...grouped.values()].sort((a, b) => a.promotor.localeCompare(b.promotor) || a.producto.localeCompare(b.producto));
-    const totals = data.reduce((sum, item) => ({ assigned: sum.assigned + item.assigned, used: sum.used + item.used, remaining: sum.remaining + item.remaining }), { assigned: 0, used: 0, remaining: 0 });
-    const exportRows = data.map((item) => ({ Promotor: item.promotor, Categoría: item.categoria, Mercado: item.mercado, Producto: item.producto, 'Stock asignado': item.assigned, 'Unidades utilizadas': item.used, 'Stock actual': item.remaining }));
+    const data = [...grouped.values()].sort((a, b) => a.ciudad.localeCompare(b.ciudad) || a.mercado.localeCompare(b.mercado));
+    const preferredProducts = ['Avena Clásica', 'Batea', 'Mandil', 'Spaghetti'];
+    const extraProducts = [...new Set(data.flatMap((item) => [...item.products.keys()]))]
+      .filter((product) => !preferredProducts.includes(product))
+      .sort((a, b) => a.localeCompare(b));
+    const products = [...preferredProducts, ...extraProducts];
+    const totalsByProduct = new Map(products.map((product) => [product, { assigned: 0, used: 0, remaining: 0 }]));
+    data.forEach((item) => item.products.forEach((amounts, product) => {
+      const total = totalsByProduct.get(product);
+      if (!total) return;
+      total.assigned += amounts.assigned;
+      total.used += amounts.used;
+      total.remaining += amounts.remaining;
+    }));
+    const exportRows = data.map((item) => {
+      const exportRow: Record<string, unknown> = { Ciudad: item.ciudad, Mercado: item.mercado };
+      products.forEach((product) => {
+        const amounts = item.products.get(product) ?? { assigned: 0, used: 0, remaining: 0 };
+        exportRow[`${product} - Stock asignado`] = amounts.assigned;
+        exportRow[`${product} - Unidades utilizadas`] = amounts.used;
+        exportRow[`${product} - Stock actual`] = amounts.remaining;
+      });
+      return exportRow;
+    });
     return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="kardex-canjes-promotor">
-      <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Stock de canjes por promotor</h3><p className="mt-1 text-[11px] text-muted-foreground">Asignaciones del módulo Canjes y descuentos internos por ventas registradas</p></div><ElementExportActions targetId="kardex-canjes-promotor" fileName="kardex-canjes-por-promotor" rows={exportRows} /></div>
-      <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[980px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Promotor</th><th className="px-4 py-2.5">Categoría</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5">Producto</th><th className="px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">Unidades utilizadas</th><th className="px-4 py-2.5 text-right">Stock actual</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.promotor}-${item.producto}`}><td className="px-4 py-2.5 font-semibold">{item.promotor}</td><td className="px-4 py-2.5">{item.categoria}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5 font-semibold">{item.producto}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.assigned)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.used)}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.remaining)}</td></tr>)}</tbody><tfoot className="border-t border-border bg-secondary/35"><tr><td colSpan={4} className="px-4 py-2.5 font-bold">Total</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.assigned)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.used)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.remaining)}</td></tr></tfoot></table></div>
+      <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Stock de canjes por ciudad y mercado</h3><p className="mt-1 text-[11px] text-muted-foreground">Stock asignado, utilizado y actual desglosado por producto</p></div><ElementExportActions targetId="kardex-canjes-promotor" fileName="kardex-canjes-por-ciudad-y-mercado" rows={exportRows} /></div>
+      <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[1440px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th rowSpan={2} className="px-4 py-2.5 align-middle">Ciudad</th><th rowSpan={2} className="px-4 py-2.5 align-middle">Mercado</th>{products.map((product) => <th key={product} colSpan={3} className="border-l border-border px-3 py-2.5 text-center">{product}</th>)}</tr><tr>{products.map((product) => <Fragment key={product}><th className="border-l border-border px-3 py-2.5 text-right">Stock asignado</th><th className="px-3 py-2.5 text-right">Unidades utilizadas</th><th className="px-3 py-2.5 text-right">Stock actual</th></Fragment>)}</tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.ciudad}-${item.mercado}`}><td className="px-4 py-2.5 font-semibold">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td>{products.map((product) => { const amounts = item.products.get(product) ?? { assigned: 0, used: 0, remaining: 0 }; return <Fragment key={product}><td className="border-l border-border/60 px-3 py-2.5 text-right font-data">{formatNumber(amounts.assigned)}</td><td className="px-3 py-2.5 text-right font-data">{formatNumber(amounts.used)}</td><td className="px-3 py-2.5 text-right font-data font-semibold">{formatNumber(amounts.remaining)}</td></Fragment>; })}</tr>)}</tbody><tfoot className="border-t border-border bg-secondary/35"><tr><td colSpan={2} className="px-4 py-2.5 font-bold">Total general</td>{products.map((product) => { const total = totalsByProduct.get(product) ?? { assigned: 0, used: 0, remaining: 0 }; return <Fragment key={product}><td className="border-l border-border px-3 py-2.5 text-right font-data font-bold">{formatNumber(total.assigned)}</td><td className="px-3 py-2.5 text-right font-data font-bold">{formatNumber(total.used)}</td><td className="px-3 py-2.5 text-right font-data font-bold">{formatNumber(total.remaining)}</td></Fragment>; })}</tr></tfoot></table></div>
     </article>;
   }
   const grouped = new Map<string, { region: string; ciudad: string; mercado: string; assigned: number; used: number; usedUnits: number; remaining: number }>();
