@@ -668,14 +668,27 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
   );
 }
 
+function isMissingLocationLabel(value: string) {
+  const normalized = value.trim().toLocaleLowerCase('es');
+  return !normalized || normalized === 'sin dato' || normalized === 'sin datos';
+}
+
+function omitMissingLocations<T extends { name: string }>(items: T[]) {
+  return items.filter((item) => !isMissingLocationLabel(item.name));
+}
+
 function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const degustacion = dashboard.stock.find((item) => item.name === 'Degustación');
   const locationData = (key: 'region' | 'provincia', metric: 'canjesRealizados' | 'degustacionUtilizada') => {
     const grouped = new Map<string, number>();
     const sourceRows = metric === 'degustacionUtilizada'
-      ? dashboard.stockRows
+      ? dashboard.stockRows.filter((row) => row.tipo === 'INVENTARIO_DEGUSTACION')
       : (dashboard.rows.length ? dashboard.rows : dashboard.stockRows);
-    sourceRows.forEach((row) => grouped.set(row[key] || 'Sin dato', (grouped.get(row[key] || 'Sin dato') ?? 0) + row[metric]));
+    sourceRows.forEach((row) => {
+      const name = String(row[key] ?? '').trim();
+      if (isMissingLocationLabel(name)) return;
+      grouped.set(name, (grouped.get(name) ?? 0) + row[metric]);
+    });
     return [...grouped.entries()].map(([name, unidades]) => ({ name, ingreso: 0, unidades, registros: 0 })).sort((a, b) => b.unidades - a.unidades);
   };
   return <section className="executive-summary-compact mt-3">
@@ -694,8 +707,8 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
     </div>
 
     <div className="mt-4 grid grid-cols-1 gap-2 border-t border-border/70 pt-3 lg:grid-cols-3">
-      <SummaryPanel title="Ventas por región" subtitle="Soles y unidades por región" data={dashboard.regions} metric="ingreso" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} money />
-      <SummaryPanel title="Ventas por ciudad" subtitle="Soles y unidades por ciudad" data={dashboard.cities} metric="ingreso" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} money horizontalBars />
+      <SummaryPanel title="Ventas por región" subtitle="Soles y unidades por región" data={omitMissingLocations(dashboard.regions)} metric="ingreso" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} money />
+      <SummaryPanel title="Ventas por ciudad" subtitle="Soles y unidades por ciudad" data={omitMissingLocations(dashboard.cities)} metric="ingreso" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} money horizontalBars />
        <SummaryPanel title="Canjes por región" subtitle="Canjes entregados por región" data={locationData('region', 'canjesRealizados')} metric="unidades" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} valueLabel="Canjes" />
        <SummaryPanel title="Canjes por ciudad" subtitle="Canjes entregados por ciudad" data={locationData('provincia', 'canjesRealizados')} metric="unidades" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} valueLabel="Canjes" horizontalBars />
       <SummaryPanel title="Ventas por mercado" subtitle="Soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money horizontalBars />
@@ -947,7 +960,11 @@ function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }:
   const canjeTotal = dashboard.rows.reduce((total, row) => total + row.canjesRealizados, 0);
   const byLocation = (key: 'region' | 'provincia') => {
     const grouped = new Map<string, number>();
-    dashboard.rows.forEach((row) => grouped.set(row[key] || 'Sin dato', (grouped.get(row[key] || 'Sin dato') ?? 0) + row.canjesRealizados));
+    dashboard.rows.forEach((row) => {
+      const name = String(row[key] ?? '').trim();
+      if (isMissingLocationLabel(name)) return;
+      grouped.set(name, (grouped.get(name) ?? 0) + row.canjesRealizados);
+    });
     return [...grouped.entries()].map(([name, canjes]) => ({ name, canjes })).sort((a, b) => b.canjes - a.canjes);
   };
   const evolution = [...dashboard.rows.reduce((grouped, row) => {
@@ -1234,7 +1251,8 @@ function CitySalesMetricPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: 
   const data = useMemo(() => {
     const grouped = new Map<string, { name: string; peso: number; ingreso: number; unidades: number }>();
     rows.forEach((row) => {
-      const name = row.provincia || 'Sin dato';
+      const name = String(row.provincia ?? '').trim();
+      if (isMissingLocationLabel(name)) return;
       const current = grouped.get(name) ?? { name, peso: 0, ingreso: 0, unidades: 0 };
       current.peso += row.peso;
       current.ingreso += row.ingresoTotal;
@@ -1479,14 +1497,14 @@ function MarketDetailPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: (na
     ingreso: total.ingreso + item.ingreso,
   }), { canjes: 0, kilos: 0, ingreso: 0 });
   const exportRows = cityGroups.flatMap(({ ciudad, items, subtotal }) => [
-    ...items.map((item) => ({ 'Ciudad Denominación': ciudad, 'Mercado Denominación': item.mercado, Canjes: item.canjes, Kilos: item.kilos, Soles: item.ingreso })),
-    { 'Ciudad Denominación': ciudad, 'Mercado Denominación': 'Total', Canjes: subtotal.canjes, Kilos: subtotal.kilos, Soles: subtotal.ingreso },
+    ...items.map((item) => ({ Ciudad: ciudad, Mercado: item.mercado, Canjes: item.canjes, Kilos: item.kilos, Soles: item.ingreso })),
+    { Ciudad: ciudad, Mercado: 'Total', Canjes: subtotal.canjes, Kilos: subtotal.kilos, Soles: subtotal.ingreso },
   ]);
   return <article className="panel overflow-hidden rounded-xl" data-export-id="mercado-detalle-principal">
     <div className="flex items-center justify-between gap-3 border-b border-border p-4"><div><h3 className="font-display font-bold">Detalle de Venta</h3><p className="mt-1 text-[11px] text-muted-foreground">Ciudad → mercado, con total por ciudad</p></div><ElementExportActions targetId="mercado-detalle-principal" fileName="detalle-venta-ciudad-mercado" rows={exportRows} /></div>
     <div className="scrollbar-thin overflow-x-auto">
       <table className="w-full min-w-[820px] text-left text-[11px]">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Ciudad Denominación</th><th className="px-4 py-2.5">Mercado Denominación</th><th className="px-4 py-2.5 text-right">Canjes</th><th className="px-4 py-2.5 text-right">Kg</th><th className="px-4 py-2.5 text-right">S/.</th></tr></thead>
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5 text-right">Canjes</th><th className="px-4 py-2.5 text-right">Kg</th><th className="px-4 py-2.5 text-right">S/.</th></tr></thead>
         <tbody className="divide-y divide-border/40">
           {cityGroups.map(({ ciudad, items, subtotal }) => {
             const isExpanded = expandedCities[ciudad] ?? true;
