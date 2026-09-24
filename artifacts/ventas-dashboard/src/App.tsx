@@ -695,7 +695,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
 
     <div className="mt-4 grid grid-cols-1 gap-2 border-t border-border/70 pt-3 lg:grid-cols-3">
       <SummaryPanel title="Ventas por región" subtitle="Soles y unidades por región" data={dashboard.regions} metric="ingreso" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} money />
-      <SummaryPanel title="Ventas por ciudad" subtitle="Soles y unidades por ciudad" data={dashboard.cities} metric="ingreso" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} money />
+      <SummaryPanel title="Ventas por ciudad" subtitle="Soles y unidades por ciudad" data={dashboard.cities} metric="ingreso" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} money horizontalBars />
        <SummaryPanel title="Canjes por región" subtitle="Canjes entregados por región" data={locationData('region', 'canjesRealizados')} metric="unidades" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} valueLabel="Canjes" />
        <SummaryPanel title="Canjes por ciudad" subtitle="Canjes entregados por ciudad" data={locationData('provincia', 'canjesRealizados')} metric="unidades" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} valueLabel="Canjes" />
       <SummaryPanel title="Ventas por mercado" subtitle="Soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money horizontalBars />
@@ -1244,6 +1244,10 @@ function CitySalesMetricPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: 
     return [...grouped.values()].sort((left, right) => right[metric] - left[metric]);
   }, [metric, rows]);
   const selectedMetric = metricConfig[metric];
+  const chartHeight = Math.max(235, data.length * 32);
+  const formatAxisValue = (value: number) => metric === 'ingreso'
+    ? `S/${Math.round(value / 1000)}k`
+    : formatNumber(value, metric === 'peso' ? 1 : 0);
   const exportRows = data.map((item) => ({
     Ciudad: item.name,
     Kilos: item.peso,
@@ -1274,18 +1278,20 @@ function CitySalesMetricPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: 
           </button>
         ))}
       </div>
-      <div className="h-[235px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 24, right: 12, left: 0, bottom: 8 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}>
-            <CartesianGrid className="chart-grid" vertical={false} />
-            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} />
-            <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} tickFormatter={(value) => metric === 'ingreso' ? `S/${Math.round(value / 1000)}k` : formatNumber(value, metric === 'peso' ? 1 : 0)} />
-            <Tooltip content={<ChartTooltip />} />
-            <Bar dataKey={metric} name={selectedMetric.name} fill={selectedMetric.color} radius={[5, 5, 0, 0]} maxBarSize={42} cursor="pointer">
-              <LabelList dataKey={metric} position="top" formatter={(value: unknown) => metric === 'ingreso' ? formatMoney(Number(value)) : formatNumber(Number(value), metric === 'peso' ? 1 : 0)} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} />
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
+      <div className="max-h-[420px] w-full overflow-y-auto">
+        <div style={{ height: chartHeight }} className="w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} layout="vertical" margin={{ top: 8, right: 92, left: 8, bottom: 8 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}>
+              <CartesianGrid className="chart-grid" horizontal={false} />
+              <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} tickFormatter={formatAxisValue} />
+              <YAxis type="category" dataKey="name" axisLine={false} tickLine={false} width={132} interval={0} tick={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} />
+              <Tooltip content={<ChartTooltip />} />
+              <Bar dataKey={metric} name={selectedMetric.name} fill={selectedMetric.color} radius={[0, 5, 5, 0]} maxBarSize={22} cursor="pointer">
+                <LabelList dataKey={metric} position="right" formatter={(value: unknown) => metric === 'ingreso' ? formatMoney(Number(value)) : formatNumber(Number(value), metric === 'peso' ? 1 : 0)} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       </div>
     </div>
   </article>;
