@@ -693,12 +693,12 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
       </div>
     </div>
 
-    <div className="mt-4 grid grid-cols-1 gap-2 border-t border-border/70 pt-3 lg:grid-cols-3">
+    <div className="mt-4 grid grid-cols-1 gap-2 border-t border-border/70 pt-3 lg:grid-cols-2">
       <SummaryPanel title="Ventas por región" subtitle="Venta en soles y unidades por región" data={dashboard.regions} metric="ingreso" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} money />
       <SummaryPanel title="Ventas por ciudad" subtitle="Venta en soles y unidades por ciudad" data={dashboard.cities} metric="ingreso" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} money />
        <SummaryPanel title="Canjes por región" subtitle="Canjes entregados por región" data={locationData('region', 'canjesRealizados')} metric="unidades" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} valueLabel="Canjes en zona" />
        <SummaryPanel title="Canjes por ciudad" subtitle="Canjes entregados por ciudad" data={locationData('provincia', 'canjesRealizados')} metric="unidades" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} valueLabel="Canjes en zona" />
-      <SummaryPanel title="Ventas por mercado" subtitle="Venta en soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money />
+      <SummaryPanel title="Ventas por mercado" subtitle="Venta en soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money horizontalBars />
       <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
       <SummaryPanel title="Contactos de degustación por región" subtitle="Número de contactos por región" data={locationData('region', 'degustacionUtilizada')} metric="unidades" color="#d5a638" onSelect={(name) => applyChartFilter('region', name)} valueLabel="Número de contactos de degustación" />
        <CitySalesMetricPanel rows={dashboard.rows} onSelect={(name) => applyChartFilter('provincia', name)} />
@@ -715,7 +715,7 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
         <MechanicsPanel data={dashboard.types} onSelect={(name) => applyChartFilter('mecanica', name)} />
         <SummaryPanel title="Resultados por región" subtitle="Ingreso por zona comercial" data={dashboard.regions} metric="ingreso" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} money />
         <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
-        <SummaryPanel title="Resultados por mercado" subtitle="Ingreso generado por punto de venta" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money />
+        <SummaryPanel title="Resultados por mercado" subtitle="Ingreso generado por punto de venta" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money horizontalBars />
         <SummaryPanel title="Resultados por producto" subtitle="Ingreso por presentación comercial" data={dashboard.products} metric="ingreso" color="#4968a0" onSelect={(name) => applyChartFilter('producto', name)} money />
         <SummaryPanel title="Resultados por ciudad" subtitle="Ingreso por provincia / ciudad" data={dashboard.cities} metric="ingreso" color="#d5a638" onSelect={(name) => applyChartFilter('provincia', name)} money />
       </div>
@@ -1115,7 +1115,56 @@ function BrandPiePanel({ data, onSelect }: { data: CommercialSummary[]; onSelect
   const totalIngreso = data.reduce((sum, item) => sum + item.ingreso, 0);
   const totalUnidades = data.reduce((sum, item) => sum + item.unidades, 0);
   const colors = ['#6fcfc2', '#4968a0', '#ee8062', '#d5a638', '#9362a0'];
-  return <article className="panel overflow-hidden rounded-xl" data-export-id="resumen-marcas" data-chart-title="Marcas" data-chart-data-count={data.length}><div className="p-3 pb-0 sm:p-4 sm:pb-0"><div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">Marcas</h3><p className="mt-1 text-[11px] text-muted-foreground">Ventas por marca de panetón</p></div><ElementExportActions targetId="resumen-marcas" fileName="participacion-marcas" rows={data.map(({ registros: _registros, ...item }) => item)} /></div><div className="grid grid-cols-1 gap-3 px-4 pb-4 sm:grid-cols-2"><div><p className="mb-1 text-center text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Soles</p><div className="h-[200px] w-full"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data} dataKey="ingreso" nameKey="name" name="Venta en Soles" innerRadius={48} outerRadius={76} paddingAngle={3} isAnimationActive={false} onClick={(item: any) => item?.name && onSelect(item.name)}>{data.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} cursor="pointer" />)}<LabelList dataKey="ingreso" position="inside" formatter={(value: unknown) => formatMoney(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Pie><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} formatter={(value) => <span className="text-[10px] text-muted-foreground">{value}</span>} /></PieChart></ResponsiveContainer></div></div><div><p className="mb-1 text-center text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Unidades</p><div className="h-[200px] w-full"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data} dataKey="unidades" nameKey="name" name="Unidades Vendidas" innerRadius={48} outerRadius={76} paddingAngle={3} isAnimationActive={false} onClick={(item: any) => item?.name && onSelect(item.name)}>{data.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} cursor="pointer" />)}<LabelList dataKey="unidades" position="inside" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Pie><Tooltip content={<ChartTooltip />} /><Legend iconType="circle" iconSize={7} formatter={(value) => <span className="text-[10px] text-muted-foreground">{value}</span>} /></PieChart></ResponsiveContainer></div></div></div></div><div className="scrollbar-thin overflow-x-auto border-t border-border"><table className="w-full min-w-[680px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Marca</th><th className="px-4 py-2.5 text-right">Venta en Soles</th><th className="px-4 py-2.5 text-right">Part. Soles</th><th className="px-4 py-2.5 text-right">Unidades Vendidas</th><th className="px-4 py-2.5 text-right">Part. Unidades</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name}><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ingreso)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(totalIngreso ? item.ingreso / totalIngreso * 100 : 0, 1)}%</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(totalUnidades ? item.unidades / totalUnidades * 100 : 0, 1)}%</td></tr>)}</tbody></table></div></article>;
+  const renderPie = (dataKey: 'ingreso' | 'unidades', label: string) => (
+    <div className="min-w-0">
+      <p className="mb-1 text-center text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
+      <div className="h-[145px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data}
+              dataKey={dataKey}
+              nameKey="name"
+              name={dataKey === 'ingreso' ? 'Venta en soles' : 'Unidades vendidas'}
+              outerRadius={60}
+              paddingAngle={1}
+              isAnimationActive={false}
+              onClick={(item: any) => item?.name && onSelect(item.name)}
+            >
+              {data.map((item, index) => <Cell key={item.name} fill={colors[index % colors.length]} cursor="pointer" />)}
+            </Pie>
+            <Tooltip content={<ChartTooltip />} />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+  return <article className="panel overflow-hidden rounded-xl" data-export-id="resumen-marcas" data-chart-title="Marcas" data-chart-data-count={data.length}>
+    <div className="p-3 pb-0 sm:p-4 sm:pb-0">
+      <div className="flex items-start justify-between gap-3">
+        <div><h3 className="font-display font-bold">Marcas</h3><p className="mt-1 text-[11px] text-muted-foreground">Participación en ventas por marca</p></div>
+        <ElementExportActions targetId="resumen-marcas" fileName="participacion-marcas" rows={data.map(({ registros: _registros, ...item }) => item)} />
+      </div>
+      <div className="grid grid-cols-2 gap-1 px-2 pt-2">
+        {renderPie('ingreso', 'Soles')}
+        {renderPie('unidades', 'Unidades')}
+      </div>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-border px-3 py-2.5">
+        {data.map((item, index) => (
+          <button key={item.name} type="button" onClick={() => onSelect(item.name)} className="flex min-w-0 items-start gap-1.5 rounded text-left text-[9px] leading-tight text-muted-foreground hover:text-foreground">
+            <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: colors[index % colors.length] }} />
+            <span className="min-w-0 break-words">{item.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+    <div className="scrollbar-thin overflow-x-auto border-t border-border">
+      <table className="w-full min-w-[680px] text-left text-[11px]">
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Marca</th><th className="px-4 py-2.5 text-right">Venta en Soles</th><th className="px-4 py-2.5 text-right">Part. Soles</th><th className="px-4 py-2.5 text-right">Unidades Vendidas</th><th className="px-4 py-2.5 text-right">Part. Unidades</th></tr></thead>
+        <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name}><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ingreso)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(totalIngreso ? item.ingreso / totalIngreso * 100 : 0, 1)}%</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(totalUnidades ? item.unidades / totalUnidades * 100 : 0, 1)}%</td></tr>)}</tbody>
+      </table>
+    </div>
+  </article>;
 }
 
 function BasicSummaryTable({ data, money, valueLabel = 'Unidades Vendidas' }: { data: CommercialSummary[]; money?: boolean; valueLabel?: string }) {
@@ -1124,9 +1173,53 @@ function BasicSummaryTable({ data, money, valueLabel = 'Unidades Vendidas' }: { 
   return <div className="scrollbar-thin overflow-x-auto border-t border-border"><table className="w-full min-w-[720px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Segmento</th>{money && <th className="px-4 py-2.5 text-right">Venta en Soles</th>}<th className="px-4 py-2.5 text-right">{valueLabel}</th>{money && <th className="px-4 py-2.5 text-right">Part. Soles</th>}<th className="px-4 py-2.5 text-right">Participación</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name}><td className="px-4 py-2.5 font-semibold">{item.name}</td>{money && <td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ingreso)}</td>}<td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td>{money && <td className="px-4 py-2.5 text-right font-data">{formatNumber(totalIngreso ? item.ingreso / totalIngreso * 100 : 0, 1)}%</td>}<td className="px-4 py-2.5 text-right font-data">{formatNumber(totalUnidades ? item.unidades / totalUnidades * 100 : 0, 1)}%</td></tr>)}</tbody></table></div>;
 }
 
-function SummaryPanel({ title, subtitle, data, metric, color, onSelect, money, valueLabel = 'Unidades Vendidas' }: { title: string; subtitle: string; data: CommercialSummary[]; metric: 'ingreso' | 'unidades'; color: string; onSelect: (name: string) => void; money?: boolean; valueLabel?: string }) {
+function HorizontalSummaryBars({ data, metric, color, onSelect, money, valueLabel }: { data: CommercialSummary[]; metric: 'ingreso' | 'unidades'; color: string; onSelect: (name: string) => void; money?: boolean; valueLabel: string }) {
+  const maxValue = Math.max(1, ...data.map((item) => item[metric]));
+  if (!data.length) return <div className="flex h-[200px] items-center justify-center text-xs text-muted-foreground">Sin datos para mostrar</div>;
+  return <div role="list" aria-label={`${valueLabel} por segmento`} style={{ height: Math.max(200, Math.min(320, data.length * 23)) }} className="flex h-[200px] flex-col justify-center gap-1 overflow-y-auto px-1 py-1">
+    {data.map((item) => {
+      const value = item[metric];
+      const width = Math.max(value > 0 ? 1.5 : 0, value / maxValue * 100);
+      return <button
+        key={item.name}
+        type="button"
+        role="listitem"
+        title={`${item.name}: ${money ? formatMoney(value) : formatNumber(value)}`}
+        aria-label={`${item.name}: ${money ? formatMoney(value) : formatNumber(value)} ${valueLabel}`}
+        onClick={() => onSelect(item.name)}
+        className="grid min-h-[18px] min-w-0 grid-cols-[minmax(74px,104px)_minmax(0,1fr)_auto] items-center gap-2 rounded px-1 text-left hover:bg-primary/[0.04]"
+      >
+        <span className="truncate text-[9px] font-medium text-muted-foreground" title={item.name}>{item.name}</span>
+        <span className="h-3 overflow-hidden rounded-full bg-secondary/75">
+          <span className="block h-full rounded-full" style={{ width: `${Math.min(100, width)}%`, backgroundColor: color }} />
+        </span>
+        <span className="whitespace-nowrap text-right font-data text-[9px] font-semibold text-foreground">{money ? formatMoney(value) : formatNumber(value)}</span>
+      </button>;
+    })}
+  </div>;
+}
+
+function SummaryPanel({ title, subtitle, data, metric, color, onSelect, money, valueLabel = 'Unidades Vendidas', horizontalBars = false }: { title: string; subtitle: string; data: CommercialSummary[]; metric: 'ingreso' | 'unidades'; color: string; onSelect: (name: string) => void; money?: boolean; valueLabel?: string; horizontalBars?: boolean }) {
   const targetId = `resumen-${title.toLowerCase().replaceAll(' ', '-').replaceAll('/', '-')}`;
-  return <article className="panel overflow-hidden rounded-xl" data-export-id={targetId} data-chart-title={title} data-chart-data-count={data.length}><div className="p-3 pb-0 sm:p-4 sm:pb-0"><div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">{title}</h3><p className="mt-1 text-[11px] text-muted-foreground">{subtitle}</p></div><ElementExportActions targetId={targetId} fileName={targetId} rows={data.map(({ registros: _registros, ...item }) => item)} /></div><div className="h-[200px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 24, right: 10, left: 0, bottom: 0 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} tickFormatter={(value) => money ? `S/${Math.round(value / 1000)}k` : formatNumber(value)} /><Tooltip content={<ChartTooltip />} /><Bar dataKey={metric} name={money ? 'Ingreso' : valueLabel} fill={color} radius={[5, 5, 0, 0]} maxBarSize={36} cursor="pointer"><LabelList dataKey={metric} position="top" formatter={(value: unknown) => money ? formatMoney(Number(value)) : formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} /></Bar></BarChart></ResponsiveContainer></div></div><BasicSummaryTable data={data} money={money} valueLabel={valueLabel} /></article>;
+  return <article className="panel overflow-hidden rounded-xl" data-export-id={targetId} data-chart-title={title} data-chart-data-count={data.length}>
+    <div className="p-3 pb-0 sm:p-4 sm:pb-0">
+      <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">{title}</h3><p className="mt-1 text-[11px] text-muted-foreground">{subtitle}</p></div><ElementExportActions targetId={targetId} fileName={targetId} rows={data.map(({ registros: _registros, ...item }) => item)} /></div>
+      {horizontalBars
+        ? <HorizontalSummaryBars data={data} metric={metric} color={color} onSelect={onSelect} money={money} valueLabel={money ? 'venta en soles' : valueLabel} />
+        : <div className="h-[200px] w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} margin={{ top: 24, right: 10, left: 0, bottom: 0 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}>
+              <CartesianGrid className="chart-grid" vertical={false} />
+              <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} tickFormatter={(value) => money ? `S/${Math.round(value / 1000)}k` : formatNumber(value)} />
+              <Tooltip content={<ChartTooltip />} />
+              <Bar dataKey={metric} name={money ? 'Ingreso' : valueLabel} fill={color} radius={[5, 5, 0, 0]} maxBarSize={36} cursor="pointer"><LabelList dataKey={metric} position="top" formatter={(value: unknown) => money ? formatMoney(Number(value)) : formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} /></Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>}
+    </div>
+    <BasicSummaryTable data={data} money={money} valueLabel={valueLabel} />
+  </article>;
 }
 
 type CitySalesMetric = 'peso' | 'ingreso' | 'unidades';
