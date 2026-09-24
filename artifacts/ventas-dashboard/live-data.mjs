@@ -2,6 +2,8 @@ import pg from 'pg';
 
 const { Pool } = pg;
 const DEGUSTATION_CONTACTS_PER_UNIT = 30;
+const EXCLUDED_PROMOTER_NAME = 'PROMOTOR PRUEBA';
+const EXCLUDED_PROMOTER_DNI = '12345678';
 const BELOW_TRADE_APP_URL = String(process.env.BELOW_TRADE_APP_URL || 'https://below-trade-panetones.replit.app').replace(/\/+$/, '');
 let pool;
 
@@ -80,6 +82,38 @@ function productName(row) {
 
 function normalizedText(value) {
   return String(value || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase();
+}
+
+function isExcludedPromoter({ id = '', name = '', profile = {}, metadata = [] } = {}) {
+  const records = Array.isArray(metadata) ? metadata : [metadata];
+  const names = [
+    name,
+    profile.name,
+    ...records.flatMap((record) => [record?.promoterName, record?.promotor]),
+  ];
+  const excludedNameKey = EXCLUDED_PROMOTER_NAME.replace(/[^A-Z0-9]/g, '');
+  if (names.some((value) => normalizedText(value).replace(/[^A-Z0-9]/g, '').includes(excludedNameKey))) return true;
+
+  const profileDocuments = [
+    profile.dni,
+    profile.document,
+    profile.documentNumber,
+    profile.document_number,
+    profile.numeroDocumento,
+    profile.documento,
+    profile.identityDocument,
+    profile.identificationNumber,
+    profile.nationalId,
+  ];
+  const metadataDocuments = records.flatMap((record) => [
+    record?.promoterDni,
+    record?.dniPromotor,
+    record?.documentoPromotor,
+    record?.promoterDocument,
+    record?.promoterDocumentNumber,
+  ]);
+  return [id, ...profileDocuments, ...metadataDocuments]
+    .some((value) => String(value ?? '').replace(/\D/g, '') === EXCLUDED_PROMOTER_DNI);
 }
 
 function canjeProductUsage(components, label, operations) {
@@ -214,12 +248,23 @@ async function loadBelowTradeDashboardDataFromApi() {
   const clients = new Map((snapshot.clients || []).map((row) => [String(row.id), row]));
   const assignments = new Map((snapshot.assignments || []).map((row) => [String(row.promoterId || ''), row]));
   const sales = activeRows(snapshot.sales);
-  const closures = activeRows(snapshot.closures);
+  const isExcludedSnapshotRecord = (record) => {
+    const promoterId = String(record.promoterId || record.promoter_id || record.data?.promoterId || '');
+    const profile = users.get(promoterId) || {};
+    return isExcludedPromoter({
+      id: promoterId,
+      name: profile.name || record.promoterName || record.promotor || '',
+      profile,
+      metadata: [record, record.data],
+    });
+  };
+  const visibleSales = sales.filter((sale) => !isExcludedSnapshotRecord(sale));
+  const closures = activeRows(snapshot.closures).filter((closure) => !isExcludedSnapshotRecord(closure));
   const canjesUsedByMarket = new Map();
   const canjeProductUsedByMarket = new Map();
   const canjeProductUsedByPromoter = new Map();
 
-  const rows = sales.map((sale) => {
+  const rows = visibleSales.map((sale) => {
     const promoterId = String(sale.promoterId || '');
     const promoterAssignment = assignments.get(promoterId) || {};
     const marketId = String(promoterAssignment.marketIds?.[0] || sale.marketId || '');
@@ -288,6 +333,7 @@ async function loadBelowTradeDashboardDataFromApi() {
   activeRows(snapshot.movements).forEach((movement) => {
     if (normalizedText(movement.kind) !== 'AJUSTE_CANJES') return;
     const promoterId = String(movement.promoterId || (String(movement.marketId || '').startsWith('PERSONAL:') ? String(movement.marketId).slice(9) : ''));
+    if (isExcludedSnapshotRecord({ ...movement, promoterId })) return;
     const product = canjeProductKey(movement.itemId);
     if (!promoterId || !product) return;
     const key = `${promoterId}|${product}`;
@@ -296,7 +342,10 @@ async function loadBelowTradeDashboardDataFromApi() {
     if (String(movement.date || '') > current.updatedAt) current.updatedAt = String(movement.date || '');
     personalAssignments.set(key, current);
   });
-  const personalStockRows = [...personalAssignments.values()].map((assignment) => {
+  const personalStockRows = [...personalAssignments.values()].filter((assignment) => {
+    const profile = users.get(assignment.promoterId) || {};
+    return !isExcludedPromoter({ id: assignment.promoterId, name: profile.name, profile });
+  }).map((assignment) => {
     const promoter = users.get(assignment.promoterId) || {};
     const promoterAssignment = assignments.get(assignment.promoterId) || {};
     const market = markets.get(String(promoterAssignment.marketIds?.[0] || '')) || {};
@@ -382,6 +431,14 @@ async function loadBelowTradeDashboardDataFromDatabase() {
         m.district,
         u.name AS promoter_name,
         u.role AS promoter_role,
+        COALESCE(
+          to_jsonb(u)->>'dni',
+          to_jsonb(u)->>'document',
+          to_jsonb(u)->>'documentNumber',
+          to_jsonb(u)->>'document_number',
+          to_jsonb(u)->>'numeroDocumento',
+          to_jsonb(u)->>'documento'
+        ) AS promoter_document,
         c.name AS client_name
       FROM public.sales s
       LEFT JOIN public.assignments a ON a.promoter_id = COALESCE(NULLIF(s.data->>'promoterId', ''), s.promoter_id)
@@ -389,6 +446,19 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       LEFT JOIN public.users u ON u.id = COALESCE(NULLIF(s.data->>'promoterId', ''), s.promoter_id)
       LEFT JOIN public.clients c ON c.id = COALESCE(NULLIF(s.data->>'clientId', ''), s.client_id)
       WHERE COALESCE(UPPER(COALESCE(NULLIF(s.data->>'status', ''), s.status)), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
+        AND UPPER(COALESCE(u.name, '')) NOT LIKE '%${EXCLUDED_PROMOTER_NAME}%'
+        AND REGEXP_REPLACE(COALESCE(
+          to_jsonb(u)->>'dni',
+          to_jsonb(u)->>'document',
+          to_jsonb(u)->>'documentNumber',
+          to_jsonb(u)->>'document_number',
+          to_jsonb(u)->>'numeroDocumento',
+          to_jsonb(u)->>'documento',
+          NULLIF(s.data->>'promoterDni', ''),
+          NULLIF(s.data->>'dniPromotor', ''),
+          NULLIF(s.data->>'promoterDocumentNumber', ''),
+          NULLIF(COALESCE(NULLIF(s.data->>'promoterId', ''), s.promoter_id), '')
+        ), '[^0-9]', '', 'g') <> '${EXCLUDED_PROMOTER_DNI}'
       ORDER BY s.sale_date, s.id
     `),
     database.query(`
@@ -413,7 +483,21 @@ async function loadBelowTradeDashboardDataFromDatabase() {
          SUM(CASE WHEN COALESCE(sc.tasting_used, 0) > 0 THEN COALESCE(sc.leads, 0) ELSE 0 END) AS contacts
       FROM public.session_closures sc
       LEFT JOIN public.assignments a ON a.promoter_id = COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id)
+      LEFT JOIN public.users u ON u.id = COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id)
       WHERE COALESCE(UPPER(COALESCE(NULLIF(sc.data->>'status', ''), sc.status)), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
+        AND UPPER(COALESCE(u.name, '')) NOT LIKE '%${EXCLUDED_PROMOTER_NAME}%'
+        AND REGEXP_REPLACE(COALESCE(
+          to_jsonb(u)->>'dni',
+          to_jsonb(u)->>'document',
+          to_jsonb(u)->>'documentNumber',
+          to_jsonb(u)->>'document_number',
+          to_jsonb(u)->>'numeroDocumento',
+          to_jsonb(u)->>'documento',
+          NULLIF(sc.data->>'promoterDni', ''),
+          NULLIF(sc.data->>'dniPromotor', ''),
+          NULLIF(sc.data->>'promoterDocumentNumber', ''),
+          NULLIF(sc.promoter_id, '')
+        ), '[^0-9]', '', 'g') <> '${EXCLUDED_PROMOTER_DNI}'
       GROUP BY COALESCE(a.market_ids[1], sc.market_id)
     `),
     database.query(`
@@ -433,6 +517,14 @@ async function loadBelowTradeDashboardDataFromDatabase() {
         ps.*,
         u.name AS promoter_name,
         u.role AS promoter_role,
+        COALESCE(
+          to_jsonb(u)->>'dni',
+          to_jsonb(u)->>'document',
+          to_jsonb(u)->>'documentNumber',
+          to_jsonb(u)->>'document_number',
+          to_jsonb(u)->>'numeroDocumento',
+          to_jsonb(u)->>'documento'
+        ) AS promoter_document,
         m.name AS market_name,
         m.region,
         m.department,
@@ -449,7 +541,16 @@ async function loadBelowTradeDashboardDataFromDatabase() {
   const canjesUsedByMarket = new Map();
   const canjeProductUsedByMarket = new Map();
   const canjeProductUsedByPromoter = new Map();
-  const rows = salesResult.rows.map((row) => {
+  const rows = salesResult.rows.filter((row) => {
+    const data = row.data && typeof row.data === 'object' ? row.data : {};
+    const promoterId = firstText(data, ['promoterId']) || String(row.promoter_id || '');
+    return !isExcludedPromoter({
+      id: promoterId,
+      name: row.promoter_name || firstText(data, ['promoterName', 'promotor']),
+      profile: { documentNumber: row.promoter_document },
+      metadata: [data],
+    });
+  }).map((row) => {
     const data = row.data && typeof row.data === 'object' ? row.data : {};
     const { operations, units: canjeUnits } = saleCanjeValues(row);
     const marketId = String(row.effective_market_id || firstText(data, ['marketId']) || row.market_id || '');
@@ -522,7 +623,11 @@ async function loadBelowTradeDashboardDataFromDatabase() {
     }]),
   );
 
-  const personalStockRows = personalCanjeResult.rows.map((row) => {
+  const personalStockRows = personalCanjeResult.rows.filter((row) => !isExcludedPromoter({
+    id: String(row.promoter_id || ''),
+    name: row.promoter_name || '',
+    profile: { documentNumber: row.promoter_document },
+  })).map((row) => {
     const product = canjeProductKey(row.product);
     return personalCanjeStockRow({
       promoterId: String(row.promoter_id || ''),

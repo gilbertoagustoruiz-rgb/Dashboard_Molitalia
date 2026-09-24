@@ -346,6 +346,18 @@ export function parseWorkbook(data: ArrayBuffer): SalesRow[] {
   }).filter((row) => Object.values(row).some((value) => value !== '' && value !== 0));
 }
 
+function normalizePromoterName(value: unknown) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+export function isExcludedPromoterRow(row: Pick<SalesRow, 'promotor'>) {
+  return normalizePromoterName(row.promotor).includes('promotorprueba');
+}
+
 export function deriveStockSnapshots(rows: SalesRow[]) {
   const snapshots = new Map<string, SalesRow>();
   rows.forEach((row) => {
