@@ -1503,28 +1503,29 @@ function MarketDetailPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: (na
   return <article className="panel overflow-hidden rounded-xl" data-export-id="mercado-detalle-principal">
     <div className="flex items-center justify-between gap-3 border-b border-border p-4"><div><h3 className="font-display font-bold">Detalle de Venta</h3><p className="mt-1 text-[11px] text-muted-foreground">Ciudad → mercado, con total por ciudad</p></div><ElementExportActions targetId="mercado-detalle-principal" fileName="detalle-venta-ciudad-mercado" rows={exportRows} /></div>
     <div className="scrollbar-thin overflow-x-auto">
-      <table className="w-full min-w-[820px] text-left text-[11px]">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5 text-right">Canjes</th><th className="px-4 py-2.5 text-right">Kg</th><th className="px-4 py-2.5 text-right">S/.</th></tr></thead>
+      <table className="w-full min-w-[560px] table-fixed text-left text-[11px]">
+        <colgroup><col className="w-[21%]" /><col className="w-[31%]" /><col className="w-[14%]" /><col className="w-[12%]" /><col className="w-[22%]" /></colgroup>
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-2 py-2.5">Ciudad</th><th className="px-2 py-2.5">Mercado</th><th className="px-2 py-2.5 text-right">Canjes</th><th className="px-2 py-2.5 text-right">Kg</th><th className="px-2 py-2.5 text-right">S/.</th></tr></thead>
         <tbody className="divide-y divide-border/40">
           {cityGroups.map(({ ciudad, items, subtotal }) => {
             const isExpanded = expandedCities[ciudad] ?? true;
             return <Fragment key={ciudad}>
               <tr className="bg-secondary/45">
                 {isExpanded
-                  ? <td colSpan={5} className="px-4 py-2.5"><button type="button" aria-expanded={isExpanded} aria-label={`${isExpanded ? 'Contraer' : 'Expandir'} ${ciudad}`} onClick={() => setExpandedCities((current) => ({ ...current, [ciudad]: !isExpanded }))} className="inline-flex items-center gap-2 font-display font-bold text-foreground"><span className="font-data text-primary">{isExpanded ? '▾' : '▸'}</span>{ciudad}</button></td>
+                  ? <td colSpan={5} className="px-2 py-2.5"><button type="button" aria-expanded={isExpanded} aria-label={`${isExpanded ? 'Contraer' : 'Expandir'} ${ciudad}`} onClick={() => setExpandedCities((current) => ({ ...current, [ciudad]: !isExpanded }))} className="inline-flex items-center gap-2 font-display font-bold text-foreground"><span className="font-data text-primary">{isExpanded ? '▾' : '▸'}</span>{ciudad}</button></td>
                   : <>
-                    <td className="px-4 py-2.5"><button type="button" aria-expanded={isExpanded} aria-label={`${isExpanded ? 'Contraer' : 'Expandir'} ${ciudad}`} onClick={() => setExpandedCities((current) => ({ ...current, [ciudad]: !isExpanded }))} className="inline-flex items-center gap-2 font-display font-bold text-foreground"><span className="font-data text-primary">{isExpanded ? '▾' : '▸'}</span>{ciudad}</button></td>
-                    <td className="px-4 py-2.5"></td>
-                    <td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.canjes)}</td>
-                    <td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.kilos, 3)}</td>
-                    <td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatMoney(subtotal.ingreso)}</td>
+                    <td className="px-2 py-2.5"><button type="button" aria-expanded={isExpanded} aria-label={`${isExpanded ? 'Contraer' : 'Expandir'} ${ciudad}`} onClick={() => setExpandedCities((current) => ({ ...current, [ciudad]: !isExpanded }))} className="inline-flex items-center gap-2 font-display font-bold text-foreground"><span className="font-data text-primary">{isExpanded ? '▾' : '▸'}</span>{ciudad}</button></td>
+                    <td className="px-2 py-2.5"></td>
+                    <td className="px-2 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.canjes)}</td>
+                    <td className="px-2 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.kilos, 3)}</td>
+                    <td className="px-2 py-2.5 text-right font-data font-bold text-primary">{formatMoney(subtotal.ingreso)}</td>
                   </>}
               </tr>
-              {isExpanded && items.map((item) => <tr key={`${item.ciudad}-${item.mercado}`} onClick={() => onSelect(item.mercado)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 pl-8 font-semibold">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.kilos, 1)}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatMoney(item.ingreso)}</td></tr>)}
-               {isExpanded && <tr className="border-t border-primary/20 bg-primary/[0.04]"><td className="px-4 py-2.5 pl-8" aria-label={`Total de ${ciudad}`}></td><td className="px-4 py-2.5 font-bold text-primary">Total</td><td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.canjes)}</td><td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.kilos, 3)}</td><td className="px-4 py-2.5 text-right font-data font-bold text-primary">{formatMoney(subtotal.ingreso)}</td></tr>}
+              {isExpanded && items.map((item) => <tr key={`${item.ciudad}-${item.mercado}`} onClick={() => onSelect(item.mercado)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-2 py-2.5 pl-4 font-semibold"><span className="block truncate" title={item.ciudad}>{item.ciudad}</span></td><td className="px-2 py-2.5"><span className="block truncate" title={item.mercado}>{item.mercado}</span></td><td className="px-2 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td><td className="px-2 py-2.5 text-right font-data">{formatNumber(item.kilos, 1)}</td><td className="px-2 py-2.5 text-right font-data font-semibold">{formatMoney(item.ingreso)}</td></tr>)}
+                {isExpanded && <tr className="border-t border-primary/20 bg-primary/[0.04]"><td className="px-2 py-2.5 pl-4" aria-label={`Total de ${ciudad}`}></td><td className="px-2 py-2.5 font-bold text-primary">Total</td><td className="px-2 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.canjes)}</td><td className="px-2 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.kilos, 3)}</td><td className="px-2 py-2.5 text-right font-data font-bold text-primary">{formatMoney(subtotal.ingreso)}</td></tr>}
             </Fragment>;
           })}
-          <tr className="border-t-2 border-primary/30 bg-primary/10"><td colSpan={2} className="px-4 py-2.5 font-display font-bold">Total general</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.canjes)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(totals.kilos, 1)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatMoney(totals.ingreso)}</td></tr>
+          <tr className="border-t-2 border-primary/30 bg-primary/10"><td colSpan={2} className="px-2 py-2.5 font-display font-bold">Total general</td><td className="px-2 py-2.5 text-right font-data font-bold">{formatNumber(totals.canjes)}</td><td className="px-2 py-2.5 text-right font-data font-bold">{formatNumber(totals.kilos, 1)}</td><td className="px-2 py-2.5 text-right font-data font-bold">{formatMoney(totals.ingreso)}</td></tr>
         </tbody>
       </table>
     </div>
