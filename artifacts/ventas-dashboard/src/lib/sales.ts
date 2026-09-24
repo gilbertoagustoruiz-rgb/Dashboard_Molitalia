@@ -91,6 +91,7 @@ const MECHANIC_CATALOG = [
   { name: '3 UN AVENA CLÁSICA + 1 UN SPAGUETTI', avena: 3, spaguetti: 1, mandil: 0 },
   { name: '12 UN AVENA CLÁSICA + 3 UN SPAGUETTI', avena: 12, spaguetti: 3, mandil: 0 },
   { name: '24 UN AVENA CLÁSICA + 10 UN SPAGUETTI + 1 UN MANDIL', avena: 24, spaguetti: 10, mandil: 1 },
+  { name: '144 UN AVENA CLÁSICA + 100 UN SPAGUETTI', avena: 144, spaguetti: 100, mandil: 0 },
   { name: '144 UN AVENA CLÁSICA + 100 UN SPAGUETTI + 4 MANDILES', avena: 144, spaguetti: 100, mandil: 4 },
   { name: '2 UN AVENA CLÁSICA', avena: 2, spaguetti: 0, mandil: 0 },
 ] as const;

@@ -527,3 +527,20 @@
 #print-export-root {
   display: none;
 }
+
+/* Dashboard report tables size to their cell text; their wrappers handle horizontal scrolling. */
+body:not([data-print-target='element']) .panel table {
+  width: max-content !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  table-layout: auto !important;
+}
+
+body:not([data-print-target='element']) .panel table th,
+body:not([data-print-target='element']) .panel table td {
+  width: auto !important;
+  max-width: none !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
