@@ -265,7 +265,7 @@ const headerAliases: Record<keyof SalesRow, string[]> = {
   comentario: ['comentario'],
   stockDegustacionEntregado: ['stock degustación entregado', 'stock degustacion entregado'],
   stockDegustacionUtilizada: ['unidades degustación descontadas del stock', 'unidades degustacion descontadas del stock'],
-  degustacionUtilizada: ['degustación utilizada', 'degustacion utilizada'],
+  degustacionUtilizada: ['degustación utilizada', 'degustacion utilizada', 'leads', 'leads (contactabilidad)', 'contactabilidad', 'contactos', 'contactos realizados', 'contactos de degustación', 'contactos de degustacion'],
   stockDegustacionRestante: ['stock degustación restante', 'stock degustacion restante'],
   canjesEntregados: ['canjes entregados'],
   canjesRealizados: ['canjes realizados'],
@@ -332,6 +332,9 @@ export function parseWorkbook(data: ArrayBuffer): SalesRow[] {
     const aliases = [cleanKey(header), ...(headerAliases[header] ?? []).map(cleanKey)];
     return aliases.reduce((found, alias) => found >= 0 ? found : sourceHeaders.indexOf(alias), -1);
   });
+  const tastingHeaderIndex = headers.indexOf('degustacionUtilizada');
+  const sourceTastingHeader = sourceHeaders[indexes[tastingHeaderIndex]] ?? '';
+  const sourceAlreadyContainsLeads = /^(leads?|contactos?|contactabilidad)/.test(sourceTastingHeader);
   const missing = headers.filter((_, index) => indexes[index] < 0);
   if (missing.length > 0) throw new Error(`Columnas incompatibles. Faltan: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? ' y algunas más' : ''}.`);
   const numeric = new Set<keyof SalesRow>([
@@ -345,7 +348,7 @@ export function parseWorkbook(data: ArrayBuffer): SalesRow[] {
       const value = line[indexes[index]];
       record[header] = (header === 'fecha' ? asDate(value) : numeric.has(header) ? asNumber(value) : String(value ?? '').trim()) as never;
     });
-    record.degustacionUtilizada *= CONTACTS_PER_PANETON;
+    if (!sourceAlreadyContainsLeads) record.degustacionUtilizada *= CONTACTS_PER_PANETON;
     return record;
   }).filter((row) => Object.values(row).some((value) => value !== '' && value !== 0));
 }
