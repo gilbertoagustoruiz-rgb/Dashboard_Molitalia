@@ -679,6 +679,9 @@ function omitMissingLocations<T extends { name: string }>(items: T[]) {
 
 function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const degustacion = dashboard.stock.find((item) => item.name === 'Degustación');
+  const degustacionKardex = dashboard.degustacionKardex[0];
+  const panetonesUsed = degustacionKardex?.degustacionStockUtilizada ?? (degustacion?.utilizado ?? 0) / CONTACTS_PER_PANETON;
+  const expectedLeads = panetonesUsed * CONTACTS_PER_PANETON;
   const locationData = (key: 'region' | 'provincia', metric: 'canjesRealizados' | 'degustacionUtilizada') => {
     const grouped = new Map<string, number>();
     const sourceRows = metric === 'degustacionUtilizada'
@@ -695,13 +698,14 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
     <div>
       <SectionTitle eyebrow="Subhoja · Resumen Ejecutivo" title="Resumen de Ventas, Canjes y Degustación" />
       <div className="scrollbar-thin overflow-x-auto pb-1">
-       <div className="grid min-w-[900px] grid-cols-6 gap-2">
+       <div className="grid min-w-[1100px] grid-cols-7 gap-2">
         <CompactMetricCard label="Soles" value={formatMoney(dashboard.metrics.ingreso)} />
         <CompactMetricCard label="Unidades" value={formatNumber(dashboard.metrics.unidades)} />
         <CompactMetricCard label="Kilos vendidos" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
         <CompactMetricCard label="Transacciones" value={formatNumber(dashboard.metrics.registros)} />
         <CompactMetricCard label="Canjes registrados" value={formatNumber(dashboard.metrics.canjes)} accent="bg-chart-3/10 text-chart-3" />
          <CompactMetricCard label="Leads (contactabilidad)" value={formatNumber(degustacion?.utilizado ?? 0)} detail={`${formatNumber(degustacion?.entregado ?? 0)} panetones asignados · ${formatNumber(degustacion?.restante ?? 0)} unidades restantes`} accent="bg-chart-4/15 text-chart-4" />
+         <CompactMetricCard label="Leads esperados por uso" value={formatNumber(expectedLeads)} detail={`${formatNumber(panetonesUsed)} Panetones × ${CONTACTS_PER_PANETON} Leads`} accent="bg-chart-2/10 text-chart-2" />
        </div>
       </div>
     </div>
@@ -739,11 +743,12 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
 function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalStock, applyChartFilter }: { data: KardexRow[]; degustacionKardex: KardexRow[]; rows: SalesRow[]; regionalStock: unknown[]; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const [canjeProduct, setCanjeProduct] = useState('');
   const degustationContacts = rows.reduce((total, row) => total + row.degustacionUtilizada, 0);
-  const degustationUnitsUsed = degustationContacts / CONTACTS_PER_PANETON;
+  const panetonesFromLeads = degustationContacts / CONTACTS_PER_PANETON;
   const hasTastingStockMovements = rows.some((row) => row.tipo === 'ASIGNACION_DEGUSTACION' && typeof row.stockDegustacionUtilizada === 'number');
   const degustationStockUsed = hasTastingStockMovements
     ? rows.reduce((total, row) => total + (row.stockDegustacionUtilizada || 0), 0)
-    : degustationUnitsUsed;
+    : panetonesFromLeads;
+  const expectedLeads = degustationStockUsed * CONTACTS_PER_PANETON;
   const canjeProducts = useMemo(() => deriveCanjeProductKardex(data, rows), [data, rows]);
   const canjeStock = rows.reduce((total, row) => total + row.canjesEntregados, 0);
   const canjeUsed = rows.reduce((total, row) => total + row.canjesRealizados, 0);
@@ -770,7 +775,7 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
         <CompactMetricCard label="Unidades de canje utilizadas" value={formatNumber(canjeUsed)} detail="Descontadas por ventas registradas" accent="bg-chart-3/10 text-chart-3" />
          <CompactMetricCard label="Stock de degustación asignado" value={formatNumber(degustacionStock)} detail="Unidades" accent="bg-chart-2/10 text-chart-2" />
          <CompactMetricCard label="Leads (contactabilidad)" value={formatNumber(degustationContacts)} detail="Leads registrados en cierres" />
-         <CompactMetricCard label="Panetones equivalentes" value={formatNumber(degustationUnitsUsed)} detail={`Leads ÷ ${CONTACTS_PER_PANETON}`} />
+         <CompactMetricCard label="Leads esperados por uso" value={formatNumber(expectedLeads)} detail={`${formatNumber(degustationStockUsed)} Panetones × ${CONTACTS_PER_PANETON} Leads`} accent="bg-chart-2/10 text-chart-2" />
           <CompactMetricCard label="Panetones descontados" value={formatNumber(degustationStockUsed)} detail="Movimientos de stock por promotor" accent="bg-chart-4/15 text-chart-4" />
          <CompactMetricCard label="Stock de degustación restante" value={formatNumber(degustacionRemaining)} detail="Unidades" />
       </div>
