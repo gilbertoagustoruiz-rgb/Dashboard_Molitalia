@@ -1401,13 +1401,17 @@ function MarketCanjeTable({ data, onSelect }: { data: MarketDetailSummary[]; onS
 }
 
 function MarketRankingChart({ title, data, metric, color, onSelect }: { title: string; data: MarketDetailSummary[]; metric: 'ingreso' | 'canjes'; color: string; onSelect: (name: string) => void }) {
+  const chartHeight = Math.max(220, data.length * 24);
   return <article className="market-detail-chart panel h-full rounded-xl p-3 sm:p-3.5">
     <h3 className="font-display font-bold">{title}</h3>
     <p className="mt-1 text-[11px] text-muted-foreground">Región, ciudad y mercado según los filtros activos</p>
-    <div className="h-[200px]">
-      <ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{ top: 24, right: 12, left: 0, bottom: 34 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}>
-        <CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" angle={-18} textAnchor="end" height={64} interval={0} tick={{ fontSize: 9 }} /><YAxis tick={{ fontSize: 9 }} tickFormatter={(value) => metric === 'ingreso' ? `S/${Math.round(value / 1000)}k` : formatNumber(value)} /><Tooltip content={<ChartTooltip />} />
-        <Bar dataKey={metric} name={metric === 'ingreso' ? 'Soles' : 'Canjes'} fill={color} radius={[5, 5, 0, 0]} cursor="pointer"><LabelList dataKey={metric} position="top" formatter={(value: unknown) => metric === 'ingreso' ? formatMoney(Number(value)) : formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} /></Bar>
+    <div style={{ height: chartHeight }}>
+      <ResponsiveContainer width="100%" height="100%"><BarChart data={data} layout="vertical" margin={{ top: 6, right: 82, left: 4, bottom: 6 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}>
+        <CartesianGrid className="chart-grid" horizontal={false} />
+        <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 9 }} tickFormatter={(value) => metric === 'ingreso' ? `S/${Math.round(value / 1000)}k` : formatNumber(value)} />
+        <YAxis type="category" dataKey="name" reversed width={108} axisLine={false} tickLine={false} interval={0} tick={{ fontSize: 9 }} />
+        <Tooltip content={<ChartTooltip />} />
+        <Bar dataKey={metric} name={metric === 'ingreso' ? 'Soles' : 'Canjes'} fill={color} radius={[0, 5, 5, 0]} maxBarSize={16} cursor="pointer"><LabelList dataKey={metric} position="right" formatter={(value: unknown) => metric === 'ingreso' ? formatMoney(Number(value)) : formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} /></Bar>
       </BarChart></ResponsiveContainer>
     </div>
   </article>;
