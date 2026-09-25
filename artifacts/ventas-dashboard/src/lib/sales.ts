@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 
-const DEGUSTATION_PORTIONS_PER_UNIT = 30;
+export const CONTACTS_PER_PANETON = 80;
 
 export type SalesRow = {
   codigoVenta: string;
@@ -345,7 +345,7 @@ export function parseWorkbook(data: ArrayBuffer): SalesRow[] {
       const value = line[indexes[index]];
       record[header] = (header === 'fecha' ? asDate(value) : numeric.has(header) ? asNumber(value) : String(value ?? '').trim()) as never;
     });
-    record.degustacionUtilizada *= DEGUSTATION_PORTIONS_PER_UNIT;
+    record.degustacionUtilizada *= CONTACTS_PER_PANETON;
     return record;
   }).filter((row) => Object.values(row).some((value) => value !== '' && value !== 0));
 }
