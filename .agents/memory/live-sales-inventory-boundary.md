@@ -21,8 +21,8 @@ La atribución territorial de ventas, canjes, cierres y contactos sigue el merca
 
 **How to apply:** Resolver primero promotor → asignación → mercado y usar el mercado del registro solo si no existe asignación. Para contactos de degustación, sumar `leads` únicamente cuando el mismo cierre tenga consumo real de degustación (`tasting_used > 0`); ignorar `leads` aislados con consumo cero.
 
-El stock de Panetón (degustación) inicia en 50 unidades por promotor; reposiciones personales se suman y los movimientos `DEGUSTACION` descuentan unidades físicas. Cada Panetón equivale a 80 leads de contactabilidad; los leads se muestran aparte del saldo físico.
+El stock de Panetón (degustación) inicia en 50 unidades por promotor; reposiciones personales se suman y los movimientos `DEGUSTACION` descuentan unidades físicas. Cada Panetón usado representa 80 leads esperados; los leads realmente registrados se muestran aparte.
 
 **Why:** Los cierres de sesión registran contactos y los movimientos de inventario registran cantidades físicas; ambas fuentes pueden divergir.
 
-**How to apply:** Calcular el saldo por promotor con base de 50 + ajustes personales − movimientos físicos, limitarlo a cero y mostrar leads y leads ÷ 80 aparte. No mezclar la reserva general del mercado con stock personal.
+**How to apply:** Calcular el saldo por promotor con base de 50 + ajustes personales − movimientos físicos, limitarlo a cero; para la meta de contacto multiplicar los Panetones usados por 80 y compararla con los leads registrados. No mezclar la reserva general del mercado con stock personal.

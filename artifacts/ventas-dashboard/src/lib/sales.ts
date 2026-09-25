@@ -536,16 +536,20 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
       brandCanjes,
     };
   });
-  const kardex = [...groupBy(stockRows, 'producto').entries()].map(([name, items]) => ({
-    name,
-    canjes: sum(items, 'numeroCanjes'),
-    canjesEntregados: sum(items, 'canjesEntregados'),
-    canjesRealizados: sum(items, 'canjesRealizados'),
-    canjesRestantes: sum(items, 'stockCanjesRestante'),
-    degustacionEntregada: sum(items, 'stockDegustacionEntregado'),
-    degustacionUtilizada: sum(items, 'degustacionUtilizada'),
-    degustacionRestante: sum(items, 'stockDegustacionRestante'),
-  })).sort((a, b) => b.canjesRealizados + b.degustacionUtilizada - (a.canjesRealizados + a.degustacionUtilizada));
+  const kardex = [...groupBy(stockRows, 'producto').entries()].map(([name, items]) => {
+    const assignedTastingItems = items.filter((item) => item.tipo === 'ASIGNACION_DEGUSTACION');
+    return {
+      name,
+      canjes: sum(items, 'numeroCanjes'),
+      canjesEntregados: sum(items, 'canjesEntregados'),
+      canjesRealizados: sum(items, 'canjesRealizados'),
+      canjesRestantes: sum(items, 'stockCanjesRestante'),
+      degustacionEntregada: sum(items, 'stockDegustacionEntregado'),
+      ...(assignedTastingItems.length ? { degustacionStockUtilizada: sum(assignedTastingItems, 'stockDegustacionUtilizada') } : {}),
+      degustacionUtilizada: sum(items, 'degustacionUtilizada'),
+      degustacionRestante: sum(items, 'stockDegustacionRestante'),
+    };
+  }).sort((a, b) => b.canjesRealizados + b.degustacionUtilizada - (a.canjesRealizados + a.degustacionUtilizada));
   const assignedTastingRows = stockRows.filter((row) => row.tipo === 'ASIGNACION_DEGUSTACION');
   const marketTastingRows = stockRows.filter((row) => row.tipo === 'INVENTARIO_DEGUSTACION');
   const tastingStockRows = assignedTastingRows.length
