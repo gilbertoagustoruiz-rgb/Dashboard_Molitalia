@@ -309,10 +309,10 @@ function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
   );
 }
 
-function CompactMetricCard({ label, value, detail, accent = 'bg-primary/10 text-primary' }: { label?: string; value: string; detail?: ReactNode; accent?: string }) {
+function CompactMetricCard({ label, value, detail, accent = 'bg-primary/10 text-primary' }: { label: string; value: string; detail?: ReactNode; accent?: string }) {
   return <article className="panel rounded-xl p-3.5 sm:p-4">
-    {label && <span className={`inline-flex rounded-lg px-2 py-1 text-[9px] font-bold uppercase tracking-[0.14em] ${accent}`}>{label}</span>}
-    <p className={`${label ? 'mt-2' : 'mt-0'} font-display text-xl font-bold tracking-tight sm:text-[22px] leading-none`}>{value}</p>
+    <span className={`inline-flex rounded-lg px-2 py-1 text-[9px] font-bold uppercase tracking-[0.14em] ${accent}`}>{label}</span>
+    <p className="mt-2 font-display text-xl font-bold tracking-tight sm:text-[22px] leading-none">{value}</p>
     {detail && <div className="mt-1 text-[11px] text-muted-foreground">{detail}</div>}
   </article>;
 }
@@ -702,13 +702,12 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
     <div>
       <SectionTitle eyebrow="Subhoja · Resumen Ejecutivo" title="Resumen de Ventas, Canjes y Degustación" />
       <div className="scrollbar-thin overflow-x-auto pb-1">
-       <div className="grid min-w-[1100px] grid-cols-7 gap-2">
+       <div className="grid min-w-[900px] grid-cols-6 gap-2">
         <CompactMetricCard label="Soles" value={formatMoney(dashboard.metrics.ingreso)} />
         <CompactMetricCard label="Unidades" value={formatNumber(dashboard.metrics.unidades)} />
         <CompactMetricCard label="Kilos vendidos" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
         <CompactMetricCard label="Transacciones" value={formatNumber(dashboard.metrics.registros)} />
         <CompactMetricCard label="Canjes registrados" value={formatNumber(dashboard.metrics.canjes)} accent="bg-chart-3/10 text-chart-3" />
-         <CompactMetricCard value={formatNumber(degustacion?.utilizado ?? 0)} accent="bg-chart-4/15 text-chart-4" />
          <CompactMetricCard label="Contactos esperados por uso" value={formatNumber(expectedLeads)} detail={`${formatNumber(panetonesUsed)} Panetones × ${CONTACTS_PER_PANETON} Contactos`} accent="bg-chart-2/10 text-chart-2" />
        </div>
       </div>
@@ -774,11 +773,10 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
   const filteredCanjeProducts = canjeProduct ? canjeProducts.filter((item) => item.name === canjeProduct) : canjeProducts;
   return <section className="mt-4">
       <div className="mb-4 overflow-x-auto pb-1">
-        <div className="grid min-w-[1240px] grid-cols-7 gap-2">
+        <div className="grid min-w-[1080px] grid-cols-6 gap-2">
         <CompactMetricCard label="Stock de canjes asignado" value={formatNumber(canjeStock)} detail="Unidades asignadas a promotores" accent="bg-chart-1/10 text-chart-1" />
         <CompactMetricCard label="Unidades de canje utilizadas" value={formatNumber(canjeUsed)} detail="Descontadas por ventas registradas" accent="bg-chart-3/10 text-chart-3" />
          <CompactMetricCard label="Stock de degustación asignado" value={formatNumber(degustacionStock)} detail="Unidades" accent="bg-chart-2/10 text-chart-2" />
-         <CompactMetricCard value={formatNumber(degustationContacts)} />
          <CompactMetricCard label="Contactos esperados por uso" value={formatNumber(expectedLeads)} detail={`${formatNumber(degustationStockUsed)} Panetones × ${CONTACTS_PER_PANETON} Contactos`} accent="bg-chart-2/10 text-chart-2" />
           <CompactMetricCard label="Panetones descontados" value={formatNumber(degustationStockUsed)} detail="Movimientos de stock por promotor" accent="bg-chart-4/15 text-chart-4" />
          <CompactMetricCard label="Stock de degustación restante" value={formatNumber(degustacionRemaining)} detail="Unidades" />
@@ -1351,13 +1349,12 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
   return <section className="mt-4">
     <p className="mb-2 text-sm font-semibold text-muted-foreground">Ventas y Canjes</p>
     <div className="mb-4 overflow-x-auto pb-1">
-      <div className="grid min-w-[1100px] grid-cols-7 gap-2">
+      <div className="grid min-w-[900px] grid-cols-6 gap-2">
         <CompactMetricCard label="Soles" value={formatMoney(dashboard.metrics.ingreso)} />
         <CompactMetricCard label="Unidades" value={formatNumber(dashboard.metrics.unidades)} />
         <CompactMetricCard label="Kilos vendidos" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
         <CompactMetricCard label="Transacciones" value={formatNumber(dashboard.metrics.registros)} />
         <CompactMetricCard label="Canjes registrados" value={formatNumber(dashboard.metrics.canjes)} accent="bg-chart-3/10 text-chart-3" />
-        <CompactMetricCard value={formatNumber(degustacion?.utilizado ?? 0)} accent="bg-chart-4/15 text-chart-4" />
         <CompactMetricCard label="Contactos esperados por uso" value={formatNumber(expectedLeads)} detail={`${formatNumber(panetonesUsed)} Panetones × ${CONTACTS_PER_PANETON} Contactos`} accent="bg-chart-2/10 text-chart-2" />
       </div>
     </div>
