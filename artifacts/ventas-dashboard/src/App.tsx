@@ -1409,7 +1409,7 @@ function MarketRankingChart({ title, data, metric, color, onSelect }: { title: s
       <ResponsiveContainer width="100%" height="100%"><BarChart data={data} layout="vertical" margin={{ top: 6, right: 82, left: 4, bottom: 6 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}>
         <CartesianGrid className="chart-grid" horizontal={false} />
         <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 9 }} tickFormatter={(value) => metric === 'ingreso' ? `S/${Math.round(value / 1000)}k` : formatNumber(value)} />
-        <YAxis type="category" dataKey="name" reversed width={108} axisLine={false} tickLine={false} interval={0} tick={{ fontSize: 9 }} />
+        <YAxis type="category" dataKey="name" width={108} axisLine={false} tickLine={false} interval={0} tick={{ fontSize: 9 }} />
         <Tooltip content={<ChartTooltip />} />
         <Bar dataKey={metric} name={metric === 'ingreso' ? 'Soles' : 'Canjes'} fill={color} radius={[0, 5, 5, 0]} maxBarSize={16} cursor="pointer"><LabelList dataKey={metric} position="right" formatter={(value: unknown) => metric === 'ingreso' ? formatMoney(Number(value)) : formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} /></Bar>
       </BarChart></ResponsiveContainer>
