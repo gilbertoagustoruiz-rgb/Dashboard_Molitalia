@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
-import { Area, AreaChart, Bar, BarChart, Brush, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
 import { CONTACTS_PER_PANETON, parseWorkbook, deriveDashboard, deriveStockSnapshots, emptyFilters, filterRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
@@ -766,7 +766,6 @@ function CategoryRegionCanjesPanel({ rows, onSelect }: { rows: SalesRow[]; onSel
             <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} tickFormatter={(value) => formatNumber(value)} />
             <Tooltip content={<ChartTooltip />} />
             {categoryBars(visibleCategories, { maxBarSize: 42 })}
-            {chartNavigator(data.length)}
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -793,12 +792,6 @@ function categoryBars(categories: string[], options: { horizontal?: boolean; mon
   return categories.map((category, index) => <Bar key={category} dataKey={category} name={category === UNATTRIBUTED_CATEGORY ? 'Sin categoría' : category} stackId="categorias" fill={categoryColor(category)} radius={index === categories.length - 1 ? options.horizontal ? [0, 5, 5, 0] : [5, 5, 0, 0] : 0} maxBarSize={options.maxBarSize ?? 36} cursor="pointer">
     {index === categories.length - 1 && options.labels !== false && <LabelList dataKey="total" position={options.horizontal ? 'right' : 'top'} formatter={(value: unknown) => options.money ? formatMoney(Number(value)) : formatNumber(Number(value), options.decimals ?? 0)} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} />}
   </Bar>);
-}
-
-function chartNavigator(dataLength: number, dataKey = 'name') {
-  return dataLength >= 4
-    ? <Brush dataKey={dataKey} height={18} travellerWidth={8} stroke="#4968a0" />
-    : null;
 }
 
 function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
@@ -1011,7 +1004,6 @@ function TrendsView({ rows, onSelectPeriod }: { rows: SalesRow[]; onSelectPeriod
             <YAxis axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
             <Tooltip content={<ChartTooltip />} />
             {categoryTrend.categories.map((category) => <Area key={category} type="monotone" dataKey={category} name={category} stackId="categorias" stroke={categoryColor(category)} fill={categoryColor(category)} fillOpacity={0.65} dot={false} activeDot={{ r: 4, cursor: 'pointer' }} />)}
-            {chartNavigator(categoryTrend.data.length, 'label')}
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -1108,12 +1100,12 @@ function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }:
 
 function PromotoriaDimensionChart({ title, data, rows, groupKey, onSelect }: { title: string; data: { name: string; canjes: number }[]; rows: SalesRow[]; groupKey: 'region' | 'provincia'; onSelect: (name: string) => void }) {
   const breakdown = categoryBreakdown(data, rows, (row) => [{ name: String(row[groupKey] ?? '').trim(), value: row.canjesRealizados }], (item) => item.canjes);
-  return <article className="panel h-full rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">{title}</h3><div className="mt-2"><CategoryLegend categories={breakdown.categories} /></div><div className="h-[220px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={breakdown.data} margin={{ top: 24, right: 12, left: 0, bottom: 24 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 9 }} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} />{categoryBars(breakdown.categories)}{chartNavigator(breakdown.data.length)}</BarChart></ResponsiveContainer></div></article>;
+  return <article className="panel h-full rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">{title}</h3><div className="mt-2"><CategoryLegend categories={breakdown.categories} /></div><div className="h-[220px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={breakdown.data} margin={{ top: 24, right: 12, left: 0, bottom: 24 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 9 }} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} />{categoryBars(breakdown.categories)}</BarChart></ResponsiveContainer></div></article>;
 }
 
 function PromotoriaEvolutionChart({ data, rows, onSelect }: { data: { date: string; canjes: number }[]; rows: SalesRow[]; onSelect: (date: string) => void }) {
   const breakdown = categoryBreakdown(data.map((item) => ({ ...item, name: item.date })), rows, (row) => [{ name: row.fecha, value: row.canjesRealizados }], (item) => item.canjes);
-  return <article className="panel mt-4 rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">Evolución de canjes realizados</h3><p className="mt-1 text-[11px] text-muted-foreground">Seguimiento diario por categoría de cliente</p><div className="mt-2"><CategoryLegend categories={breakdown.categories} /></div><div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><AreaChart data={breakdown.data} margin={{ top: 24, right: 16, left: 0, bottom: 12 }} onClick={(event: any) => { const date = event?.activePayload?.[0]?.payload?.date; if (date) onSelect(date); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="date" tick={{ fontSize: 9 }} minTickGap={28} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} />{breakdown.categories.map((category) => <Area key={category} type="monotone" dataKey={category} name={category} stackId="categorias" stroke={categoryColor(category)} fill={categoryColor(category)} fillOpacity={0.65} dot={false} activeDot={{ r: 4, cursor: 'pointer' }} />)}{chartNavigator(breakdown.data.length, 'date')}</AreaChart></ResponsiveContainer></div></article>;
+  return <article className="panel mt-4 rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">Evolución de canjes realizados</h3><p className="mt-1 text-[11px] text-muted-foreground">Seguimiento diario por categoría de cliente</p><div className="mt-2"><CategoryLegend categories={breakdown.categories} /></div><div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><AreaChart data={breakdown.data} margin={{ top: 24, right: 16, left: 0, bottom: 12 }} onClick={(event: any) => { const date = event?.activePayload?.[0]?.payload?.date; if (date) onSelect(date); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="date" tick={{ fontSize: 9 }} minTickGap={28} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} />{breakdown.categories.map((category) => <Area key={category} type="monotone" dataKey={category} name={category} stackId="categorias" stroke={categoryColor(category)} fill={categoryColor(category)} fillOpacity={0.65} dot={false} activeDot={{ r: 4, cursor: 'pointer' }} />)}</AreaChart></ResponsiveContainer></div></article>;
 }
 
 function TopPromotersChart({ data, rows, onSelect }: { data: PromotoriaData['topPromoters']; rows: SalesRow[]; onSelect: (name: string) => void }) {
@@ -1261,7 +1253,7 @@ function MechanicsPanel({ data, rows, onSelect }: { data: MechanicsSummary[]; ro
     <div className="p-3 pb-0 sm:p-4 sm:pb-0">
       <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">Resultados por mecánica</h3><p className="mt-1 text-[11px] text-muted-foreground">Canjes registrados por categoría de cliente</p></div><ElementExportActions targetId="resumen-mecanicas" fileName="resultados-mecanicas" rows={chartData.map(({ registros: _registros, ...item }) => item)} /></div>
       <div className="mt-2"><CategoryLegend categories={categories} /></div>
-      <div className="h-[200px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData} margin={{ top: 24, right: 10, left: 0, bottom: 0 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} tickFormatter={(value) => String(value).split(' + ')[0]} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} /><Tooltip content={<ChartTooltip />} />{categoryBars(categories)}{chartNavigator(chartData.length)}</BarChart></ResponsiveContainer></div>
+      <div className="h-[200px] w-full"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData} margin={{ top: 24, right: 10, left: 0, bottom: 0 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} tickFormatter={(value) => String(value).split(' + ')[0]} /><YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} /><Tooltip content={<ChartTooltip />} />{categoryBars(categories)}</BarChart></ResponsiveContainer></div>
     </div>
     <div className="scrollbar-thin overflow-x-auto border-t border-border"><table className="w-full min-w-[720px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Mecánica</th><th className="px-4 py-2.5 text-right">Canjes registrados</th>{categories.map((category) => <th key={category} className="px-3 py-2.5 text-right" style={{ color: categoryColor(category) }}>{category}</th>)}<th className="px-4 py-2.5 text-right">Canjes entregados</th><th className="px-4 py-2.5 text-right">Unidades</th></tr></thead><tbody className="divide-y divide-border/40">{chartData.map((item) => <tr key={item.name}><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td>{categories.map((category) => <td key={category} className="px-3 py-2.5 text-right font-data">{formatNumber(Number(item[category] ?? 0))}</td>)}<td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td></tr>)}</tbody></table></div>
   </article>;
@@ -1357,7 +1349,6 @@ function SummaryPanel({ title, subtitle, data, metric, categoryRows, categoryKey
               <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} tickFormatter={(value) => money ? `S/${Math.round(value / 1000)}k` : formatNumber(value)} />
                <Tooltip content={<ChartTooltip money={money} />} />
                  {categoryBars(categories, { money })}
-                 {chartNavigator(chartData.length)}
             </BarChart>
           </ResponsiveContainer>
         </div>}
