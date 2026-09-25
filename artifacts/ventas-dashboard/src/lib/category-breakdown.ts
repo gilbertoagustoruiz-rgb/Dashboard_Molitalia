@@ -1,4 +1,4 @@
-import { parseBrandUnits, type SalesRow } from './sales';
+import type { SalesRow } from './sales';
 
 export const UNATTRIBUTED_CATEGORY = 'SIN CATEGORÍA';
 export const CATEGORY_COLORS: Record<string, string> = {
@@ -69,13 +69,4 @@ export function categoryBreakdown<T extends { name: string }>(
     return { ...item, ...Object.fromEntries(values), total: expected } as CategoryPoint<T>;
   });
   return { data, categories: orderCategories(visible.size ? visible : [UNATTRIBUTED_CATEGORY]) };
-}
-
-export function brandAllocations(row: SalesRow, metric: 'ingreso' | 'unidades') {
-  const brands = parseBrandUnits(row);
-  const totalUnits = brands.reduce((sum, brand) => sum + brand.units, 0);
-  return brands.map((brand) => ({
-    name: brand.name,
-    value: metric === 'unidades' ? brand.units : totalUnits ? row.ingresoTotal * brand.units / totalUnits : 0,
-  }));
 }
