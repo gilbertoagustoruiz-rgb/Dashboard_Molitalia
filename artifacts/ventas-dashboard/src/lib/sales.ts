@@ -265,7 +265,7 @@ const headerAliases: Record<keyof SalesRow, string[]> = {
   comentario: ['comentario'],
   stockDegustacionEntregado: ['stock degustación entregado', 'stock degustacion entregado'],
   stockDegustacionUtilizada: ['unidades degustación descontadas del stock', 'unidades degustacion descontadas del stock'],
-  degustacionUtilizada: ['degustación utilizada', 'degustacion utilizada', 'leads', 'leads (contactabilidad)', 'contactabilidad', 'contactos', 'contactos realizados', 'contactos de degustación', 'contactos de degustacion'],
+  degustacionUtilizada: ['degustación utilizada', 'degustacion utilizada', 'contacto', 'contactos', 'contactabilidad', 'leads', 'leads (contactabilidad)', 'contactos realizados', 'contactos de degustación', 'contactos de degustacion'],
   stockDegustacionRestante: ['stock degustación restante', 'stock degustacion restante'],
   canjesEntregados: ['canjes entregados'],
   canjesRealizados: ['canjes realizados'],
