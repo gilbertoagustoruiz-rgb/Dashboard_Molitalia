@@ -8,6 +8,7 @@ export type SalesRow = {
   promotor: string;
   rolPromotor: string;
   cliente: string;
+  categoriaCliente: string;
   mercado: string;
   region: string;
   departamento: string;
@@ -234,7 +235,7 @@ export type DashboardData = {
 };
 
 const headers: Array<keyof SalesRow> = [
-  'codigoVenta', 'fecha', 'promotor', 'rolPromotor', 'cliente', 'mercado', 'region',
+  'codigoVenta', 'fecha', 'promotor', 'rolPromotor', 'cliente', 'categoriaCliente', 'mercado', 'region',
   'departamento', 'provincia', 'distrito', 'tipo', 'producto', 'unidadesPorMarca',
   'montoUnitario', 'unidadesTotales', 'peso', 'ingresoTotal', 'bonificacion',
   'numeroCanjes', 'comentario', 'stockDegustacionEntregado', 'stockDegustacionUtilizada', 'degustacionUtilizada',
@@ -248,6 +249,7 @@ const headerAliases: Record<keyof SalesRow, string[]> = {
   promotor: ['promotor'],
   rolPromotor: ['rol promotor', 'rolpromotor'],
   cliente: ['cliente'],
+  categoriaCliente: ['categoria cliente', 'categoría cliente', 'categoria', 'categoría'],
   mercado: ['mercado'],
   region: ['region', 'región'],
   departamento: ['departamento'],

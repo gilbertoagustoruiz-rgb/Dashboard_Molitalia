@@ -716,7 +716,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
     <div className="mt-4 grid grid-cols-1 gap-2 border-t border-border/70 pt-3 lg:grid-cols-3">
       <SummaryPanel title="Ventas por región" subtitle="Soles y unidades por región" data={omitMissingLocations(dashboard.regions)} metric="ingreso" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} money />
       <SummaryPanel title="Ventas por ciudad" subtitle="Soles y unidades por ciudad" data={omitMissingLocations(dashboard.cities)} metric="ingreso" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} money horizontalBars />
-       <SummaryPanel title="Canjes por región" subtitle="Canjes entregados por región" data={locationData('region', 'canjesRealizados')} metric="unidades" color="#ee8062" onSelect={(name) => applyChartFilter('region', name)} valueLabel="Canjes" />
+       <CategoryRegionCanjesPanel rows={dashboard.rows.length ? dashboard.rows : dashboard.stockRows} onSelect={(name) => applyChartFilter('region', name)} />
        <SummaryPanel title="Canjes por ciudad" subtitle="Canjes entregados por ciudad" data={locationData('provincia', 'canjesRealizados')} metric="unidades" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} valueLabel="Canjes" horizontalBars />
       <SummaryPanel title="Ventas por mercado" subtitle="Soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money horizontalBars />
       <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
@@ -725,6 +725,75 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
     </div>
 
   </section>;
+}
+
+const CLIENT_CATEGORY_COLORS: Record<string, string> = {
+  MIXTO: '#ee8062',
+  CONFETI: '#8b6fcf',
+  ABARROTES: '#4968a0',
+  ALIMENTOS: '#36a99a',
+  'SIN CATEGORÍA': '#9aa4b2',
+};
+
+function CategoryRegionCanjesPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: (name: string) => void }) {
+  const categoryOrder = ['MIXTO', 'CONFETI', 'ABARROTES', 'ALIMENTOS'];
+  const normalizeCategory = (value: string) => {
+    const normalized = value.trim().toLocaleUpperCase('es');
+    if (normalized === 'ABARROTE') return 'ABARROTES';
+    return normalized || 'SIN CATEGORÍA';
+  };
+  const grouped = new Map<string, Record<string, string | number>>();
+  const categories = new Set<string>();
+  rows.forEach((row) => {
+    const region = String(row.region ?? '').trim();
+    if (isMissingLocationLabel(region)) return;
+    const category = normalizeCategory(row.categoriaCliente);
+    const canjes = Math.max(0, row.canjesRealizados);
+    categories.add(category);
+    const current = grouped.get(region) ?? { name: region, total: 0 };
+    current[category] = Number(current[category] ?? 0) + canjes;
+    current.total = Number(current.total ?? 0) + canjes;
+    grouped.set(region, current);
+  });
+  const visibleCategories = [...categories].sort((left, right) => {
+    const leftIndex = categoryOrder.indexOf(left);
+    const rightIndex = categoryOrder.indexOf(right);
+    return (leftIndex < 0 ? 99 : leftIndex) - (rightIndex < 0 ? 99 : rightIndex) || left.localeCompare(right, 'es');
+  });
+  const data = [...grouped.values()].sort((left, right) => Number(right.total) - Number(left.total));
+  const exportRows = data.map((item) => Object.fromEntries([
+    ['Región', item.name],
+    ...visibleCategories.map((category) => [category, Number(item[category] ?? 0)]),
+    ['Total', item.total],
+  ]));
+  return <article className="panel overflow-hidden rounded-xl" data-export-id="resumen-canjes-por-region-categoria">
+    <div className="p-3 pb-0 sm:p-4 sm:pb-0">
+      <div className="flex items-start justify-between gap-3">
+        <div><h3 className="font-display font-bold">Canjes por región</h3><p className="mt-1 text-[11px] text-muted-foreground">Canjes entregados por categoría de cliente</p></div>
+        <ElementExportActions targetId="resumen-canjes-por-region-categoria" fileName="canjes-por-region-y-categoria" rows={exportRows} />
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+        {visibleCategories.map((category) => <span key={category} className="inline-flex items-center gap-1.5 text-[9px] font-semibold text-muted-foreground"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: CLIENT_CATEGORY_COLORS[category] ?? '#d5a638' }} />{category}</span>)}
+      </div>
+      <div className="h-[200px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 24, right: 10, left: 0, bottom: 0 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(String(name)); }}>
+            <CartesianGrid className="chart-grid" vertical={false} />
+            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} interval={0} />
+            <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} tickFormatter={(value) => formatNumber(value)} />
+            <Tooltip content={<ChartTooltip />} />
+            {visibleCategories.map((category, index) => <Bar key={category} dataKey={category} name={category} stackId="categorias" fill={CLIENT_CATEGORY_COLORS[category] ?? '#d5a638'} radius={index === visibleCategories.length - 1 ? [5, 5, 0, 0] : 0} maxBarSize={42} cursor="pointer">{index === visibleCategories.length - 1 && <LabelList dataKey="total" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} />}</Bar>)}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+    <div className="scrollbar-thin overflow-x-auto border-t border-border">
+      <table className="w-full min-w-[720px] text-left text-[11px]">
+        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Región</th>{visibleCategories.map((category) => <th key={category} className="px-3 py-2.5 text-right">{category}</th>)}<th className="px-4 py-2.5 text-right">Total</th></tr></thead>
+        <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={String(item.name)}><td className="px-4 py-2.5 font-semibold">{item.name}</td>{visibleCategories.map((category) => <td key={category} className="px-3 py-2.5 text-right font-data">{formatNumber(Number(item[category] ?? 0))}</td>)}<td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(Number(item.total))}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </article>;
 }
 
 function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void }) {

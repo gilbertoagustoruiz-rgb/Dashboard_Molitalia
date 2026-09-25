@@ -251,6 +251,7 @@ function blankSalesRow(overrides = {}) {
     promotor: '',
     rolPromotor: '',
     cliente: '',
+    categoriaCliente: '',
     mercado: '',
     region: '',
     departamento: '',
@@ -298,6 +299,7 @@ async function loadBelowTradeDashboardDataFromApi() {
   const markets = new Map((snapshot.markets || []).map((row) => [String(row.id), row]));
   const users = new Map((snapshot.users || []).map((row) => [String(row.id), row]));
   const clients = new Map((snapshot.clients || []).map((row) => [String(row.id), row]));
+  const clientCategories = new Map((snapshot.clientCategories || snapshot.client_categories || []).map((row) => [String(row.id), row]));
   const assignments = new Map((snapshot.assignments || []).map((row) => [
     String(row.promoterId || row.promoter_id || ''),
     row,
@@ -327,6 +329,9 @@ async function loadBelowTradeDashboardDataFromApi() {
     const market = markets.get(marketId) || {};
     const promoter = users.get(promoterId) || {};
     const client = clients.get(clientId) || {};
+    const categoryCode = firstText(client, ['category', 'categoryId', 'category_id'])
+      || firstText(client.data, ['category', 'categoryId', 'category_id']);
+    const category = clientCategories.get(categoryCode) || {};
     const mix = sale.mix && typeof sale.mix === 'object' ? sale.mix : {};
     const brandUnits = Object.entries(mix).filter(([, units]) => numberValue(units) > 0);
     const redemptionUnits = numberValue(sale.redemptionUnits, numberValue(sale.redemptionCount));
@@ -350,6 +355,7 @@ async function loadBelowTradeDashboardDataFromApi() {
       promotor: promoter.name || promoterId || 'Sin dato',
       rolPromotor: sale.promoterRoleLabel || sale.promoterRole || promoter.roleLabel || promoter.role || '',
       cliente: client.name || clientId || 'Sin dato',
+      categoriaCliente: category.name || categoryCode || 'Sin categoría',
       mercado: market.name || marketId || 'Sin dato',
       region: market.region || sale.marketRegion || '',
       departamento: market.department || sale.marketDepartment || '',
@@ -556,11 +562,13 @@ async function loadBelowTradeDashboardDataFromDatabase() {
           to_jsonb(u)->>'documento'
         ) AS promoter_document,
         c.name AS client_name
+        , COALESCE(cc.name, NULLIF(c.data->>'category', '')) AS client_category_name
       FROM public.sales s
       LEFT JOIN public.assignments a ON a.promoter_id = COALESCE(NULLIF(s.data->>'promoterId', ''), s.promoter_id)
       LEFT JOIN public.markets m ON m.id = COALESCE(a.market_ids[1], NULLIF(s.data->>'marketId', ''), s.market_id)
       LEFT JOIN public.users u ON u.id = COALESCE(NULLIF(s.data->>'promoterId', ''), s.promoter_id)
       LEFT JOIN public.clients c ON c.id = COALESCE(NULLIF(s.data->>'clientId', ''), s.client_id)
+      LEFT JOIN public.client_categories cc ON cc.id = NULLIF(c.data->>'category', '')
       WHERE COALESCE(UPPER(COALESCE(NULLIF(s.data->>'status', ''), s.status)), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
         AND UPPER(COALESCE(u.name, '')) NOT LIKE '%${EXCLUDED_PROMOTER_NAME}%'
         AND REGEXP_REPLACE(COALESCE(
@@ -771,6 +779,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       promotor: row.promoter_name || promoterId || 'Sin dato',
       rolPromotor: row.promoter_role || firstText(data, ['promoterRole', 'rolPromotor']),
       cliente: row.client_name || clientId || 'Sin dato',
+      categoriaCliente: row.client_category_name || 'Sin categoría',
       mercado: row.market_name || marketId || 'Sin dato',
       region: row.region || '',
       departamento: row.department || '',
