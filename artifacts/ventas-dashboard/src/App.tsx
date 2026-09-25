@@ -929,11 +929,33 @@ function TrendsView({ rows, onSelectPeriod }: { rows: SalesRow[]; onSelectPeriod
     const marketPoint = point.markets.find((item) => item.name === selectedMarket);
     return { ...point, clientes: marketPoint?.clientes ?? 0, canjes: marketPoint?.canjes ?? 0 };
   }), [granularity, selectedMarket, trends]);
+  const completeChartData = useMemo(() => {
+    if (granularity !== 'daily' || !chartData.length) return chartData;
+    const pointsByDate = new Map(chartData.map((point) => [point.key, point]));
+    const firstDate = chartData[0].key;
+    const lastDate = chartData[chartData.length - 1].key;
+    const date = new Date(`${firstDate}T00:00:00Z`);
+    const dateFormatter = new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short', timeZone: 'UTC' });
+    const result: TrendChartPoint[] = [];
+    while (date.toISOString().slice(0, 10) <= lastDate) {
+      const key = date.toISOString().slice(0, 10);
+      result.push(pointsByDate.get(key) ?? {
+        key,
+        label: dateFormatter.format(date),
+        clientes: 0,
+        canjes: 0,
+        markets: [],
+      });
+      date.setUTCDate(date.getUTCDate() + 1);
+    }
+    return result;
+  }, [chartData, granularity]);
   const categoryTrend = useMemo(() => {
     const marketRows = selectedMarket ? scopedRows.filter((row) => row.mercado === selectedMarket) : scopedRows;
     const keyFor = (row: SalesRow) => granularity === 'daily' ? row.fecha : granularity === 'weekly' ? weekStart(row.fecha) : row.fecha.slice(0, 7);
+    const observedPeriods = new Set(marketRows.map(keyFor).filter(Boolean));
     const seenClients = new Set<string>();
-    return categoryBreakdown(chartData.map((point) => ({ ...point, name: point.key })), marketRows, (row) => {
+    const breakdown = categoryBreakdown(completeChartData.map((point) => ({ ...point, name: point.key })), marketRows, (row) => {
       const key = keyFor(row);
       if (metric === 'canjes') return [{ name: key, value: row.canjesRealizados }];
       if (!row.cliente || row.cliente === 'Sin dato') return [];
@@ -942,7 +964,15 @@ function TrendsView({ rows, onSelectPeriod }: { rows: SalesRow[]; onSelectPeriod
       seenClients.add(clientKey);
       return [{ name: key, value: 1 }];
     }, (point) => point[metric]);
-  }, [chartData, granularity, metric, scopedRows, selectedMarket]);
+    const data = breakdown.data.map((point) => ({
+      ...point,
+      ...Object.fromEntries(breakdown.categories.map((category) => [
+        category,
+        observedPeriods.has(point.key) ? Number(point[category] ?? 0) : null,
+      ])),
+    }));
+    return { ...breakdown, data };
+  }, [completeChartData, granularity, metric, scopedRows, selectedMarket]);
   const periods = [
     { key: 'daily' as const, label: 'Tendencia diaria' },
     { key: 'weekly' as const, label: 'Tendencia semanal' },
@@ -983,15 +1013,23 @@ function TrendsView({ rows, onSelectPeriod }: { rows: SalesRow[]; onSelectPeriod
         <div className="mt-2"><CategoryLegend categories={categoryTrend.categories} /></div>
       </div>
       <div className="h-[300px] w-full p-3 sm:p-5">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={categoryTrend.data} margin={{ top: 16, right: 18, left: 0, bottom: 12 }} onClick={(event: any) => { const key = event?.activePayload?.[0]?.payload?.key; if (key) handlePeriodSelect(key); }}>
+        {granularity === 'daily' && metric === 'canjes' ? <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={categoryTrend.data} margin={{ top: 16, right: 18, left: 0, bottom: 12 }} onClick={(event: any) => { const key = event?.activePayload?.[0]?.payload?.key; if (key) handlePeriodSelect(key); }}>
             <CartesianGrid className="chart-grid" vertical={false} />
             <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} minTickGap={24} />
             <YAxis axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
             <Tooltip content={<ChartTooltip />} />
-            {categoryTrend.categories.map((category) => <Area key={category} type="monotone" dataKey={category} name={category} stackId="categorias" stroke={categoryColor(category)} fill={categoryColor(category)} fillOpacity={0.65} dot={false} activeDot={{ r: 4, cursor: 'pointer' }} />)}
-          </AreaChart>
-        </ResponsiveContainer>
+            {categoryTrend.categories.map((category) => <Line key={category} type="linear" dataKey={category} name={category} stroke={categoryColor(category)} strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5, cursor: 'pointer' }} connectNulls={false} />)}
+          </LineChart>
+        </ResponsiveContainer> : <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={categoryTrend.data} margin={{ top: 16, right: 18, left: 0, bottom: 12 }} onClick={(event: any) => { const key = event?.activePayload?.[0]?.payload?.key; if (key) handlePeriodSelect(key); }}>
+            <CartesianGrid className="chart-grid" vertical={false} />
+            <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} minTickGap={24} />
+            <YAxis axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
+            <Tooltip content={<ChartTooltip />} />
+            {categoryTrend.categories.map((category) => <Bar key={category} dataKey={category} name={category} fill={categoryColor(category)} stackId={metric === 'canjes' ? 'categorias' : undefined} maxBarSize={36} radius={[3, 3, 0, 0]} />)}
+          </BarChart>
+        </ResponsiveContainer>}
       </div>
     </article>
     <TrendComparisonTable data={trends.table} />
