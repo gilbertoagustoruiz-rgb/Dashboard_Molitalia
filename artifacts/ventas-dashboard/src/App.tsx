@@ -1826,7 +1826,7 @@ function RegionalStockByKindTable({ rows, kind }: { rows: SalesRow[]; kind: 'can
       grouped.set(key, current);
     });
     const data = [...grouped.values()].sort((a, b) => a.ciudad.localeCompare(b.ciudad) || a.mercado.localeCompare(b.mercado));
-    const preferredProducts = ['Avena Clásica', 'Batea', 'Mandil', 'Spaghetti'];
+    const preferredProducts = ['Avena Clásica', 'Spaghetti', 'Batea', 'Mandil'];
     const extraProducts = [...new Set(data.flatMap((item) => [...item.products.keys()]))]
       .filter((product) => !preferredProducts.includes(product))
       .sort((a, b) => a.localeCompare(b));
