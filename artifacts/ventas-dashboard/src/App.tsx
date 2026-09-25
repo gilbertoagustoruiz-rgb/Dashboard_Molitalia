@@ -708,7 +708,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
         <CompactMetricCard label="Kilos vendidos" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
         <CompactMetricCard label="Transacciones" value={formatNumber(dashboard.metrics.registros)} />
         <CompactMetricCard label="Canjes registrados" value={formatNumber(dashboard.metrics.canjes)} accent="bg-chart-3/10 text-chart-3" />
-         <CompactMetricCard value={formatNumber(degustacion?.utilizado ?? 0)} detail={`${formatNumber(degustacion?.entregado ?? 0)} panetones asignados · ${formatNumber(degustacion?.restante ?? 0)} unidades restantes`} accent="bg-chart-4/15 text-chart-4" />
+         <CompactMetricCard value={formatNumber(degustacion?.utilizado ?? 0)} accent="bg-chart-4/15 text-chart-4" />
          <CompactMetricCard label="Contactos esperados por uso" value={formatNumber(expectedLeads)} detail={`${formatNumber(panetonesUsed)} Panetones × ${CONTACTS_PER_PANETON} Contactos`} accent="bg-chart-2/10 text-chart-2" />
        </div>
       </div>
@@ -778,7 +778,7 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
         <CompactMetricCard label="Stock de canjes asignado" value={formatNumber(canjeStock)} detail="Unidades asignadas a promotores" accent="bg-chart-1/10 text-chart-1" />
         <CompactMetricCard label="Unidades de canje utilizadas" value={formatNumber(canjeUsed)} detail="Descontadas por ventas registradas" accent="bg-chart-3/10 text-chart-3" />
          <CompactMetricCard label="Stock de degustación asignado" value={formatNumber(degustacionStock)} detail="Unidades" accent="bg-chart-2/10 text-chart-2" />
-         <CompactMetricCard value={formatNumber(degustationContacts)} detail="Contactos registrados en cierres" />
+         <CompactMetricCard value={formatNumber(degustationContacts)} />
          <CompactMetricCard label="Contactos esperados por uso" value={formatNumber(expectedLeads)} detail={`${formatNumber(degustationStockUsed)} Panetones × ${CONTACTS_PER_PANETON} Contactos`} accent="bg-chart-2/10 text-chart-2" />
           <CompactMetricCard label="Panetones descontados" value={formatNumber(degustationStockUsed)} detail="Movimientos de stock por promotor" accent="bg-chart-4/15 text-chart-4" />
          <CompactMetricCard label="Stock de degustación restante" value={formatNumber(degustacionRemaining)} detail="Unidades" />
@@ -1357,7 +1357,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
         <CompactMetricCard label="Kilos vendidos" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
         <CompactMetricCard label="Transacciones" value={formatNumber(dashboard.metrics.registros)} />
         <CompactMetricCard label="Canjes registrados" value={formatNumber(dashboard.metrics.canjes)} accent="bg-chart-3/10 text-chart-3" />
-        <CompactMetricCard value={formatNumber(degustacion?.utilizado ?? 0)} detail={`${formatNumber(degustacion?.restante ?? 0)} panetones restantes`} accent="bg-chart-4/15 text-chart-4" />
+        <CompactMetricCard value={formatNumber(degustacion?.utilizado ?? 0)} accent="bg-chart-4/15 text-chart-4" />
         <CompactMetricCard label="Contactos esperados por uso" value={formatNumber(expectedLeads)} detail={`${formatNumber(panetonesUsed)} Panetones × ${CONTACTS_PER_PANETON} Contactos`} accent="bg-chart-2/10 text-chart-2" />
       </div>
     </div>
