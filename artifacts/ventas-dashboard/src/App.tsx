@@ -824,16 +824,6 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
   const canjeUsed = rows.reduce((total, row) => total + row.canjesRealizados, 0);
   const degustacionStock = rows.reduce((total, row) => total + row.stockDegustacionEntregado, 0);
   const degustacionRemaining = rows.reduce((total, row) => total + row.stockDegustacionRestante, 0);
-  const canjeOverages = new Map<string, number>();
-  rows.filter((row) => row.tipo === 'ASIGNACION_CANJE').forEach((row) => {
-    const overage = Math.max(0, row.canjesRealizados - row.canjesEntregados);
-    if (!overage) return;
-    const product = /avena/i.test(row.producto) ? 'Avena Clásica'
-      : /spag/i.test(row.producto) ? 'Spaghetti'
-        : row.producto;
-    canjeOverages.set(product, (canjeOverages.get(product) ?? 0) + overage);
-  });
-  const canjeOverageSummary = [...canjeOverages.entries()].map(([product, units]) => `${product}: ${formatNumber(units)}`).join(' · ');
   const handleProductSelect = (name: string) => {
     setCanjeProduct((current) => current === name ? '' : name);
   };
@@ -849,10 +839,6 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
          <CompactMetricCard label="Stock de degustación restante" value={formatNumber(degustacionRemaining)} detail="Unidades" />
       </div>
     </div>
-    {canjeOverageSummary && <div role="status" className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-[11px] text-foreground">
-      <p className="font-bold">Revisar reposiciones de canje no atribuidas</p>
-      <p className="mt-1">El consumo supera el stock asignado al promotor en {canjeOverageSummary}. Verifica si estas unidades salieron de una reposición registrada solo a nivel de mercado.</p>
-    </div>}
     <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
       <KardexPanel title="Kardex de productos para canje" data={filteredCanjeProducts} kind="canjes" onSelect={handleProductSelect} />
       <KardexPanel title="Kardex de degustación" data={degustacionKardex} kind="degustacion" onSelect={() => undefined} />
