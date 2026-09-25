@@ -6,3 +6,4 @@
 - [Actualización de íconos PWA](pwa-icon-cache.md) — cada cambio de marca debe usar rutas nuevas y versionar manifiesto/service worker para vencer la caché del dispositivo.
 - [Exportación Excel enriquecida](rich-excel-export.md) — los reportes que necesitan imágenes embebidas, estilos y enlaces deben generarse con ExcelJS, no con XLSX básico.
 - [Altura de gráficos compactos](compact-chart-height.md) — la vista ejecutiva reduce alturas Tailwind de 200 px; los gráficos/listas con filas deben fijar altura suficiente explícitamente.
+- [Categorías y geografía de clientes](client-category-geography.md) — la categoría vive en el cliente y su mercado aporta ciudad/región; la venta puede tener otro mercado.
