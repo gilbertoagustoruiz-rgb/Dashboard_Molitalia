@@ -1757,14 +1757,14 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
     : { Producto: item.name, Categoría: 'Sin categoría', 'Stock asignado': item.canjesEntregados, 'Unidades utilizadas': item.canjesRealizados, 'Stock actual': item.canjesRestantes });
   const canjeMaximum = Math.max(1, ...chartData.flatMap((item) => [item.canjesEntregados, item.canjesRealizados, item.canjesRestantes]));
   const canjeSeries = [
-    { key: 'canjesEntregados', label: 'Stock asignado', color: '#64748b' },
-    { key: 'canjesRealizados', label: 'Unidades utilizadas', color: categoryColor(UNATTRIBUTED_CATEGORY) },
-    { key: 'canjesRestantes', label: 'Stock actual', color: '#cbd5e1' },
+    { key: 'canjesEntregados', label: 'Stock asignado', color: '#4968a0' },
+    { key: 'canjesRealizados', label: 'Unidades utilizadas', color: '#268f7e' },
+    { key: 'canjesRestantes', label: 'Stock actual', color: '#d5a638' },
   ] as const;
   return <article className="panel overflow-hidden rounded-xl" data-export-id={targetId}>
     <div className="p-4 pb-1 sm:p-5 sm:pb-5">
       <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">{title}</h3>
-        <p className="mt-1 text-[11px] text-muted-foreground">{isTasting ? `Contactos esperados = Panetones utilizados × ${CONTACTS_PER_PANETON}; Contactos registrados se muestran aparte` : 'Asignaciones personales y descuentos por ventas de promotores'}</p><div className="mt-2"><CategoryLegend categories={[UNATTRIBUTED_CATEGORY]} /></div></div>
+        <p className="mt-1 text-[11px] text-muted-foreground">{isTasting ? `Contactos esperados = Panetones utilizados × ${CONTACTS_PER_PANETON}; Contactos registrados se muestran aparte` : 'Asignaciones personales y descuentos por ventas de promotores'}</p><p className="mt-2 text-[10px] text-muted-foreground">Sin cliente asociado: <span className="font-semibold text-foreground">Sin categoría</span></p></div>
       <ElementExportActions targetId={targetId} fileName={targetId} rows={exportRows} /></div>
       <div className="mt-3 h-[250px] w-full">
         {!isTasting ? <div className="flex h-full flex-col">
@@ -1793,9 +1793,9 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
             <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
             <Tooltip content={<ChartTooltip />} />
             <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '11px' }} />
-            <Bar dataKey={keys.entregado} name="Sin categoría · Stock de degustación asignado" fill="#64748b" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey={keys.entregado} position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
-            <Bar dataKey="degustacionUnidadesUtilizadas" name="Sin categoría · Unidades utilizadas" fill={categoryColor(UNATTRIBUTED_CATEGORY)} radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey="degustacionUnidadesUtilizadas" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
-            <Bar dataKey={keys.restante} name="Sin categoría · Stock restante" fill="#cbd5e1" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey={keys.restante} position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
+            <Bar dataKey={keys.entregado} name="Sin categoría · Stock de degustación asignado" fill="#4968a0" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey={keys.entregado} position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
+            <Bar dataKey="degustacionUnidadesUtilizadas" name="Sin categoría · Unidades utilizadas" fill="#268f7e" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey="degustacionUnidadesUtilizadas" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
+            <Bar dataKey={keys.restante} name="Sin categoría · Stock restante" fill="#d5a638" radius={[4, 4, 0, 0]} maxBarSize={30}><LabelList dataKey={keys.restante} position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 8, fill: 'hsl(var(--foreground))' }} /></Bar>
           </BarChart>
         </ResponsiveContainer>}
       </div>
