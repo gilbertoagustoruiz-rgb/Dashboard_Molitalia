@@ -1535,7 +1535,7 @@ function MarketDetailPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: (na
   return <article className="panel overflow-hidden rounded-xl" data-export-id="mercado-detalle-principal">
     <div className="flex items-center justify-between gap-3 border-b border-border p-4"><div><h3 className="font-display font-bold">Detalle de Venta</h3><p className="mt-1 text-[11px] text-muted-foreground">Ciudad → mercado, con total por ciudad</p></div><ElementExportActions targetId="mercado-detalle-principal" fileName="detalle-venta-ciudad-mercado" rows={exportRows} /></div>
     <div className="scrollbar-thin overflow-x-auto">
-      <table className="text-left text-[11px]">
+      <table className="w-full min-w-full text-left text-[11px]">
         <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-2 py-2.5">Ciudad</th><th className="px-2 py-2.5">Mercado</th><th className="px-2 py-2.5 text-right">Canjes</th><th className="px-2 py-2.5 text-right">Kg</th><th className="px-2 py-2.5 text-right">S/.</th></tr></thead>
         <tbody className="divide-y divide-border/40">
           {cityGroups.map(({ ciudad, items, subtotal }) => {
