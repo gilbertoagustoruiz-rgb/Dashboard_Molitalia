@@ -682,15 +682,19 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
   const degustacionKardex = dashboard.degustacionKardex[0];
   const panetonesUsed = degustacionKardex?.degustacionStockUtilizada ?? (degustacion?.utilizado ?? 0) / CONTACTS_PER_PANETON;
   const expectedLeads = panetonesUsed * CONTACTS_PER_PANETON;
-  const locationData = (key: 'region' | 'provincia', metric: 'canjesRealizados' | 'degustacionUtilizada') => {
+  const locationData = (key: 'region' | 'provincia', metric: 'canjesRealizados' | 'expectedContacts') => {
     const grouped = new Map<string, number>();
-    const sourceRows = metric === 'degustacionUtilizada'
-      ? dashboard.stockRows.filter((row) => row.tipo === 'INVENTARIO_DEGUSTACION')
+    const assignedTastingRows = dashboard.stockRows.filter((row) => row.tipo === 'ASIGNACION_DEGUSTACION');
+    const sourceRows = metric === 'expectedContacts'
+      ? (assignedTastingRows.length ? assignedTastingRows : dashboard.stockRows.filter((row) => row.tipo === 'INVENTARIO_DEGUSTACION'))
       : (dashboard.rows.length ? dashboard.rows : dashboard.stockRows);
     sourceRows.forEach((row) => {
       const name = String(row[key] ?? '').trim();
       if (isMissingLocationLabel(name)) return;
-      grouped.set(name, (grouped.get(name) ?? 0) + row[metric]);
+      const value = metric === 'expectedContacts'
+        ? Math.max(0, row.stockDegustacionUtilizada ?? row.stockDegustacionEntregado - row.stockDegustacionRestante) * CONTACTS_PER_PANETON
+        : row.canjesRealizados;
+      grouped.set(name, (grouped.get(name) ?? 0) + value);
     });
     return [...grouped.entries()].map(([name, unidades]) => ({ name, ingreso: 0, unidades, registros: 0 })).sort((a, b) => b.unidades - a.unidades);
   };
@@ -717,7 +721,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
        <SummaryPanel title="Canjes por ciudad" subtitle="Canjes entregados por ciudad" data={locationData('provincia', 'canjesRealizados')} metric="unidades" color="#4968a0" onSelect={(name) => applyChartFilter('provincia', name)} valueLabel="Canjes" horizontalBars />
       <SummaryPanel title="Ventas por mercado" subtitle="Soles y unidades por mercado" data={dashboard.markets} metric="ingreso" color="#6fcfc2" onSelect={(name) => applyChartFilter('mercado', name)} money horizontalBars />
       <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
-      <SummaryPanel title="Contactos por región" subtitle="Contactos registrados por región" data={locationData('region', 'degustacionUtilizada')} metric="unidades" color="#d5a638" onSelect={(name) => applyChartFilter('region', name)} valueLabel="Contactos" />
+      <SummaryPanel title="Contactos por región" subtitle={`Panetones de degustación utilizados × ${CONTACTS_PER_PANETON}`} data={locationData('region', 'expectedContacts')} metric="unidades" color="#d5a638" onSelect={(name) => applyChartFilter('region', name)} valueLabel="Contactos" />
        <CitySalesMetricPanel rows={dashboard.rows} onSelect={(name) => applyChartFilter('provincia', name)} />
     </div>
 
