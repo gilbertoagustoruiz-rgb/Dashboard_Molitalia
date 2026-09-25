@@ -544,3 +544,10 @@ body:not([data-print-target='element']) .panel table td {
   overflow: visible !important;
   text-overflow: clip !important;
 }
+
+body:not([data-print-target='element']) .panel table.detail-sales-table {
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100% !important;
+  table-layout: fixed !important;
+}
