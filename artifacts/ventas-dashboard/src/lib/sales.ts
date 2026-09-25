@@ -438,7 +438,7 @@ export function getMechanicName(row: SalesRow) {
   return MECHANIC_CATALOG.find((item) => item.avena === avena && item.spaguetti === spaguetti && item.mandil === mandil)?.name ?? '';
 }
 
-function parseBrandUnits(row: SalesRow) {
+export function parseBrandUnits(row: SalesRow) {
   const product = row.producto.trim();
   const rawBrands = product.includes('|')
     ? product.split('|')

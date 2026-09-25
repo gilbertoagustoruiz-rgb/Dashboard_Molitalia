@@ -7,6 +7,6 @@ La categoría activa de cliente se guarda como código en `clients.data.category
 
 Las ventas conservan sus propias referencias a `client_id` y `market_id`. No se debe asumir que el mercado de una venta siempre coincide con el mercado maestro del cliente.
 
-**Why:** El dashboard normaliza cliente, mercado y ubicación, pero actualmente no incorpora la categoría del cliente; además, código y nombre visible no siempre coinciden.
+**Why:** El código y el nombre visible no siempre coinciden, y la ubicación maestra del cliente puede diferir de la ubicación de la venta.
 
-**How to apply:** Para un desglose por categoría, unir `clients.data.category` con `client_categories.id` y presentar `client_categories.name`. Para ventas por geografía, decidir si el mercado de agrupación es el de la venta o el mercado maestro del cliente, y validar discrepancias antes de consolidar.
+**How to apply:** Para un desglose por categoría, unir `clients.data.category` con `client_categories.id` y presentar `client_categories.name`. Para ventas por geografía, agrupar según el mercado efectivo de la venta, no sustituirlo por el mercado maestro del cliente.

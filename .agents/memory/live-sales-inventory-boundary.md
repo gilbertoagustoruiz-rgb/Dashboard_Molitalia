@@ -9,6 +9,12 @@ El inventario, los movimientos promocionales y los cierres de sesión no deben c
 
 **How to apply:** Mantener ventas reales e inventario promocional como fuentes separadas durante el cálculo. Combinar sus resultados únicamente en tarjetas y vistas de stock/Kardex.
 
+Los gráficos de movimientos de inventario y contactos esperados no deben asignarse a categorías de clientes si no existe un cliente vinculado; mostrar sus valores como «Sin categoría».
+
+**Why:** El usuario confirmó que los datos sin cliente deben permanecer visibles sin atribución inventada.
+
+**How to apply:** Segmentar ventas y canjes desde las filas con cliente; mantener Kardex, stock y contactos derivados de asignaciones como «Sin categoría», aunque compartan región o promotor con una venta.
+
 Cuando existen asignaciones personales del módulo Canjes, el inventario general por mercado no es la fuente del stock disponible de los promotores.
 
 **Why:** Los movimientos `AJUSTE_CANJES` dirigidos a un promotor registran unidades por producto; las ventas posteriores consumen la mecánica del promotor que las realizó. Agregar el inventario general mezcla stock no asignado con stock personal.
