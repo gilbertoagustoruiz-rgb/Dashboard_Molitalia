@@ -66,7 +66,7 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
     { key: 'ciudad', width: 16 },
     { key: 'mercado', width: 20 },
     { key: 'cliente', width: 28 },
-    { key: 'comentario', width: 42 },
+    { key: 'comentario', width: 50 },
     { key: 'promotor', width: 24 },
   ];
 
@@ -1055,8 +1055,8 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
     </div>
     <div className="scrollbar-thin overflow-x-auto">
         <table className="min-w-[1280px] text-left text-[11px]">
-          <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Fecha</th><th className="px-4 py-2.5">Semana</th><th className="px-4 py-2.5 text-right">Canjes</th><th className="px-4 py-2.5 text-center">Fotos</th><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5">Cliente</th><th className="min-w-[240px] px-4 py-2.5">Comentario de venta</th><th className="px-4 py-2.5">Promotor</th></tr></thead>
-          <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.codigoVenta}-${item.fecha}`} className="transition-colors hover:bg-primary/[0.035]"><td className="whitespace-nowrap px-4 py-2.5 font-semibold">{item.fecha}</td><td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td><td className="px-4 py-2.5">{item.region}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5" title={item.cliente}>{item.cliente}</td><td className="max-w-[320px] whitespace-normal px-4 py-2.5" title={item.comentario}>{item.comentario || '—'}</td><td className="px-4 py-2.5" title={item.promotor}>{item.promotor}</td></tr>)}</tbody>
+          <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Fecha</th><th className="px-4 py-2.5">Semana</th><th className="px-4 py-2.5 text-right">Canjes</th><th className="px-4 py-2.5 text-center">Fotos</th><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5">Cliente</th><th className="w-[360px] min-w-[360px] max-w-[360px] px-4 py-2.5">Comentario de venta</th><th className="px-4 py-2.5">Promotor</th></tr></thead>
+          <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.codigoVenta}-${item.fecha}`} className="transition-colors hover:bg-primary/[0.035]"><td className="whitespace-nowrap px-4 py-2.5 font-semibold">{item.fecha}</td><td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td><td className="px-4 py-2.5">{item.region}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5" title={item.cliente}>{item.cliente}</td><td className="w-[360px] min-w-[360px] max-w-[360px] whitespace-normal break-words align-top px-4 py-2.5" title={item.comentario}>{item.comentario || '—'}</td><td className="px-4 py-2.5" title={item.promotor}>{item.promotor}</td></tr>)}</tbody>
       </table>
     </div>
   </article>;
