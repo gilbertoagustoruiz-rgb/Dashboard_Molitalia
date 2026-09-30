@@ -37,17 +37,25 @@ export type SalesRow = {
   fotoCanje?: string;
 };
 
-function normalizeRegionLabel(value: string) {
+function normalizeLocationLabel(value: string) {
   return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleUpperCase('es');
 }
 
+function categoryAwareLimaLabel(location: string, categoryLabel: string) {
+  const place = String(location ?? '').trim();
+  if (normalizeLocationLabel(place) !== 'LIMA') return place;
+  const category = normalizeLocationLabel(categoryLabel);
+  if (category === 'CONFETI') return 'LIMA CONFETI';
+  if (category === 'ABARROTE' || category === 'ABARROTES') return 'LIMA ABARROTES';
+  return place;
+}
+
 export function regionDisplayName(row: Pick<SalesRow, 'region' | 'categoriaCliente'>) {
-  const region = String(row.region ?? '').trim();
-  if (normalizeRegionLabel(region) !== 'LIMA') return region;
-  const category = normalizeRegionLabel(row.categoriaCliente);
-  if (category === 'CONFETI') return 'Lima Confeti';
-  if (category === 'ABARROTE' || category === 'ABARROTES') return 'Lima Abarrotes';
-  return region;
+  return categoryAwareLimaLabel(row.region, row.categoriaCliente);
+}
+
+export function cityDisplayName(row: Pick<SalesRow, 'provincia' | 'categoriaCliente'>) {
+  return categoryAwareLimaLabel(row.provincia, row.categoriaCliente);
 }
 
 export type FilterState = {
@@ -383,7 +391,7 @@ export function isExcludedPromoterRow(row: Pick<SalesRow, 'promotor'>) {
 export function deriveStockSnapshots(rows: SalesRow[]) {
   const snapshots = new Map<string, SalesRow>();
   rows.forEach((row) => {
-    const key = `${row.region}|${row.departamento}|${row.provincia}|${row.distrito}|${row.mercado}`;
+    const key = `${regionDisplayName(row)}|${row.departamento}|${cityDisplayName(row)}|${row.distrito}|${row.mercado}`;
     const current = snapshots.get(key);
     if (!current || row.fecha >= current.fecha) snapshots.set(key, row);
   });
@@ -509,7 +517,7 @@ function summarizeMechanics(rows: SalesRow[]): MechanicsSummary[] {
 export function deriveMechanicsByCity(rows: SalesRow[]) {
   const rowsByCity = new Map<string, SalesRow[]>();
   rows.forEach((row) => {
-    const city = row.provincia?.trim() || 'Sin dato';
+    const city = cityDisplayName(row) || 'Sin dato';
     rowsByCity.set(city, [...(rowsByCity.get(city) ?? []), row]);
   });
   return [...rowsByCity.entries()]
@@ -539,7 +547,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     unidades: sum(items, 'unidadesTotales'),
     registros: items.length,
   }));
-  const aggregate = (key: keyof SalesRow) => [...groupBy(rows, key, key === 'region' ? regionDisplayName : undefined).entries()].map(([name, items]) => ({
+  const aggregate = (key: keyof SalesRow) => [...groupBy(rows, key, key === 'region' ? regionDisplayName : key === 'provincia' ? cityDisplayName : undefined).entries()].map(([name, items]) => ({
     name, ingreso: sum(items, 'ingresoTotal'), unidades: sum(items, 'unidadesTotales'), registros: items.length,
   })).sort((a, b) => b.ingreso - a.ingreso);
   const brandMap = new Map<string, CommercialSummary>();
@@ -564,7 +572,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     return {
       name,
       region: [...new Set(items.map(regionDisplayName).filter(Boolean))].join(', ') || 'Sin dato',
-      ciudad: [...new Set(items.map((item) => item.provincia).filter(Boolean))].join(', ') || 'Sin dato',
+      ciudad: [...new Set(items.map(cityDisplayName).filter(Boolean))].join(', ') || 'Sin dato',
       clientes: new Set(items.map((item) => item.cliente).filter(Boolean)).size,
       ingreso: sum(items, 'ingresoTotal'),
       unidades: sum(items, 'unidadesTotales'),
@@ -616,7 +624,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
   const regionalStockMap = new Map<string, RegionalStockSummary>();
   stockRows.forEach((row) => {
     const region = regionDisplayName(row) || 'Sin dato';
-    const ciudad = row.provincia || 'Sin dato';
+    const ciudad = cityDisplayName(row) || 'Sin dato';
     const key = `${region}|${ciudad}`;
     const current = regionalStockMap.get(key) ?? { region, ciudad, stockInicial: 0, salidasTotales: 0, stockFinal: 0 };
     current.stockInicial += row.canjesEntregados + row.stockDegustacionEntregado;
@@ -652,7 +660,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
   rows.forEach((row) => {
     const week = weekStart(row.fecha);
     if (!week) return;
-    const key = `${week}|${regionDisplayName(row) || 'Sin dato'}|${row.provincia || 'Sin dato'}|${row.mercado || 'Sin dato'}`;
+    const key = `${week}|${regionDisplayName(row) || 'Sin dato'}|${cityDisplayName(row) || 'Sin dato'}|${row.mercado || 'Sin dato'}`;
     const canjes = row.canjesRealizados || row.numeroCanjes;
     if (canjes > 0) weeklyLocationMap.set(key, (weeklyLocationMap.get(key) ?? 0) + canjes);
   });
@@ -661,7 +669,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     .map((row) => {
       const week = weekStart(row.fecha);
       const region = regionDisplayName(row) || 'Sin dato';
-      const ciudad = row.provincia || 'Sin dato';
+      const ciudad = cityDisplayName(row) || 'Sin dato';
       const mercado = row.mercado || 'Sin dato';
       const key = `${week}|${region}|${ciudad}|${mercado}`;
       const totalCanjes = row.canjesRealizados || row.numeroCanjes;
@@ -743,7 +751,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
   rows.forEach((row) => {
     if (!row.fecha || (dailyStart && row.fecha < dailyStart) || (dailyEnd && row.fecha > dailyEnd)) return;
     const promotor = row.promotor || 'Sin dato';
-    const ciudad = row.provincia || 'Sin dato';
+    const ciudad = cityDisplayName(row) || 'Sin dato';
     const categoria = row.rolPromotor || 'Sin dato';
     const key = `${ciudad}|${categoria}|${promotor}`;
     const current = dailyPromoterMap.get(key) ?? { promotor, ciudad, categoria, canjesPorFecha: {}, totalCanjes: 0, solesPorFecha: {}, totalSoles: 0, unidadesPorFecha: {}, totalUnidades: 0 };
@@ -811,7 +819,7 @@ export function filterRows(rows: SalesRow[], filters: FilterState) {
     if (filters.to && row.fecha > filters.to) return false;
     return (!filters.region || regionDisplayName(row) === filters.region)
       && (!filters.departamento || row.departamento === filters.departamento)
-      && (!filters.provincia || row.provincia === filters.provincia)
+      && (!filters.provincia || cityDisplayName(row) === filters.provincia)
       && (!filters.mercado || row.mercado === filters.mercado)
       && (!filters.promotor || row.promotor === filters.promotor)
       && (!filters.tipo || row.tipo === filters.tipo)
