@@ -155,9 +155,8 @@ export type TrendTableRow = {
   mercado: string;
   promotor: string;
   cliente: string;
+  comentario: string;
   totalCanjes: number;
-  semanaAnterior: number;
-  variacionSemanal: number | null;
   fotos: TrendPhoto[];
 };
 
@@ -656,14 +655,6 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
       };
     });
   };
-  const weeklyLocationMap = new Map<string, number>();
-  rows.forEach((row) => {
-    const week = weekStart(row.fecha);
-    if (!week) return;
-    const key = `${week}|${regionDisplayName(row) || 'Sin dato'}|${cityDisplayName(row) || 'Sin dato'}|${row.mercado || 'Sin dato'}`;
-    const canjes = row.canjesRealizados || row.numeroCanjes;
-    if (canjes > 0) weeklyLocationMap.set(key, (weeklyLocationMap.get(key) ?? 0) + canjes);
-  });
   const trendsTable = rows
     .filter((row) => row.canjesRealizados > 0 || row.numeroCanjes > 0)
     .map((row) => {
@@ -671,10 +662,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
       const region = regionDisplayName(row) || 'Sin dato';
       const ciudad = cityDisplayName(row) || 'Sin dato';
       const mercado = row.mercado || 'Sin dato';
-      const key = `${week}|${region}|${ciudad}|${mercado}`;
       const totalCanjes = row.canjesRealizados || row.numeroCanjes;
-      const previousKey = `${addDays(week, -7)}|${region}|${ciudad}|${mercado}`;
-      const semanaAnterior = weeklyLocationMap.get(previousKey) ?? 0;
       const fotos = [
         row.fotoBoleta?.trim() ? { url: row.fotoBoleta.trim(), label: 'Boleta' as const } : null,
         row.fotoCanje?.trim() ? { url: row.fotoCanje.trim(), label: 'Canje' as const } : null,
@@ -689,9 +677,8 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
         mercado,
         promotor: row.promotor || 'Sin dato',
         cliente: row.cliente || 'Sin dato',
+        comentario: row.comentario || '',
         totalCanjes,
-        semanaAnterior,
-        variacionSemanal: semanaAnterior ? ((totalCanjes - semanaAnterior) / semanaAnterior) * 100 : null,
         fotos,
         week,
       };

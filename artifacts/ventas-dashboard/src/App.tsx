@@ -66,15 +66,14 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
     { key: 'ciudad', width: 16 },
     { key: 'mercado', width: 20 },
     { key: 'cliente', width: 28 },
-    { key: 'semanaAnterior', width: 17 },
-    { key: 'variacion', width: 14 },
+    { key: 'comentario', width: 42 },
     { key: 'promotor', width: 24 },
   ];
 
   worksheet.mergeCells('A1:C2');
-  worksheet.mergeCells('D1:L2');
-  worksheet.mergeCells('A3:L3');
-  worksheet.mergeCells('A4:L4');
+  worksheet.mergeCells('D1:K2');
+  worksheet.mergeCells('A3:K3');
+  worksheet.mergeCells('A4:K4');
   worksheet.getRow(1).height = 25;
   worksheet.getRow(2).height = 25;
   worksheet.getRow(3).height = 20;
@@ -83,7 +82,7 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
   worksheet.getCell('D1').font = { name: 'Arial', size: 18, bold: true, color: { argb: 'FFFFFFFF' } };
   worksheet.getCell('D1').alignment = { vertical: 'middle', horizontal: 'left' };
   worksheet.getCell('D1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF183C4E' } };
-  worksheet.getCell('A3').value = 'Una fila por venta con canje, sus fotos y comparación frente a la semana anterior';
+  worksheet.getCell('A3').value = 'Una fila por venta con canje, sus fotos y el comentario de venta';
   worksheet.getCell('A3').font = { name: 'Arial', size: 10, italic: true, color: { argb: 'FF64748B' } };
   worksheet.getCell('A3').alignment = { vertical: 'middle' };
   worksheet.getCell('A4').value = `Generado: ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date())}`;
@@ -94,7 +93,7 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
   worksheet.addImage(logoId, { tl: { col: 0.12, row: 0.12 }, ext: { width: 170, height: 48 } });
 
   const headerRow = worksheet.getRow(5);
-  headerRow.values = ['Fecha', 'Semana', 'Canjes', 'URL foto boleta', 'URL foto canje', 'Región', 'Ciudad', 'Mercado', 'Cliente', 'Semana anterior', 'Variación', 'Promotor'];
+  headerRow.values = ['Fecha', 'Semana', 'Canjes', 'URL foto boleta', 'URL foto canje', 'Región', 'Ciudad', 'Mercado', 'Cliente', 'Comentario de venta', 'Promotor'];
   headerRow.height = 30;
   headerRow.eachCell((cell) => {
     cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -117,14 +116,13 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
       ciudad: item.ciudad,
       mercado: item.mercado,
       cliente: item.cliente,
-      semanaAnterior: item.semanaAnterior,
-      variacion: item.variacionSemanal === null ? '—' : `${item.variacionSemanal > 0 ? '+' : ''}${formatNumber(item.variacionSemanal, 1)}%`,
+      comentario: item.comentario,
       promotor: item.promotor,
     });
-    row.height = 30;
+    row.height = Math.min(90, Math.max(30, Math.ceil(item.comentario.length / 50) * 15));
     row.eachCell((cell, columnNumber) => {
       cell.font = { name: 'Arial', size: 9, color: { argb: 'FF233142' } };
-      cell.alignment = { vertical: 'middle', horizontal: [3, 10, 11].includes(columnNumber) ? 'right' : 'left', wrapText: true };
+      cell.alignment = { vertical: 'middle', horizontal: columnNumber === 3 ? 'right' : 'left', wrapText: true };
       cell.border = { bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } } };
       if (index % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4FAF9' } };
     });
@@ -133,7 +131,6 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
       if (cell.hyperlink) cell.font = { name: 'Arial', size: 9, underline: true, color: { argb: 'FF147D78' } };
     });
     row.getCell(3).font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF147D78' } };
-    row.getCell(11).font = { name: 'Arial', size: 9, bold: true, color: { argb: item.variacionSemanal !== null && item.variacionSemanal < 0 ? 'FFC24141' : 'FF147D78' } };
   });
 
   const buffer = await workbook.xlsx.writeBuffer();
@@ -1053,13 +1050,13 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="tendencias-comparativo">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Comparativo semanal de canjes</h3>
-        <p className="mt-1 text-[11px] text-muted-foreground">Una fila por venta con canje, sus fotos y comparación frente a la semana anterior</p></div>
+        <p className="mt-1 text-[11px] text-muted-foreground">Una fila por venta con canje, sus fotos y el comentario de venta</p></div>
        <ElementExportActions targetId="tendencias-comparativo" fileName="comparativo-semanal-canjes" rows={[]} onExcel={() => downloadTrendComparisonExcel(data)} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
-        <table className="text-left text-[11px]">
-          <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Fecha</th><th className="px-4 py-2.5">Semana</th><th className="px-4 py-2.5 text-right">Canjes</th><th className="px-4 py-2.5 text-center">Fotos</th><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5">Cliente</th><th className="px-4 py-2.5 text-right">Semana anterior</th><th className="px-4 py-2.5 text-right">Variación</th><th className="px-4 py-2.5">Promotor</th></tr></thead>
-          <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.codigoVenta}-${item.fecha}`} className="transition-colors hover:bg-primary/[0.035]"><td className="whitespace-nowrap px-4 py-2.5 font-semibold">{item.fecha}</td><td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td><td className="px-4 py-2.5">{item.region}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5" title={item.cliente}>{item.cliente}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.semanaAnterior)}</td><td className={`px-4 py-2.5 text-right font-data font-bold ${item.variacionSemanal === null ? 'text-muted-foreground' : item.variacionSemanal >= 0 ? 'text-primary' : 'text-destructive'}`}>{item.variacionSemanal === null ? '—' : `${item.variacionSemanal > 0 ? '+' : ''}${formatNumber(item.variacionSemanal, 1)}%`}</td><td className="px-4 py-2.5" title={item.promotor}>{item.promotor}</td></tr>)}</tbody>
+        <table className="min-w-[1280px] text-left text-[11px]">
+          <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Fecha</th><th className="px-4 py-2.5">Semana</th><th className="px-4 py-2.5 text-right">Canjes</th><th className="px-4 py-2.5 text-center">Fotos</th><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5">Cliente</th><th className="min-w-[240px] px-4 py-2.5">Comentario de venta</th><th className="px-4 py-2.5">Promotor</th></tr></thead>
+          <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.codigoVenta}-${item.fecha}`} className="transition-colors hover:bg-primary/[0.035]"><td className="whitespace-nowrap px-4 py-2.5 font-semibold">{item.fecha}</td><td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td><td className="px-4 py-2.5">{item.region}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5" title={item.cliente}>{item.cliente}</td><td className="max-w-[320px] whitespace-normal px-4 py-2.5" title={item.comentario}>{item.comentario || '—'}</td><td className="px-4 py-2.5" title={item.promotor}>{item.promotor}</td></tr>)}</tbody>
       </table>
     </div>
   </article>;
