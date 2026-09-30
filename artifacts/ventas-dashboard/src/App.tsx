@@ -93,7 +93,7 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
   worksheet.addImage(logoId, { tl: { col: 0.12, row: 0.12 }, ext: { width: 170, height: 48 } });
 
   const headerRow = worksheet.getRow(5);
-  headerRow.values = ['Fecha', 'Semana', 'Canjes', 'URL foto boleta', 'URL foto canje', 'Región', 'Ciudad', 'Mercado', 'Cliente', 'Comentario de venta', 'Promotor'];
+  headerRow.values = ['Fecha', 'Semana', 'Canjes', 'URL foto boleta', 'URL foto canje', 'Región', 'Ciudad', 'Mercado', 'Cliente', 'Comentario de\nventa', 'Promotor'];
   headerRow.height = 30;
   headerRow.eachCell((cell) => {
     cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -1055,7 +1055,7 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
     </div>
     <div className="scrollbar-thin overflow-x-auto">
         <table className="min-w-[1280px] text-left text-[11px]">
-          <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Fecha</th><th className="px-4 py-2.5">Semana</th><th className="px-4 py-2.5 text-right">Canjes</th><th className="px-4 py-2.5 text-center">Fotos</th><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5">Cliente</th><th className="w-[360px] min-w-[360px] max-w-[360px] px-4 py-2.5">Comentario de venta</th><th className="px-4 py-2.5">Promotor</th></tr></thead>
+          <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Fecha</th><th className="px-4 py-2.5">Semana</th><th className="px-4 py-2.5 text-right">Canjes</th><th className="px-4 py-2.5 text-center">Fotos</th><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5">Cliente</th><th className="w-[360px] min-w-[360px] max-w-[360px] px-4 py-2.5 leading-tight"><span className="block">Comentario</span><span className="block">de venta</span></th><th className="px-4 py-2.5">Promotor</th></tr></thead>
           <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.codigoVenta}-${item.fecha}`} className="transition-colors hover:bg-primary/[0.035]"><td className="whitespace-nowrap px-4 py-2.5 font-semibold">{item.fecha}</td><td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td><td className="px-4 py-2.5">{item.region}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5" title={item.cliente}>{item.cliente}</td><td className="w-[360px] min-w-[360px] max-w-[360px] whitespace-normal break-words align-top px-4 py-2.5" title={item.comentario}>{item.comentario || '—'}</td><td className="px-4 py-2.5" title={item.promotor}>{item.promotor}</td></tr>)}</tbody>
       </table>
     </div>
