@@ -460,6 +460,59 @@ export function rowHasBrand(row: SalesRow, brand: string) {
   return parseBrandUnits(row).some((item) => item.name === brand);
 }
 
+function summarizeMechanics(rows: SalesRow[]): MechanicsSummary[] {
+  const mechanicGroups = new Map<string, SalesRow[]>();
+  MECHANIC_CATALOG.forEach(({ name }) => mechanicGroups.set(name, []));
+  rows.forEach((row) => {
+    const mechanic = getMechanicName(row);
+    if (mechanic) mechanicGroups.get(mechanic)?.push(row);
+  });
+  return [...mechanicGroups.entries()].map(([name, items]) => {
+    const brandUnits: Record<string, number> = {};
+    const brandCanjes: Record<string, number> = {};
+    items.forEach((row) => {
+      const allocations = parseBrandUnits(row);
+      allocations.forEach(({ name: brand, units }) => {
+        brandUnits[brand] = (brandUnits[brand] ?? 0) + units;
+      });
+      if (allocations.length === 1 && allocations[0]?.name) {
+        const brand = allocations[0].name;
+        brandCanjes[brand] = (brandCanjes[brand] ?? 0) + row.numeroCanjes;
+      }
+    });
+    return {
+      name,
+      ingreso: sum(items, 'ingresoTotal'),
+      unidades: sum(items, 'unidadesTotales'),
+      registros: items.length,
+      canjes: sum(items, 'numeroCanjes'),
+      canjesRealizados: sum(items, 'canjesRealizados'),
+      brandUnits,
+      brandCanjes,
+    };
+  });
+}
+
+export function deriveMechanicsByCity(rows: SalesRow[]) {
+  const rowsByCity = new Map<string, SalesRow[]>();
+  rows.forEach((row) => {
+    const city = row.provincia?.trim() || 'Sin dato';
+    rowsByCity.set(city, [...(rowsByCity.get(city) ?? []), row]);
+  });
+  return [...rowsByCity.entries()]
+    .sort(([left], [right]) => left.localeCompare(right, 'es'))
+    .map(([city, cityRows]) => ({
+      city,
+      mechanics: summarizeMechanics(cityRows).filter((item) =>
+        item.canjes !== 0
+        || item.canjesRealizados !== 0
+        || item.unidades !== 0
+        || Object.values(item.brandUnits).some((value) => value !== 0),
+      ),
+    }))
+    .filter((group) => group.mechanics.length > 0);
+}
+
 export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows): DashboardData {
   const sorted = [...rows].sort((a, b) => a.fecha.localeCompare(b.fecha));
   const rowsConCanje = rows.filter((row) => row.numeroCanjes > 0);
@@ -508,36 +561,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
       weeklyTrend: [...weeklyUnits.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([week, units]) => ({ week, units })),
     };
   }).sort((a, b) => b.ingreso - a.ingreso);
-  const mechanicGroups = new Map<string, SalesRow[]>();
-  MECHANIC_CATALOG.forEach(({ name }) => mechanicGroups.set(name, []));
-  rows.forEach((row) => {
-    const mechanic = getMechanicName(row);
-    if (mechanic) mechanicGroups.get(mechanic)?.push(row);
-  });
-  const mechanics = [...mechanicGroups.entries()].map(([name, items]) => {
-    const brandUnits: Record<string, number> = {};
-    const brandCanjes: Record<string, number> = {};
-    items.forEach((row) => {
-      const allocations = parseBrandUnits(row);
-      allocations.forEach(({ name: brand, units }) => {
-        brandUnits[brand] = (brandUnits[brand] ?? 0) + units;
-      });
-      if (allocations.length === 1 && allocations[0]?.name) {
-        const brand = allocations[0].name;
-        brandCanjes[brand] = (brandCanjes[brand] ?? 0) + row.numeroCanjes;
-      }
-    });
-    return {
-      name,
-      ingreso: sum(items, 'ingresoTotal'),
-      unidades: sum(items, 'unidadesTotales'),
-      registros: items.length,
-      canjes: sum(items, 'numeroCanjes'),
-      canjesRealizados: sum(items, 'canjesRealizados'),
-      brandUnits,
-      brandCanjes,
-    };
-  });
+  const mechanics = summarizeMechanics(rows);
   const kardex = [...groupBy(stockRows, 'producto').entries()].map(([name, items]) => {
     const assignedTastingItems = items.filter((item) => item.tipo === 'ASIGNACION_DEGUSTACION');
     return {

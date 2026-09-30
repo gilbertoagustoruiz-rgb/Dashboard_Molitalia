@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { CONTACTS_PER_PANETON, parseWorkbook, deriveDashboard, deriveStockSnapshots, emptyFilters, filterRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { CONTACTS_PER_PANETON, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -1495,7 +1495,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
     <div className="mt-8 border-t border-border/70 pt-4">
       <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2">
         <MarketCanjeTable data={data} onSelect={onSelect} />
-        <MechanicsDetailTable data={dashboard.types} />
+        <MechanicsDetailTable rows={dashboard.rows} />
       </div>
     </div>
   </section>;
@@ -1548,7 +1548,10 @@ function MechanicsChartOnly({ data, rows, onSelect }: { data: MechanicsSummary[]
   </article>;
 }
 
-function MechanicsDetailTable({ data }: { data: MechanicsSummary[] }) {
+function MechanicsDetailTable({ rows }: { rows: SalesRow[] }) {
+  const cityGroups = useMemo(() => deriveMechanicsByCity(rows), [rows]);
+  const [collapsedCities, setCollapsedCities] = useState<Set<string>>(() => new Set());
+  const allMechanics = cityGroups.flatMap((group) => group.mechanics);
   const normalize = (value: string) => value.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
   const brandColumns = [
     { name: 'Total Todino', aliases: ['TODINO', 'TODINNO'], total: false },
@@ -1566,35 +1569,59 @@ function MechanicsDetailTable({ data }: { data: MechanicsSummary[] }) {
   };
   const unitsFor = (item: MechanicsSummary, column: (typeof brandColumns)[number]) =>
     column.total ? item.unidades : valueForAliases(item.brandUnits, column.aliases);
-  const totalMechanicCanjes = data.reduce((sum, item) => sum + item.canjes, 0);
-  const totalMechanicCanjesRealizados = data.reduce((sum, item) => sum + item.canjesRealizados, 0);
-  const totalFor = (aliases: string[]) => {
-    const values = data.map((item) => valueForAliases(item.brandUnits, aliases) ?? 0);
-    return values.reduce((sum, value) => sum + value, 0);
-  };
-  const exportRows = data.map((item) => {
+  const totalMechanicCanjes = allMechanics.reduce((sum, item) => sum + item.canjes, 0);
+  const totalFor = (aliases: string[]) => allMechanics.reduce((sum, item) => sum + (valueForAliases(item.brandUnits, aliases) ?? 0), 0);
+  const toggleCity = (city: string) => setCollapsedCities((current) => {
+    const next = new Set(current);
+    if (next.has(city)) next.delete(city);
+    else next.add(city);
+    return next;
+  });
+  const exportRows = cityGroups.flatMap(({ city, mechanics }) => mechanics.map((item) => {
     const row: ExportRow = {
+      Ciudad: city,
       Mecánica: item.name,
       'Canjes registrados': item.canjes,
-      'Canjes entregados': item.canjesRealizados,
     };
     brandColumns.forEach((column) => {
       row[`${column.name} - Unidades`] = unitsFor(item, column) ?? '';
     });
     return row;
-  });
+  }));
   exportRows.push({
-    Mecánica: 'Total general',
+    Ciudad: 'Total general',
+    Mecánica: '',
     'Canjes registrados': totalMechanicCanjes,
-    'Canjes entregados': totalMechanicCanjesRealizados,
     ...Object.fromEntries(brandColumns.map((column) => [
       `${column.name} - Unidades`,
-      column.total ? data.reduce((sum, item) => sum + item.unidades, 0) : totalFor(column.aliases),
+      column.total ? allMechanics.reduce((sum, item) => sum + item.unidades, 0) : totalFor(column.aliases),
     ])),
   });
   return <article className="panel h-full overflow-hidden rounded-xl" data-export-id="mercado-tabla-mecanicas">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Tabla detallada por mecánica</h3><p className="mt-1 text-[11px] text-muted-foreground">Panetones que conforman cada mecánica, con unidades por marca</p></div><ElementExportActions targetId="mercado-tabla-mecanicas" fileName="detalle-mecanicas" rows={exportRows} /></div>
-    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[900px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="border-r border-border px-4 py-2.5 align-middle">Mecánica</th><th className="px-4 py-2.5 text-right align-middle">Canjes registrados</th><th className="border-r border-border px-4 py-2.5 text-right align-middle">Canjes entregados</th>{brandColumns.map((column) => <th key={column.name} className="border-r border-border px-4 py-2.5 text-center last:border-r-0">{column.name}<span className="mt-1 block text-[9px] font-semibold">Unidades</span></th>)}</tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name}><td className="border-r border-border/60 px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td><td className="border-r border-border/60 px-4 py-2.5 text-right font-data">{formatNumber(item.canjesRealizados)}</td>{brandColumns.map((column) => <td key={`${item.name}-${column.name}`} className="border-r border-border/60 px-4 py-2.5 text-right font-data font-semibold last:border-r-0">{unitsFor(item, column) === null ? '—' : formatNumber(unitsFor(item, column) ?? 0)}</td>)}</tr>)}<tr className="border-t-2 border-primary/20 bg-primary/[0.04]"><td className="px-4 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-primary">Total general</td><td className="px-4 py-2 text-right font-data font-bold">{formatNumber(totalMechanicCanjes)}</td><td className="border-r border-border/60 px-4 py-2 text-right font-data font-bold">{formatNumber(totalMechanicCanjesRealizados)}</td>{brandColumns.map((column) => <td key={`${column.name}-total`} className="border-r border-border/60 px-4 py-2 text-right font-data font-bold last:border-r-0">{formatNumber(column.total ? data.reduce((sum, item) => sum + item.unidades, 0) : totalFor(column.aliases))}</td>)}</tr></tbody></table></div>
+    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[900px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="border-r border-border px-4 py-2.5 align-middle">Ciudad</th><th className="border-r border-border px-4 py-2.5 align-middle">Mecánica</th><th className="px-4 py-2.5 text-right align-middle">Canjes registrados</th>{brandColumns.map((column) => <th key={column.name} className="border-r border-border px-4 py-2.5 text-center last:border-r-0">{column.name}<span className="mt-1 block text-[9px] font-semibold">Unidades</span></th>)}</tr></thead><tbody className="divide-y divide-border/40">{cityGroups.map(({ city, mechanics }) => {
+      const collapsed = collapsedCities.has(city);
+      const cityCanjes = mechanics.reduce((sum, item) => sum + item.canjes, 0);
+      return <Fragment key={city}>
+        <tr className="border-t border-border bg-secondary/40 font-semibold hover:bg-secondary/70">
+          <td className="border-r border-border/60 px-4 py-2.5">
+            <button type="button" onClick={() => toggleCity(city)} aria-expanded={!collapsed} className="flex items-center gap-1.5 text-left text-primary">
+              <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${collapsed ? '-rotate-90' : ''}`} />
+              {city}
+            </button>
+          </td>
+          <td className="border-r border-border/60 px-4 py-2.5 text-muted-foreground">Subtotal ciudad</td>
+          <td className="px-4 py-2.5 text-right font-data">{formatNumber(cityCanjes)}</td>
+          {brandColumns.map((column) => <td key={`${city}-${column.name}`} className="border-r border-border/60 px-4 py-2.5 text-right font-data last:border-r-0">{formatNumber(column.total ? mechanics.reduce((sum, item) => sum + item.unidades, 0) : mechanics.reduce((sum, item) => sum + (valueForAliases(item.brandUnits, column.aliases) ?? 0), 0))}</td>)}
+        </tr>
+        {!collapsed && mechanics.map((item) => <tr key={`${city}-${item.name}`}>
+          <td className="border-r border-border/60 px-4 py-2.5" />
+          <td className="border-r border-border/60 px-4 py-2.5 pl-7 font-medium text-foreground"><span className="mr-1.5 text-muted-foreground">↳</span>{item.name}</td>
+          <td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td>
+          {brandColumns.map((column) => <td key={`${city}-${item.name}-${column.name}`} className="border-r border-border/60 px-4 py-2.5 text-right font-data font-semibold last:border-r-0">{unitsFor(item, column) === null ? '—' : formatNumber(unitsFor(item, column) ?? 0)}</td>)}
+        </tr>)}
+      </Fragment>;
+    })}<tr className="border-t-2 border-primary/20 bg-primary/[0.04]"><td className="px-4 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-primary">Total general</td><td className="border-r border-border/60 px-4 py-2" /><td className="px-4 py-2 text-right font-data font-bold">{formatNumber(totalMechanicCanjes)}</td>{brandColumns.map((column) => <td key={`${column.name}-total`} className="border-r border-border/60 px-4 py-2 text-right font-data font-bold last:border-r-0">{formatNumber(column.total ? allMechanics.reduce((sum, item) => sum + item.unidades, 0) : totalFor(column.aliases))}</td>)}</tr></tbody></table></div>
   </article>;
 }
 
