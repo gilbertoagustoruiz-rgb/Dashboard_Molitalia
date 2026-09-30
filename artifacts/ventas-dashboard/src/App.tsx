@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { CONTACTS_PER_PANETON, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, regionDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { CONTACTS_PER_PANETON, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -242,7 +242,7 @@ function salesExportRows(rows: SalesRow[]): ExportRow[] {
     Mercado: row.mercado,
     Región: regionDisplayName(row),
     Departamento: row.departamento,
-    Provincia: row.provincia,
+    Provincia: cityDisplayName(row),
     Distrito: row.distrito,
     Tipo: row.tipo,
     Producto: row.producto,
@@ -503,7 +503,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   const options = useMemo(() => ({
     region: [...new Set(optionRows.map(regionDisplayName).filter(Boolean))].sort(),
     departamento: [...new Set(optionRows.map((row) => row.departamento).filter(Boolean))].sort(),
-    provincia: [...new Set(optionRows.map((row) => row.provincia).filter(Boolean))].sort(),
+    provincia: [...new Set(optionRows.map(cityDisplayName).filter(Boolean))].sort(),
     mercado: [...new Set(optionRows.map((row) => row.mercado).filter(Boolean))].sort(),
     promotor: [...new Set(optionRows.map((row) => row.promotor).filter(Boolean))].sort(),
     tipo: [...new Set(optionRows.map((row) => row.tipo).filter(Boolean))].sort(),
@@ -690,7 +690,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
       ? (assignedTastingRows.length ? assignedTastingRows : dashboard.stockRows.filter((row) => row.tipo === 'INVENTARIO_DEGUSTACION'))
       : (dashboard.rows.length ? dashboard.rows : dashboard.stockRows);
     sourceRows.forEach((row) => {
-      const name = key === 'region' ? regionDisplayName(row) : String(row[key] ?? '').trim();
+      const name = key === 'region' ? regionDisplayName(row) : cityDisplayName(row);
       if (isMissingLocationLabel(name)) return;
       const value = metric === 'expectedContacts'
         ? Math.max(0, row.stockDegustacionUtilizada ?? row.stockDegustacionEntregado - row.stockDegustacionRestante) * CONTACTS_PER_PANETON
@@ -893,7 +893,7 @@ function deriveCanjeProductKardex(kardexData: KardexRow[], rows: SalesRow[]): Ka
   const personalRows = rows.filter((row) => row.tipo === 'ASIGNACION_CANJE');
   const snapshots = new Map<string, SalesRow>();
   if (!personalRows.length) rows.filter((row) => row.tipo === 'INVENTARIO_CANJE').forEach((row) => {
-    const key = `${row.region}|${row.provincia}|${row.mercado}`;
+    const key = `${regionDisplayName(row)}|${cityDisplayName(row)}|${row.mercado}`;
     const current = snapshots.get(key);
     if (!current || row.fecha >= current.fecha) snapshots.set(key, row);
   });
@@ -919,9 +919,9 @@ function TrendsView({ rows, onSelectPeriod }: { rows: SalesRow[]; onSelectPeriod
   const [region, setRegion] = useState('');
   const [city, setCity] = useState('');
   const regions = useMemo(() => [...new Set(rows.map(regionDisplayName).filter(Boolean))].sort(), [rows]);
-  const cities = useMemo(() => [...new Set(rows.filter((row) => !region || regionDisplayName(row) === region).map((row) => row.provincia).filter(Boolean))].sort(), [rows, region]);
+  const cities = useMemo(() => [...new Set(rows.filter((row) => !region || regionDisplayName(row) === region).map(cityDisplayName).filter(Boolean))].sort(), [rows, region]);
   const selectedCity = cities.includes(city) ? city : '';
-  const scopedRows = useMemo(() => rows.filter((row) => (!region || regionDisplayName(row) === region) && (!selectedCity || row.provincia === selectedCity)), [rows, region, selectedCity]);
+  const scopedRows = useMemo(() => rows.filter((row) => (!region || regionDisplayName(row) === region) && (!selectedCity || cityDisplayName(row) === selectedCity)), [rows, region, selectedCity]);
   const trends = useMemo(() => deriveDashboard(scopedRows).trends, [scopedRows]);
   const selectedMarket = trends.markets.includes(market) ? market : '';
   const chartData = useMemo(() => trends[granularity].map((point) => {
@@ -1092,7 +1092,7 @@ function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }:
   const byLocation = (key: 'region' | 'provincia') => {
     const grouped = new Map<string, number>();
     dashboard.rows.forEach((row) => {
-      const name = key === 'region' ? regionDisplayName(row) : String(row[key] ?? '').trim();
+      const name = key === 'region' ? regionDisplayName(row) : cityDisplayName(row);
       if (isMissingLocationLabel(name)) return;
       grouped.set(name, (grouped.get(name) ?? 0) + row.canjesRealizados);
     });
@@ -1123,7 +1123,7 @@ function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }:
 }
 
 function PromotoriaDimensionChart({ title, data, rows, groupKey, onSelect }: { title: string; data: { name: string; canjes: number }[]; rows: SalesRow[]; groupKey: 'region' | 'provincia'; onSelect: (name: string) => void }) {
-  const breakdown = categoryBreakdown(data, rows, (row) => [{ name: String(row[groupKey] ?? '').trim(), value: row.canjesRealizados }], (item) => item.canjes);
+  const breakdown = categoryBreakdown(data, rows, (row) => [{ name: groupKey === 'region' ? regionDisplayName(row) : cityDisplayName(row), value: row.canjesRealizados }], (item) => item.canjes);
   return <article className="panel h-full rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">{title}</h3><div className="mt-2"><CategoryLegend categories={breakdown.categories} /></div><div className="h-[220px]"><ResponsiveContainer width="100%" height="100%"><BarChart data={breakdown.data} margin={{ top: 24, right: 12, left: 0, bottom: 24 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.name; if (name) onSelect(name); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="name" tick={{ fontSize: 9 }} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} />{categoryBars(breakdown.categories)}</BarChart></ResponsiveContainer></div></article>;
 }
 
@@ -1358,7 +1358,7 @@ function HorizontalSummaryBars({ data, categories, metric, onSelect, money, valu
 
 function SummaryPanel({ title, subtitle, data, metric, categoryRows, categoryKey, categoryMetric, unattributed = false, onSelect, money, valueLabel = 'Unidades', horizontalBars = false }: { title: string; subtitle: string; data: CommercialSummary[]; metric: 'ingreso' | 'unidades'; categoryRows: SalesRow[]; categoryKey: 'region' | 'provincia' | 'mercado' | 'producto'; categoryMetric: 'ingresoTotal' | 'canjesRealizados'; unattributed?: boolean; onSelect: (name: string) => void; money?: boolean; valueLabel?: string; horizontalBars?: boolean }) {
   const targetId = `resumen-${title.toLowerCase().replaceAll(' ', '-').replaceAll('/', '-')}`;
-  const { data: chartData, categories } = categoryBreakdown(data, categoryRows, (row) => [{ name: categoryKey === 'region' ? regionDisplayName(row) : String(row[categoryKey] ?? '').trim(), value: row[categoryMetric] }], (item) => item[metric], unattributed);
+  const { data: chartData, categories } = categoryBreakdown(data, categoryRows, (row) => [{ name: categoryKey === 'region' ? regionDisplayName(row) : categoryKey === 'provincia' ? cityDisplayName(row) : String(row[categoryKey] ?? '').trim(), value: row[categoryMetric] }], (item) => item[metric], unattributed);
   return <article className="panel overflow-hidden rounded-xl" data-export-id={targetId} data-chart-title={title} data-chart-data-count={data.length}>
     <div className="p-3 pb-0 sm:p-4 sm:pb-0">
       <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">{title}</h3><p className="mt-1 text-[11px] text-muted-foreground">{subtitle}</p></div><ElementExportActions targetId={targetId} fileName={targetId} rows={chartData.map(({ registros: _registros, ...item }) => item)} /></div>
@@ -1393,7 +1393,7 @@ function CitySalesMetricPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: 
   const data = useMemo(() => {
     const grouped = new Map<string, { name: string; peso: number; ingreso: number; unidades: number }>();
     rows.forEach((row) => {
-      const name = String(row.provincia ?? '').trim();
+      const name = cityDisplayName(row);
       if (isMissingLocationLabel(name)) return;
       const current = grouped.get(name) ?? { name, peso: 0, ingreso: 0, unidades: 0 };
       current.peso += row.peso;
@@ -1404,7 +1404,7 @@ function CitySalesMetricPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: 
     return [...grouped.values()].sort((left, right) => right[metric] - left[metric]);
   }, [metric, rows]);
   const { data: categoryData, categories } = categoryBreakdown(data, rows, (row) => [{
-    name: String(row.provincia ?? '').trim(),
+    name: cityDisplayName(row),
     value: metric === 'peso' ? row.peso : metric === 'ingreso' ? row.ingresoTotal : row.unidadesTotales,
   }], (item) => item[metric]);
   const chartHeight = Math.max(235, data.length * 32);
@@ -1653,7 +1653,7 @@ function MarketDetailPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: (na
   const [expandedCities, setExpandedCities] = useState<Record<string, boolean>>({});
   const grouped = new Map<string, Map<string, { canjes: number; kilos: number; ingreso: number }>>();
   rows.forEach((row) => {
-    const ciudad = row.provincia || 'Sin dato';
+    const ciudad = cityDisplayName(row) || 'Sin dato';
     const mercado = row.mercado || 'Sin dato';
     const markets = grouped.get(ciudad) ?? new Map<string, { canjes: number; kilos: number; ingreso: number }>();
     const current = markets.get(mercado) ?? { canjes: 0, kilos: 0, ingreso: 0 };
@@ -1740,14 +1740,14 @@ function aggregateCanjeTrend(rows: SalesRow[]): MarketCanjeTrendPoint[] {
 function MarketClientTable({ rows }: { rows: SalesRow[] }) {
   const grouped = new Map<string, SalesRow[]>();
   rows.forEach((row) => {
-    const ciudad = row.provincia || 'Sin dato';
+    const ciudad = cityDisplayName(row) || 'Sin dato';
     const pdv = row.cliente || 'Sin dato';
     const key = `${ciudad}\u0000${pdv}`;
     grouped.set(key, [...(grouped.get(key) ?? []), row]);
   });
   const data: MarketCanjeRow[] = [...grouped.values()].map((items) => {
     const first = items[0];
-    const ciudad = first?.provincia || 'Sin dato';
+    const ciudad = first ? cityDisplayName(first) || 'Sin dato' : 'Sin dato';
     const pdv = first?.cliente || 'Sin dato';
     const breakdown = categoryBreakdown(aggregateCanjeTrend(items).map((point) => ({ ...point, name: point.week })), items, (row) => [{ name: weekStart(row.fecha), value: row.numeroCanjes }], (point) => point.canjes);
     return { ciudad, pdv, valor: items.reduce((sum, row) => sum + row.numeroCanjes, 0), weeklyTrend: breakdown.data, categories: breakdown.categories };
@@ -1887,7 +1887,7 @@ function RegionalStockTable({ rows }: { rows: SalesRow[] }) {
   const map = new Map<string, { region: string; ciudad: string; mercado: string; stockInicial: number; salidasTotales: number; stockFinal: number }>();
   rows.forEach((row) => {
     const region = regionDisplayName(row) || 'Sin dato';
-    const ciudad = row.provincia || 'Sin dato';
+    const ciudad = cityDisplayName(row) || 'Sin dato';
     const mercado = row.mercado || 'Sin dato';
     const key = `${region}|${ciudad}|${mercado}`;
     const current = map.get(key) ?? { region, ciudad, mercado, stockInicial: 0, salidasTotales: 0, stockFinal: 0 };
@@ -1974,7 +1974,7 @@ function RegionalStockByKindTable({ rows, kind }: { rows: SalesRow[]; kind: 'can
     };
     const grouped = new Map<string, { ciudad: string; mercado: string; products: Map<string, { assigned: number; used: number; remaining: number }> }>();
     rows.filter((row) => row.tipo === 'ASIGNACION_CANJE').forEach((row) => {
-      const ciudad = row.provincia || 'Sin dato';
+      const ciudad = cityDisplayName(row) || 'Sin dato';
       const mercado = row.mercado || 'Sin dato';
       const producto = productLabel(row.producto || 'Sin dato');
       const key = JSON.stringify([ciudad, mercado]);
@@ -2019,7 +2019,7 @@ function RegionalStockByKindTable({ rows, kind }: { rows: SalesRow[]; kind: 'can
   const grouped = new Map<string, { region: string; ciudad: string; mercado: string; assigned: number; used: number; usedUnits: number; remaining: number }>();
   rows.forEach((row) => {
     const region = regionDisplayName(row) || 'Sin dato';
-    const ciudad = row.provincia || 'Sin dato';
+    const ciudad = cityDisplayName(row) || 'Sin dato';
     const mercado = row.mercado || 'Sin dato';
     const key = `${region}|${ciudad}|${mercado}`;
     const current = grouped.get(key) ?? { region, ciudad, mercado, assigned: 0, used: 0, usedUnits: 0, remaining: 0 };
