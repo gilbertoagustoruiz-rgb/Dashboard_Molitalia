@@ -1554,10 +1554,10 @@ function MechanicsDetailTable({ rows }: { rows: SalesRow[] }) {
   const allMechanics = cityGroups.flatMap((group) => group.mechanics);
   const normalize = (value: string) => value.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
   const brandColumns = [
-    { name: 'Total Todino', aliases: ['TODINO', 'TODINNO'], total: false },
-    { name: 'Total Costa', aliases: ['COSTA'], total: false },
-    { name: 'Total Pascualino', aliases: ['PASCUALINO', 'PASQUALINO'], total: false },
-    { name: 'Total Und Paneton', aliases: [], total: true },
+    { name: 'Total Todino', label: 'Todino', title: 'Total Todino en unidades', aliases: ['TODINO', 'TODINNO'], total: false },
+    { name: 'Total Costa', label: 'Costa', title: 'Total Costa en unidades', aliases: ['COSTA'], total: false },
+    { name: 'Total Pascualino', label: 'Pascualino', title: 'Total Pascualino en unidades', aliases: ['PASCUALINO', 'PASQUALINO'], total: false },
+    { name: 'Total Und Paneton', label: 'Total panetón', title: 'Total de unidades de panetón', aliases: [], total: true },
   ];
   const valueForAliases = (values: Record<string, number>, aliases: string[]) => {
     const targets = aliases.map(normalize);
@@ -1599,29 +1599,29 @@ function MechanicsDetailTable({ rows }: { rows: SalesRow[] }) {
   });
   return <article className="panel h-full overflow-hidden rounded-xl" data-export-id="mercado-tabla-mecanicas">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Tabla detallada por mecánica</h3><p className="mt-1 text-[11px] text-muted-foreground">Panetones que conforman cada mecánica, con unidades por marca</p></div><ElementExportActions targetId="mercado-tabla-mecanicas" fileName="detalle-mecanicas" rows={exportRows} /></div>
-    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[900px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="border-r border-border px-4 py-2.5 align-middle">Ciudad</th><th className="border-r border-border px-4 py-2.5 align-middle">Mecánica</th><th className="px-4 py-2.5 text-right align-middle">Canjes registrados</th>{brandColumns.map((column) => <th key={column.name} className="border-r border-border px-4 py-2.5 text-center last:border-r-0">{column.name}<span className="mt-1 block text-[9px] font-semibold">Unidades</span></th>)}</tr></thead><tbody className="divide-y divide-border/40">{cityGroups.map(({ city, mechanics }) => {
+    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[650px] table-fixed text-left text-[11px]"><colgroup><col style={{ width: 100 }} /><col style={{ width: 180 }} /><col style={{ width: 100 }} />{brandColumns.map((column) => <col key={column.name} style={{ width: 67.5 }} />)}</colgroup><thead className="bg-secondary/55 text-[9px] uppercase tracking-[0.08em] text-muted-foreground"><tr><th className="border-r border-border px-2 py-2.5 align-middle">Ciudad</th><th className="border-r border-border px-2 py-2.5 align-middle">Mecánica</th><th className="px-2 py-2.5 text-right align-middle leading-tight">Canjes<br />registrados</th>{brandColumns.map((column) => <th key={column.name} title={column.title} className="border-r border-border px-1.5 py-2.5 text-center leading-tight last:border-r-0"><span className="block break-words">{column.label}</span><span className="mt-1 block text-[8px] font-semibold">Unid.</span></th>)}</tr></thead><tbody className="divide-y divide-border/40">{cityGroups.map(({ city, mechanics }) => {
       const collapsed = collapsedCities.has(city);
       const cityCanjes = mechanics.reduce((sum, item) => sum + item.canjes, 0);
       return <Fragment key={city}>
         <tr className="border-t border-border bg-secondary/40 font-semibold hover:bg-secondary/70">
-          <td className="border-r border-border/60 px-4 py-2.5">
+          <td className="border-r border-border/60 px-2 py-2.5">
             <button type="button" onClick={() => toggleCity(city)} aria-expanded={!collapsed} className="flex items-center gap-1.5 text-left text-primary">
               <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${collapsed ? '-rotate-90' : ''}`} />
               {city}
             </button>
           </td>
-          <td className="border-r border-border/60 px-4 py-2.5 text-muted-foreground">Subtotal ciudad</td>
-          <td className="px-4 py-2.5 text-right font-data">{formatNumber(cityCanjes)}</td>
-          {brandColumns.map((column) => <td key={`${city}-${column.name}`} className="border-r border-border/60 px-4 py-2.5 text-right font-data last:border-r-0">{formatNumber(column.total ? mechanics.reduce((sum, item) => sum + item.unidades, 0) : mechanics.reduce((sum, item) => sum + (valueForAliases(item.brandUnits, column.aliases) ?? 0), 0))}</td>)}
+          <td className="border-r border-border/60 px-2 py-2.5 text-muted-foreground">Subtotal ciudad</td>
+          <td className="px-2 py-2.5 text-right font-data">{formatNumber(cityCanjes)}</td>
+          {brandColumns.map((column) => <td key={`${city}-${column.name}`} className="border-r border-border/60 px-1.5 py-2.5 text-right font-data last:border-r-0">{formatNumber(column.total ? mechanics.reduce((sum, item) => sum + item.unidades, 0) : mechanics.reduce((sum, item) => sum + (valueForAliases(item.brandUnits, column.aliases) ?? 0), 0))}</td>)}
         </tr>
         {!collapsed && mechanics.map((item) => <tr key={`${city}-${item.name}`}>
-          <td className="border-r border-border/60 px-4 py-2.5" />
-          <td className="border-r border-border/60 px-4 py-2.5 pl-7 font-medium text-foreground"><span className="mr-1.5 text-muted-foreground">↳</span>{item.name}</td>
-          <td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td>
-          {brandColumns.map((column) => <td key={`${city}-${item.name}-${column.name}`} className="border-r border-border/60 px-4 py-2.5 text-right font-data font-semibold last:border-r-0">{unitsFor(item, column) === null ? '—' : formatNumber(unitsFor(item, column) ?? 0)}</td>)}
+          <td className="border-r border-border/60 px-2 py-2.5" />
+          <td className="border-r border-border/60 px-2 py-2.5 pl-5 font-medium text-foreground"><span className="mr-1.5 text-muted-foreground">↳</span>{item.name}</td>
+          <td className="px-2 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td>
+          {brandColumns.map((column) => <td key={`${city}-${item.name}-${column.name}`} className="border-r border-border/60 px-1.5 py-2.5 text-right font-data font-semibold last:border-r-0">{unitsFor(item, column) === null ? '—' : formatNumber(unitsFor(item, column) ?? 0)}</td>)}
         </tr>)}
       </Fragment>;
-    })}<tr className="border-t-2 border-primary/20 bg-primary/[0.04]"><td className="px-4 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-primary">Total general</td><td className="border-r border-border/60 px-4 py-2" /><td className="px-4 py-2 text-right font-data font-bold">{formatNumber(totalMechanicCanjes)}</td>{brandColumns.map((column) => <td key={`${column.name}-total`} className="border-r border-border/60 px-4 py-2 text-right font-data font-bold last:border-r-0">{formatNumber(column.total ? allMechanics.reduce((sum, item) => sum + item.unidades, 0) : totalFor(column.aliases))}</td>)}</tr></tbody></table></div>
+    })}<tr className="border-t-2 border-primary/20 bg-primary/[0.04]"><td className="px-2 py-2 text-[9px] font-bold uppercase tracking-[0.08em] text-primary">Total general</td><td className="border-r border-border/60 px-2 py-2" /><td className="px-2 py-2 text-right font-data font-bold">{formatNumber(totalMechanicCanjes)}</td>{brandColumns.map((column) => <td key={`${column.name}-total`} className="border-r border-border/60 px-1.5 py-2 text-right font-data font-bold last:border-r-0">{formatNumber(column.total ? allMechanics.reduce((sum, item) => sum + item.unidades, 0) : totalFor(column.aliases))}</td>)}</tr></tbody></table></div>
   </article>;
 }
 
