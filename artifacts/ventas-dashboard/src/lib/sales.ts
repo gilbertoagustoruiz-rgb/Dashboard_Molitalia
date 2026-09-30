@@ -37,6 +37,19 @@ export type SalesRow = {
   fotoCanje?: string;
 };
 
+function normalizeRegionLabel(value: string) {
+  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleUpperCase('es');
+}
+
+export function regionDisplayName(row: Pick<SalesRow, 'region' | 'categoriaCliente'>) {
+  const region = String(row.region ?? '').trim();
+  if (normalizeRegionLabel(region) !== 'LIMA') return region;
+  const category = normalizeRegionLabel(row.categoriaCliente);
+  if (category === 'CONFETI') return 'Lima Confeti';
+  if (category === 'ABARROTE' || category === 'ABARROTES') return 'Lima Abarrotes';
+  return region;
+}
+
 export type FilterState = {
   from: string;
   to: string;
@@ -377,10 +390,10 @@ export function deriveStockSnapshots(rows: SalesRow[]) {
   return [...snapshots.values()];
 }
 
-function groupBy(rows: SalesRow[], key: keyof SalesRow) {
+function groupBy(rows: SalesRow[], key: keyof SalesRow, getName?: (row: SalesRow) => string) {
   const groups = new Map<string, SalesRow[]>();
   rows.forEach((row) => {
-    const name = String(row[key] || 'Sin dato');
+    const name = String((getName ? getName(row) : row[key]) || 'Sin dato');
     groups.set(name, [...(groups.get(name) ?? []), row]);
   });
   return groups;
@@ -526,7 +539,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     unidades: sum(items, 'unidadesTotales'),
     registros: items.length,
   }));
-  const aggregate = (key: keyof SalesRow) => [...groupBy(rows, key).entries()].map(([name, items]) => ({
+  const aggregate = (key: keyof SalesRow) => [...groupBy(rows, key, key === 'region' ? regionDisplayName : undefined).entries()].map(([name, items]) => ({
     name, ingreso: sum(items, 'ingresoTotal'), unidades: sum(items, 'unidadesTotales'), registros: items.length,
   })).sort((a, b) => b.ingreso - a.ingreso);
   const brandMap = new Map<string, CommercialSummary>();
@@ -550,7 +563,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     });
     return {
       name,
-      region: [...new Set(items.map((item) => item.region).filter(Boolean))].join(', ') || 'Sin dato',
+      region: [...new Set(items.map(regionDisplayName).filter(Boolean))].join(', ') || 'Sin dato',
       ciudad: [...new Set(items.map((item) => item.provincia).filter(Boolean))].join(', ') || 'Sin dato',
       clientes: new Set(items.map((item) => item.cliente).filter(Boolean)).size,
       ingreso: sum(items, 'ingresoTotal'),
@@ -602,7 +615,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
   const stockUtilizado = stock.reduce((n, item) => n + item.utilizado, 0);
   const regionalStockMap = new Map<string, RegionalStockSummary>();
   stockRows.forEach((row) => {
-    const region = row.region || 'Sin dato';
+    const region = regionDisplayName(row) || 'Sin dato';
     const ciudad = row.provincia || 'Sin dato';
     const key = `${region}|${ciudad}`;
     const current = regionalStockMap.get(key) ?? { region, ciudad, stockInicial: 0, salidasTotales: 0, stockFinal: 0 };
@@ -639,7 +652,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
   rows.forEach((row) => {
     const week = weekStart(row.fecha);
     if (!week) return;
-    const key = `${week}|${row.region || 'Sin dato'}|${row.provincia || 'Sin dato'}|${row.mercado || 'Sin dato'}`;
+    const key = `${week}|${regionDisplayName(row) || 'Sin dato'}|${row.provincia || 'Sin dato'}|${row.mercado || 'Sin dato'}`;
     const canjes = row.canjesRealizados || row.numeroCanjes;
     if (canjes > 0) weeklyLocationMap.set(key, (weeklyLocationMap.get(key) ?? 0) + canjes);
   });
@@ -647,7 +660,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     .filter((row) => row.canjesRealizados > 0 || row.numeroCanjes > 0)
     .map((row) => {
       const week = weekStart(row.fecha);
-      const region = row.region || 'Sin dato';
+      const region = regionDisplayName(row) || 'Sin dato';
       const ciudad = row.provincia || 'Sin dato';
       const mercado = row.mercado || 'Sin dato';
       const key = `${week}|${region}|${ciudad}|${mercado}`;
@@ -796,7 +809,7 @@ export function filterRows(rows: SalesRow[], filters: FilterState) {
   return rows.filter((row) => {
     if (filters.from && row.fecha < filters.from) return false;
     if (filters.to && row.fecha > filters.to) return false;
-    return (!filters.region || row.region === filters.region)
+    return (!filters.region || regionDisplayName(row) === filters.region)
       && (!filters.departamento || row.departamento === filters.departamento)
       && (!filters.provincia || row.provincia === filters.provincia)
       && (!filters.mercado || row.mercado === filters.mercado)
