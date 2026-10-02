@@ -41,6 +41,6 @@ Para contactos de degustación, sumar `leads` únicamente cuando el mismo cierre
 
 La historia de movimientos de almacén contiene correcciones, reconstrucciones y snapshots; no es un libro de entradas/salidas que se pueda sumar sin interpretar esos registros.
 
-**Why:** El aplicativo ha regularizado y reconstruido stock. Sumar movimientos o llamar «stock inicial» a saldo + consumo produciría cifras inventadas.
+**Why:** El aplicativo ha regularizado y reconstruido stock. La suma pedida para «Stock inicial» debe entenderse como un valor derivado del reporte, no como un snapshot histórico original.
 
-**How to apply:** Conservar el saldo vigente del almacén como autoritativo, separar consumos físicos y contactos y mantener las presentaciones de panetón diferenciadas. No volver a aplicar la antigua base de 50 por promotor.
+**How to apply:** Conservar el saldo vigente del almacén como autoritativo y no descontar las ventas otra vez. En la tabla global por producto, mostrar «Stock inicial» como saldo actual + consumo de origen, según la definición explícita del usuario; dejar visibles ambos componentes. Mantener las presentaciones de panetón diferenciadas y no volver a aplicar la antigua base de 50 por promotor.

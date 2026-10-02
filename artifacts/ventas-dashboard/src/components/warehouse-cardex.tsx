@@ -104,8 +104,9 @@ export function WarehouseCardex({ stockRows, globalStockRows, salesRows, onWareh
 
   const productInventoryRows = [...globalProducts].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((product) => ({
     Producto: product.name,
-    'Saldo actual': product.saldo,
+    'Stock inicial': product.saldo + product.consumo,
     'Consumo de origen': product.consumo,
+    'Saldo actual': product.saldo,
   }));
   const marketExportRows = marketActivity.map((group) => ({
     Región: group.region, Ciudad: group.city, Mercado: group.market, Almacén: group.warehouse,
@@ -195,17 +196,18 @@ export function WarehouseCardex({ stockRows, globalStockRows, salesRows, onWareh
 
     <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-stock-detalle">
       <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
-        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Inventario central</p><h3 className="font-display mt-1 text-sm font-semibold">Saldo global por producto</h3><p className="text-[10px] text-muted-foreground">Totales de todos los almacenes, independientes de los filtros de almacén y mercado.</p></div>
+        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Inventario central</p><h3 className="font-display mt-1 text-sm font-semibold">Saldo global por producto</h3><p className="text-[10px] text-muted-foreground">Totales de todos los almacenes, independientes de los filtros de almacén y mercado. Stock inicial = saldo actual + consumo de origen.</p></div>
         {globalLines.length > 0 && <div className="no-print">{renderExport('almacen-stock-detalle', 'saldo-global-por-producto', productInventoryRows)}</div>}
       </div>
       {globalLines.length === 0 ? <div className="p-3"><Empty title="Sin datos de inventario" text="No hay saldos centrales en la fuente de inventario. La actividad comercial se presenta por separado." /></div> :
         <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full">
-            <thead className="bg-secondary/60"><tr><th className={th}>Producto</th><th className={thr}>Saldo actual</th><th className={thr}>Consumo de origen</th></tr></thead>
+            <thead className="bg-secondary/60"><tr><th className={th}>Producto</th><th className={thr}>Stock inicial</th><th className={thr}>Consumo de origen</th><th className={thr}>Saldo actual</th></tr></thead>
             <tbody>{productInventoryRows.map((product) => <tr key={product.Producto} className="border-t border-border/60">
               <td className={td}>{product.Producto}</td>
-              <td className={`${tdr} ${product['Saldo actual'] < 0 ? 'text-destructive' : ''}`}>{formatNumber(product['Saldo actual'])}</td>
+              <td className={tdr}>{formatNumber(product['Stock inicial'])}</td>
               <td className={tdr}>{formatNumber(product['Consumo de origen'])}</td>
+              <td className={`${tdr} ${product['Saldo actual'] < 0 ? 'text-destructive' : ''}`}>{formatNumber(product['Saldo actual'])}</td>
             </tr>)}</tbody>
           </table>
         </div>}
