@@ -27,11 +27,17 @@ El detalle explícito `redemptionItems` representa unidades totales entregadas, 
 
 **How to apply:** Para el saldo del dashboard priorizar el detalle actual de la venta; no sumar también sus movimientos CANJE ni reconciliar automáticamente los registros externos. Señalar faltantes por promotor/producto, incluso cuando no exista una asignación para ese producto.
 
-La atribución territorial de ventas, canjes, cierres y contactos sigue el mercado vigente asignado al promotor.
+La nueva jerarquía del aplicativo es Almacén → Mercado registrado en la venta → Venta del promotor → Reporte de canje.
 
-**Why:** Algunos registros históricos guardan un mercado vacío o distinto, aunque el promotor tenga una asignación vigente; usar ese campo distribuye la actividad en el mercado equivocado.
+**Why:** El usuario explicó: «se creo una tabla Almacen en el APK y esta tabla Almacen es el eje central que distribuye a cada mercada segun el registro de la venta», con el ejemplo «Almacen TRUJILLO - Mercado LA HERMELINDA - Venta del promotor y reporte de canje». Esto sustituye la anterior atribución de ventas al mercado asignado actualmente al promotor.
 
-**How to apply:** Resolver primero promotor → asignación → mercado y usar el mercado del registro solo si no existe asignación. Para contactos de degustación, sumar `leads` únicamente cuando el mismo cierre tenga consumo real de degustación (`tasting_used > 0`); ignorar `leads` aislados con consumo cero.
+**How to apply:** Seguir el mercado registrado en la venta y su relación explícita con el almacén; no mover ventas históricas por cambios de asignación del promotor ni inferir almacenes por coincidencia de nombres o ciudades. Mantener venta y canje trazables al mismo mercado/almacén.
+
+Para contactos de degustación, sumar `leads` únicamente cuando el mismo cierre tenga consumo real de degustación; ignorar contactos aislados con consumo cero.
+
+**Why:** Los contactos registrados no equivalen a movimientos físicos de stock.
+
+**How to apply:** Mantener los contactos reales separados de unidades físicas y contactos esperados.
 
 El stock de Panetón (degustación) inicia en 50 unidades por promotor; reposiciones personales se suman y los movimientos `DEGUSTACION` descuentan unidades físicas. Cada Panetón usado representa 80 leads esperados; los leads realmente registrados se muestran aparte.
 
