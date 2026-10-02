@@ -168,15 +168,25 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       Contactos: marketTastingTotals.contactsExpected,
     },
   ];
-  const canjeChartRows = canjeProducts.map((product) => ({
-    Producto: product.name,
-    'Saldo actual (unidades)': product.saldo,
-    'Canje Utilizado (unidades)': product.consumo,
+  const canjeChartData = canjeProducts.map((product) => ({
+    ...product,
+    initial: product.saldo + product.consumo,
   }));
-  const panetonChartRows = panetonProducts.map((product) => ({
+  const panetonChartData = panetonProducts.map((product) => ({
+    ...product,
+    initial: product.saldo + product.consumo,
+  }));
+  const canjeChartRows = canjeChartData.map((product) => ({
+    Producto: product.name,
+    'Stock inicial': product.initial,
+    Utilizado: product.consumo,
+    'Stock actual': product.saldo,
+  }));
+  const panetonChartRows = panetonChartData.map((product) => ({
     Presentación: product.name,
-    'Saldo actual (unidades)': product.saldo,
-    'Panetones utilizados (unidades)': product.consumo,
+    'Stock inicial': product.initial,
+    Utilizado: product.consumo,
+    'Stock actual': product.saldo,
   }));
   const chartAxis = { fontSize: 10, fill: 'hsl(var(--muted-foreground))' };
   const tooltipStyle = { backgroundColor: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', borderRadius: 8, color: 'hsl(var(--popover-foreground))', fontSize: 11 };
@@ -205,16 +215,17 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
           {lines.length > 0 && <div className="no-print">{renderExport('kardex-grafico-canje', 'kardex-grafico-productos-canje', canjeChartRows)}</div>}
         </div>
         {lines.length === 0 ? <Empty title="Sin datos de almacén" /> :
-          <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico agrupado de saldo central y canje utilizado para productos de canje">
+          <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico de stock inicial, utilizado y stock actual por producto de canje">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={canjeProducts} margin={{ top: 8, right: 8, bottom: 22, left: 0 }} barGap={5}>
+              <BarChart data={canjeChartData} margin={{ top: 8, right: 8, bottom: 22, left: 0 }} barGap={5}>
                 <CartesianGrid className="chart-grid" vertical={false} strokeDasharray="3 4" />
                 <XAxis dataKey="name" tick={chartAxis} angle={-18} textAnchor="end" interval={0} height={48} axisLine={false} tickLine={false} />
                 <YAxis tick={chartAxis} width={48} axisLine={false} tickLine={false} tickFormatter={(value: number) => formatNumber(value)} label={{ value: 'Unidades', angle: -90, position: 'insideLeft', style: chartAxis }} />
                 <Tooltip contentStyle={tooltipStyle} formatter={(value: number, name: string) => [`${formatNumber(value)} unidades`, name]} labelFormatter={(label) => `Producto: ${label}`} />
                 <Legend wrapperStyle={{ fontSize: 10 }} />
-                <Bar dataKey="saldo" name="Saldo actual central" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} maxBarSize={34} />
-                <Bar dataKey="consumo" name="Canje Utilizado" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={34} />
+                <Bar dataKey="initial" name="Stock inicial" fill="hsl(var(--chart-2))" radius={[3, 3, 0, 0]} maxBarSize={34} />
+                <Bar dataKey="consumo" name="Utilizado" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={34} />
+                <Bar dataKey="saldo" name="Stock actual" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} maxBarSize={34} />
               </BarChart>
             </ResponsiveContainer>
           </div>}
@@ -225,16 +236,17 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
           {lines.length > 0 && <div className="no-print">{renderExport('kardex-grafico-degustacion', 'kardex-grafico-paneton', panetonChartRows)}</div>}
         </div>
         {lines.length === 0 ? <Empty title="Sin datos de almacén" /> :
-          <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico agrupado de saldo central y consumo registrado para panetón de 900 y 85 gramos">
+          <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico de stock inicial, utilizado y stock actual para panetones">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={panetonProducts} margin={{ top: 8, right: 8, bottom: 14, left: 0 }} barGap={8}>
+              <BarChart data={panetonChartData} margin={{ top: 8, right: 8, bottom: 14, left: 0 }} barGap={8}>
                 <CartesianGrid className="chart-grid" vertical={false} strokeDasharray="3 4" />
                 <XAxis dataKey="name" tick={chartAxis} interval={0} axisLine={false} tickLine={false} />
                 <YAxis tick={chartAxis} width={48} axisLine={false} tickLine={false} tickFormatter={(value: number) => formatNumber(value)} label={{ value: 'Unidades', angle: -90, position: 'insideLeft', style: chartAxis }} />
                 <Tooltip contentStyle={tooltipStyle} formatter={(value: number, name: string) => [`${formatNumber(value)} unidades`, name]} labelFormatter={(label) => `Presentación: ${label}`} />
                 <Legend wrapperStyle={{ fontSize: 10 }} />
-                <Bar dataKey="saldo" name="Saldo actual central" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} maxBarSize={52} />
-                <Bar dataKey="consumo" name="Panetones utilizados" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={52} />
+                <Bar dataKey="initial" name="Stock inicial" fill="hsl(var(--chart-2))" radius={[3, 3, 0, 0]} maxBarSize={52} />
+                <Bar dataKey="consumo" name="Utilizado" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={52} />
+                <Bar dataKey="saldo" name="Stock actual" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} maxBarSize={52} />
               </BarChart>
             </ResponsiveContainer>
           </div>}
