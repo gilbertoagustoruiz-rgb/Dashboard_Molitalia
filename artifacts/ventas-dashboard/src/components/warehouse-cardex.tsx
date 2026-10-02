@@ -13,8 +13,21 @@ const PRODUCT_LABELS: Record<string, string> = {
   AVENA: 'Avena', SPAGHETTI: 'Spaghetti', BATEA: 'Batea', MANDIL: 'Mandil',
   PANETON_900G: 'Panetón 900 g', PANETON_85G: 'Panetón 85 g',
 };
+const STOCK_PRODUCT_IDS = ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL', 'PANETON_900G', 'PANETON_85G'];
 
 type Line = { productId: string; product: string; saldo: number; consumo: number };
+
+function summarizeProducts(lines: Line[]) {
+  return STOCK_PRODUCT_IDS.map((id) => {
+    const matching = lines.filter((line) => line.productId === id);
+    return {
+      id,
+      name: PRODUCT_LABELS[id],
+      saldo: matching.reduce((total, line) => total + line.saldo, 0),
+      consumo: matching.reduce((total, line) => total + line.consumo, 0),
+    };
+  });
+}
 
 function toLine(r: StockRow): Line {
   const productId = r.producto;
@@ -46,23 +59,14 @@ const thr = th.replace('text-left', 'text-right');
 const td = 'px-3 py-2 text-xs';
 const tdr = 'px-3 py-2 text-right text-xs font-data tabular-nums';
 
-export function WarehouseCardex({ stockRows, salesRows, onWarehouseSelect, renderExport }: {
-  stockRows: StockRow[]; salesRows: SalesRow[]; onWarehouseSelect: (warehouseId: string, warehouseName: string) => void; renderExport: Export;
+export function WarehouseCardex({ stockRows, globalStockRows, salesRows, onWarehouseSelect, renderExport }: {
+  stockRows: StockRow[]; globalStockRows: StockRow[]; salesRows: SalesRow[]; onWarehouseSelect: (warehouseId: string, warehouseName: string) => void; renderExport: Export;
 }) {
   const lines = useMemo(() => (stockRows ?? []).map(toLine), [stockRows]);
+  const globalLines = useMemo(() => (globalStockRows ?? []).map(toLine), [globalStockRows]);
 
-  const products = useMemo(() => {
-    const ids = ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL', 'PANETON_900G', 'PANETON_85G'];
-    return ids.map((id) => {
-      const matching = lines.filter((line) => line.productId === id);
-      return {
-        id,
-        name: PRODUCT_LABELS[id],
-        saldo: matching.reduce((total, line) => total + line.saldo, 0),
-        consumo: matching.reduce((total, line) => total + line.consumo, 0),
-      };
-    });
-  }, [lines]);
+  const products = useMemo(() => summarizeProducts(lines), [lines]);
+  const globalProducts = useMemo(() => summarizeProducts(globalLines), [globalLines]);
   const canjeProducts = products.filter((product) => ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL'].includes(product.id));
   const panetonProducts = products.filter((product) => product.id === 'PANETON_900G' || product.id === 'PANETON_85G');
 
@@ -98,7 +102,7 @@ export function WarehouseCardex({ stockRows, salesRows, onWarehouseSelect, rende
       a.region.localeCompare(b.region, 'es') || a.city.localeCompare(b.city, 'es') || a.market.localeCompare(b.market, 'es') || a.warehouse.localeCompare(b.warehouse, 'es'));
   }, [salesRows]);
 
-  const productInventoryRows = [...products].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((product) => ({
+  const productInventoryRows = [...globalProducts].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((product) => ({
     Producto: product.name,
     'Saldo actual': product.saldo,
     'Consumo de origen': product.consumo,
@@ -191,16 +195,16 @@ export function WarehouseCardex({ stockRows, salesRows, onWarehouseSelect, rende
 
     <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-stock-detalle">
       <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
-        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Inventario central</p><h3 className="font-display mt-1 text-sm font-semibold">Saldo global por producto</h3><p className="text-[10px] text-muted-foreground">Suma de los saldos y consumos de origen por producto y presentación.</p></div>
-        {lines.length > 0 && <div className="no-print">{renderExport('almacen-stock-detalle', 'saldo-global-por-producto', productInventoryRows)}</div>}
+        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Inventario central</p><h3 className="font-display mt-1 text-sm font-semibold">Saldo global por producto</h3><p className="text-[10px] text-muted-foreground">Totales de todos los almacenes, independientes de los filtros de almacén y mercado.</p></div>
+        {globalLines.length > 0 && <div className="no-print">{renderExport('almacen-stock-detalle', 'saldo-global-por-producto', productInventoryRows)}</div>}
       </div>
-      {lines.length === 0 ? <div className="p-3"><Empty title="Sin datos de inventario" text="No hay saldos centrales con los filtros actuales. La actividad comercial se presenta por separado." /></div> :
+      {globalLines.length === 0 ? <div className="p-3"><Empty title="Sin datos de inventario" text="No hay saldos centrales en la fuente de inventario. La actividad comercial se presenta por separado." /></div> :
         <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full">
             <thead className="bg-secondary/60"><tr><th className={th}>Producto</th><th className={thr}>Saldo actual</th><th className={thr}>Consumo de origen</th></tr></thead>
             <tbody>{productInventoryRows.map((product) => <tr key={product.Producto} className="border-t border-border/60">
               <td className={td}>{product.Producto}</td>
-              <td className={tdr}>{formatNumber(product['Saldo actual'])}</td>
+              <td className={`${tdr} ${product['Saldo actual'] < 0 ? 'text-destructive' : ''}`}>{formatNumber(product['Saldo actual'])}</td>
               <td className={tdr}>{formatNumber(product['Consumo de origen'])}</td>
             </tr>)}</tbody>
           </table>
