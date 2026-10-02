@@ -12,7 +12,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import belowTradeLogo from '@assets/image_1789345811585.png';
-import { WarehouseCardex, WarehouseSalesHierarchy } from '@/components/warehouse-cardex';
+import { WarehouseCardex } from '@/components/warehouse-cardex';
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -580,11 +580,6 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   };
   const hasDashboardData = rows.length > 0 || stockRows.length > 0;
   const hasFilteredViewData = filteredRows.length > 0 || ((activeView === 'resumen' || activeView === 'kardex') && stockSourceRows.length > 0);
-  const warehouseHierarchy = <WarehouseSalesHierarchy rows={filteredRows}
-    onSelectWarehouse={(_id, name) => setFilters((current) => ({ ...current, almacen: name, mercado: '', promotor: '' }))}
-    onSelectMarket={(market, warehouseId) => setFilters((current) => ({ ...current, almacen: rows.find((row) => (row.almacenId || row.almacen) === warehouseId)?.almacen || 'Sin almacén', mercado: market, promotor: '' }))}
-    renderExport={(id, name, data) => <ElementExportActions targetId={id} fileName={name} rows={data} />} />;
-
   return (
     <div className="dashboard-shell min-h-[100dvh] text-foreground">
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-[250px] flex-col overflow-hidden bg-sidebar text-sidebar-foreground transition-transform duration-200 lg:translate-x-0 ${mobileNav ? 'translate-x-0' : '-translate-x-full'}`}>
@@ -643,9 +638,9 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                {!hasFilteredViewData ? <div className="mt-4"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
                  ? <MarketDetailView dashboard={dashboard} onSelect={(name) => applyChartFilter('mercado', name)} applyChartFilter={applyChartFilter} />
                 : activeView === 'kardex'
-                      ? warehouseModel ? <><WarehouseCardex stockRows={stockSourceRows} globalStockRows={stockRows} salesRows={filteredRows}
+                      ? warehouseModel ? <WarehouseCardex stockRows={stockSourceRows} globalStockRows={stockRows} salesRows={filteredRows}
                         onWarehouseSelect={(_id, name) => setFilters((current) => current.almacen === name ? current : ({ ...current, almacen: name, mercado: '', promotor: '' }))}
-                        renderExport={(id, name, data) => <ElementExportActions targetId={id} fileName={name} rows={data} />} />{warehouseHierarchy}</>
+                        renderExport={(id, name, data) => <ElementExportActions targetId={id} fileName={name} rows={data} />} />
                       : <KardexView data={dashboard.kardex} degustacionKardex={dashboard.degustacionKardex} rows={stockSourceRows} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
                   : activeView === 'tendencias'
                      ? <TrendsView rows={filteredRows} onSelectPeriod={applyDateRangeFilter} />
