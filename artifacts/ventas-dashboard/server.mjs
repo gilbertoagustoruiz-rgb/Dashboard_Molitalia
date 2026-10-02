@@ -164,18 +164,8 @@ async function handleDashboardData(request, response) {
 }
 
 function dashboardSignature(payload) {
-  return JSON.stringify({
-    rows: (payload.rows || []).map((row) => [
-      row.codigoVenta, row.fecha, row.ingresoTotal, row.unidadesTotales,
-      row.numeroCanjes, row.canjesRealizados, row.estado,
-    ]),
-    stockRows: (payload.stockRows || []).map((row) => [
-      row.codigoVenta, row.fecha, row.tipo, row.promotor, row.producto,
-      row.canjesEntregados, row.canjesRealizados, row.stockCanjesRestante,
-      row.stockDegustacionEntregado, row.stockDegustacionUtilizada,
-      row.degustacionUtilizada, row.stockDegustacionRestante,
-    ]),
-  });
+  // Compare all business fields; generatedAt changes on every poll.
+  return JSON.stringify({ rows: payload.rows || [], stockRows: payload.stockRows || [] });
 }
 
 async function handleDashboardEvents(request, response) {

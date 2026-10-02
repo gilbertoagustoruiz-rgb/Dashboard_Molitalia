@@ -30,6 +30,9 @@ export type SalesRow = {
   stockDegustacionRestante: number;
   canjesEntregados: number;
   canjesRealizados: number;
+  unidadesCanjeEntregadas?: number;
+  detalleCanjesRealizados?: string;
+  faltanteCanjes?: number;
   stockCanjesRestante: number;
   detalleStockCanjesRestante: string;
   estado: string;
@@ -261,6 +264,7 @@ const headers: Array<keyof SalesRow> = [
   'numeroCanjes', 'comentario', 'stockDegustacionEntregado', 'stockDegustacionUtilizada', 'degustacionUtilizada',
   'stockDegustacionRestante', 'canjesEntregados', 'canjesRealizados',
   'stockCanjesRestante', 'detalleStockCanjesRestante', 'estado',
+  'unidadesCanjeEntregadas', 'detalleCanjesRealizados', 'faltanteCanjes', 'fotoBoleta', 'fotoCanje',
 ];
 
 const headerAliases: Record<keyof SalesRow, string[]> = {
@@ -296,6 +300,9 @@ const headerAliases: Record<keyof SalesRow, string[]> = {
   estado: ['estado'],
   fotoBoleta: ['foto boleta', 'foto de boleta', 'boleta'],
   fotoCanje: ['foto canje', 'foto del canje', 'foto canje realizado'],
+  unidadesCanjeEntregadas: ['unidades de productos entregadas en canje'],
+  detalleCanjesRealizados: ['detalle de productos entregados en canje'],
+  faltanteCanjes: ['faltante de stock de canjes'],
 };
 
 function cleanKey(value: unknown) {
@@ -357,16 +364,19 @@ export function parseWorkbook(data: ArrayBuffer): SalesRow[] {
   const tastingHeaderIndex = headers.indexOf('degustacionUtilizada');
   const sourceTastingHeader = sourceHeaders[indexes[tastingHeaderIndex]] ?? '';
   const sourceAlreadyContainsLeads = /^(leads?|contactos?|contactabilidad)/.test(sourceTastingHeader);
-  const missing = headers.filter((_, index) => indexes[index] < 0);
+  const optionalHeaders = new Set<keyof SalesRow>(['categoriaCliente', 'stockDegustacionUtilizada', 'unidadesCanjeEntregadas', 'detalleCanjesRealizados', 'faltanteCanjes', 'fotoBoleta', 'fotoCanje']);
+  const missing = headers.filter((header, index) => !optionalHeaders.has(header) && indexes[index] < 0);
   if (missing.length > 0) throw new Error(`Columnas incompatibles. Faltan: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? ' y algunas más' : ''}.`);
   const numeric = new Set<keyof SalesRow>([
     'montoUnitario', 'unidadesTotales', 'peso', 'ingresoTotal', 'numeroCanjes',
-    'stockDegustacionEntregado', 'degustacionUtilizada', 'stockDegustacionRestante', 'canjesEntregados',
+    'stockDegustacionEntregado', 'stockDegustacionUtilizada', 'degustacionUtilizada', 'stockDegustacionRestante', 'canjesEntregados',
     'canjesRealizados', 'stockCanjesRestante',
+    'unidadesCanjeEntregadas', 'faltanteCanjes',
   ]);
   return matrix.slice(1).map((line) => {
-    const record = {} as SalesRow;
+    const record = { categoriaCliente: 'Sin categoría' } as SalesRow;
     headers.forEach((header, index) => {
+      if (optionalHeaders.has(header) && indexes[index] < 0) return;
       const value = line[indexes[index]];
       record[header] = (header === 'fecha' ? asDate(value) : numeric.has(header) ? asNumber(value) : String(value ?? '').trim()) as never;
     });
@@ -408,6 +418,14 @@ function groupBy(rows: SalesRow[], key: keyof SalesRow, getName?: (row: SalesRow
 
 function sum(rows: SalesRow[], key: keyof SalesRow) {
   return rows.reduce((total, row) => total + Number(row[key] || 0), 0);
+}
+
+export function tastingStockUsed(row: SalesRow) {
+  if (typeof row.stockDegustacionUtilizada === 'number') return row.stockDegustacionUtilizada;
+  if (row.stockDegustacionEntregado || row.stockDegustacionRestante) {
+    return Math.max(0, row.stockDegustacionEntregado - row.stockDegustacionRestante);
+  }
+  return row.degustacionUtilizada / CONTACTS_PER_PANETON;
 }
 
 export function weekStart(value: string) {
@@ -583,7 +601,6 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
   }).sort((a, b) => b.ingreso - a.ingreso);
   const mechanics = summarizeMechanics(rows);
   const kardex = [...groupBy(stockRows, 'producto').entries()].map(([name, items]) => {
-    const assignedTastingItems = items.filter((item) => item.tipo === 'ASIGNACION_DEGUSTACION');
     return {
       name,
       canjes: sum(items, 'numeroCanjes'),
@@ -591,7 +608,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
       canjesRealizados: sum(items, 'canjesRealizados'),
       canjesRestantes: sum(items, 'stockCanjesRestante'),
       degustacionEntregada: sum(items, 'stockDegustacionEntregado'),
-      ...(assignedTastingItems.length ? { degustacionStockUtilizada: sum(assignedTastingItems, 'stockDegustacionUtilizada') } : {}),
+      degustacionStockUtilizada: items.reduce((total, row) => total + tastingStockUsed(row), 0),
       degustacionUtilizada: sum(items, 'degustacionUtilizada'),
       degustacionRestante: sum(items, 'stockDegustacionRestante'),
     };
@@ -608,14 +625,12 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     canjesRealizados: 0,
     canjesRestantes: 0,
     degustacionEntregada: sum(tastingStockRows, 'stockDegustacionEntregado'),
-    ...(assignedTastingRows.length
-      ? { degustacionStockUtilizada: sum(assignedTastingRows, 'stockDegustacionUtilizada') }
-      : {}),
+    degustacionStockUtilizada: tastingStockRows.reduce((total, row) => total + tastingStockUsed(row), 0),
     degustacionUtilizada: sum(tastingStockRows, 'degustacionUtilizada'),
     degustacionRestante: sum(tastingStockRows, 'stockDegustacionRestante'),
   }];
   const stock = [
-    { name: 'Degustación', entregado: sum(tastingStockRows, 'stockDegustacionEntregado'), utilizado: sum(tastingStockRows, 'degustacionUtilizada'), restante: sum(tastingStockRows, 'stockDegustacionRestante') },
+    { name: 'Degustación', entregado: sum(tastingStockRows, 'stockDegustacionEntregado'), utilizado: tastingStockRows.reduce((total, row) => total + tastingStockUsed(row), 0), restante: sum(tastingStockRows, 'stockDegustacionRestante') },
     { name: 'Canjes', entregado: sum(stockRows, 'canjesEntregados'), utilizado: sum(stockRows, 'canjesRealizados'), restante: sum(stockRows, 'stockCanjesRestante') },
   ];
   const stockEntregado = stock.reduce((n, item) => n + item.entregado, 0);
@@ -627,7 +642,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     const key = `${region}|${ciudad}`;
     const current = regionalStockMap.get(key) ?? { region, ciudad, stockInicial: 0, salidasTotales: 0, stockFinal: 0 };
     current.stockInicial += row.canjesEntregados + row.stockDegustacionEntregado;
-    current.salidasTotales += row.canjesRealizados + row.degustacionUtilizada;
+    current.salidasTotales += row.canjesRealizados + tastingStockUsed(row);
     current.stockFinal += row.stockCanjesRestante + row.stockDegustacionRestante;
     regionalStockMap.set(key, current);
   });

@@ -19,7 +19,13 @@ Cuando existen asignaciones personales del módulo Canjes, el inventario general
 
 **Why:** Los movimientos `AJUSTE_CANJES` dirigidos a un promotor registran unidades por producto; las ventas posteriores consumen la mecánica del promotor que las realizó. Agregar el inventario general mezcla stock no asignado con stock personal.
 
-**How to apply:** Agrupar asignaciones por promotor y producto, restar los componentes de las ventas activas del mismo promotor y mostrar asignado, unidades utilizadas y saldo. Usar inventario general solo como respaldo si no existen asignaciones personales.
+**How to apply:** Agrupar asignaciones por promotor y producto, restar las entregas de las ventas activas del mismo promotor y mostrar asignado, unidades utilizadas y saldo. Usar inventario general solo como respaldo si no existen asignaciones personales.
+
+El detalle explícito `redemptionItems` representa unidades totales entregadas, no unidades por operación. Sus ceros prevalecen sobre la bonificación teórica; solo usar la mecánica cuando falta el detalle explícito. Mantener aparte el número de operaciones de canje.
+
+**Why:** Al revisar cambios de la aplicación fuente se encontraron ventas editadas cuyo detalle actual difería de los movimientos históricos `CANJE`. Usar el texto de la mecánica o volver a multiplicar el detalle por el número de canjes inflaría el consumo.
+
+**How to apply:** Para el saldo del dashboard priorizar el detalle actual de la venta; no sumar también sus movimientos CANJE ni reconciliar automáticamente los registros externos. Señalar faltantes por promotor/producto, incluso cuando no exista una asignación para ese producto.
 
 La atribución territorial de ventas, canjes, cierres y contactos sigue el mercado vigente asignado al promotor.
 

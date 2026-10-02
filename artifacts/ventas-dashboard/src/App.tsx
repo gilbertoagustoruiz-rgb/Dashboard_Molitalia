@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { CONTACTS_PER_PANETON, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { CONTACTS_PER_PANETON, tastingStockUsed, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -289,6 +289,10 @@ function salesExportRows(rows: SalesRow[]): ExportRow[] {
     'Stock degustación restante': row.stockDegustacionRestante,
     'Canjes entregados': row.canjesEntregados,
     'Canjes realizados': row.canjesRealizados,
+    'Unidades de productos entregadas en canje': row.unidadesCanjeEntregadas ?? '',
+    'Detalle de productos entregados en canje': row.detalleCanjesRealizados ?? '',
+    'Unidades degustación descontadas del stock': row.stockDegustacionUtilizada ?? '',
+    'Faltante de stock de canjes': row.faltanteCanjes ?? '',
     'Stock canjes restante': row.stockCanjesRestante,
     'Detalle stock canjes restante': row.detalleStockCanjesRestante,
     Estado: row.estado,
@@ -520,7 +524,6 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
     ...filters,
     from: '',
     to: '',
-    promotor: '',
     tipo: '',
     mecanica: '',
     marca: '',
@@ -711,7 +714,7 @@ function omitMissingLocations<T extends { name: string }>(items: T[]) {
 function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const degustacion = dashboard.stock.find((item) => item.name === 'Degustación');
   const degustacionKardex = dashboard.degustacionKardex[0];
-  const panetonesUsed = degustacionKardex?.degustacionStockUtilizada ?? (degustacion?.utilizado ?? 0) / CONTACTS_PER_PANETON;
+  const panetonesUsed = degustacionKardex?.degustacionStockUtilizada ?? degustacion?.utilizado ?? 0;
   const expectedLeads = panetonesUsed * CONTACTS_PER_PANETON;
   const locationData = (key: 'region' | 'provincia', metric: 'canjesRealizados' | 'expectedContacts') => {
     const grouped = new Map<string, number>();
@@ -843,28 +846,31 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
 function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalStock, applyChartFilter }: { data: KardexRow[]; degustacionKardex: KardexRow[]; rows: SalesRow[]; regionalStock: unknown[]; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const [canjeProduct, setCanjeProduct] = useState('');
   const degustationContacts = rows.reduce((total, row) => total + row.degustacionUtilizada, 0);
-  const panetonesFromLeads = degustationContacts / CONTACTS_PER_PANETON;
-  const hasTastingStockMovements = rows.some((row) => row.tipo === 'ASIGNACION_DEGUSTACION' && typeof row.stockDegustacionUtilizada === 'number');
-  const degustationStockUsed = hasTastingStockMovements
-    ? rows.reduce((total, row) => total + (row.stockDegustacionUtilizada || 0), 0)
-    : panetonesFromLeads;
+  const degustationStockUsed = rows.reduce((total, row) => total + tastingStockUsed(row), 0);
   const expectedLeads = degustationStockUsed * CONTACTS_PER_PANETON;
   const canjeProducts = useMemo(() => deriveCanjeProductKardex(data, rows), [data, rows]);
-  const canjeStock = rows.reduce((total, row) => total + row.canjesEntregados, 0);
-  const canjeUsed = rows.reduce((total, row) => total + row.canjesRealizados, 0);
   const degustacionStock = rows.reduce((total, row) => total + row.stockDegustacionEntregado, 0);
   const degustacionRemaining = rows.reduce((total, row) => total + row.stockDegustacionRestante, 0);
   const handleProductSelect = (name: string) => {
     setCanjeProduct((current) => current === name ? '' : name);
   };
   const filteredCanjeProducts = canjeProduct ? canjeProducts.filter((item) => item.name === canjeProduct) : canjeProducts;
+  const canjeStock = filteredCanjeProducts.reduce((total, row) => total + row.canjesEntregados, 0);
+  const canjeUsed = filteredCanjeProducts.reduce((total, row) => total + row.canjesRealizados, 0);
+  const productMatches = (row: SalesRow) => !canjeProduct
+    || (canjeProduct === 'Avena Clásica' ? /avena/i : canjeProduct === 'Spaguetti' ? /spag/i : new RegExp(canjeProduct, 'i')).test(row.producto);
+  const territorialCanjeRows = rows.filter(productMatches);
+  const uncovered = territorialCanjeRows.reduce((total, row) => total + Math.max(0, row.canjesRealizados - row.canjesEntregados), 0);
   return <section className="mt-4">
+      <p className="mb-3 text-[11px] text-muted-foreground">Stock actual acumulado: los filtros de ubicación y promotor se aplican al inventario. Las fechas y la mecánica filtran ventas, no el saldo actual.</p>
+      {canjeProduct && <button type="button" onClick={() => setCanjeProduct('')} className="mb-3 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">Quitar filtro de canje: {canjeProduct}</button>}
+      {uncovered > 0 && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">Hay {formatNumber(uncovered)} unidades de canje utilizadas sin cobertura en la asignación personal registrada. Los saldos de esos promotores se muestran en cero; revisa sus asignaciones en el aplicativo fuente.</p>}
       <div className="mb-4 overflow-x-auto pb-1">
         <div className="grid min-w-[1080px] grid-cols-6 gap-2">
         <CompactMetricCard label="Stock de canjes asignado" value={formatNumber(canjeStock)} detail="Unidades asignadas a promotores" accent="bg-chart-1/10 text-chart-1" />
         <CompactMetricCard label="Unidades de canje utilizadas" value={formatNumber(canjeUsed)} detail="Descontadas por ventas registradas" accent="bg-chart-3/10 text-chart-3" />
          <CompactMetricCard label="Stock de degustación asignado" value={formatNumber(degustacionStock)} detail="Unidades" accent="bg-chart-2/10 text-chart-2" />
-         <CompactMetricCard label="Contactos" value={formatNumber(expectedLeads)} accent="bg-chart-2/10 text-chart-2" />
+          <CompactMetricCard label="Contactos esperados" value={formatNumber(expectedLeads)} detail={`Registrados: ${formatNumber(degustationContacts)}`} accent="bg-chart-2/10 text-chart-2" />
           <CompactMetricCard label="Panetones descontados" value={formatNumber(degustationStockUsed)} detail="Movimientos de stock por promotor" accent="bg-chart-4/15 text-chart-4" />
          <CompactMetricCard label="Stock de degustación restante" value={formatNumber(degustacionRemaining)} detail="Unidades" />
       </div>
@@ -882,7 +888,7 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
       </div>
     </div>
     <div className="mt-3">
-      <RegionalStockByKindTable rows={rows} kind="canjes" />
+      <RegionalStockByKindTable rows={territorialCanjeRows} kind="canjes" />
     </div>
   </section>;
 }
@@ -1106,10 +1112,13 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
     ['Número de canjes', formatNumber(sale.numeroCanjes)],
     ['Canjes entregados', formatNumber(sale.canjesEntregados)],
     ['Canjes realizados', formatNumber(sale.canjesRealizados)],
+    ['Unidades físicas entregadas en canje', sale.unidadesCanjeEntregadas === undefined ? 'No informado' : formatNumber(sale.unidadesCanjeEntregadas)],
+    ['Productos entregados en canje', sale.detalleCanjesRealizados || 'No informado'],
     ['Stock de canjes restante', formatNumber(sale.stockCanjesRestante)],
     ['Detalle del stock restante', sale.detalleStockCanjesRestante],
     ['Stock de degustación entregado', formatNumber(sale.stockDegustacionEntregado)],
     ['Degustación utilizada / contactos', formatNumber(sale.degustacionUtilizada)],
+    ['Unidades físicas de degustación utilizadas', sale.stockDegustacionUtilizada === undefined ? 'No informado' : formatNumber(sale.stockDegustacionUtilizada)],
     ['Stock de degustación restante', formatNumber(sale.stockDegustacionRestante)],
     ['Estado', sale.estado],
     ['Comentario de venta', sale.comentario],
@@ -1566,7 +1575,7 @@ function CitySalesMetricPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: 
 function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const data = dashboard.marketDetails;
   const degustacion = dashboard.stock.find((item) => item.name === 'Degustación');
-  const panetonesUsed = dashboard.degustacionKardex[0]?.degustacionStockUtilizada ?? (degustacion?.utilizado ?? 0) / CONTACTS_PER_PANETON;
+  const panetonesUsed = dashboard.degustacionKardex[0]?.degustacionStockUtilizada ?? degustacion?.utilizado ?? 0;
   const expectedLeads = panetonesUsed * CONTACTS_PER_PANETON;
   return <section className="mt-4">
     <p className="mb-2 text-sm font-semibold text-muted-foreground">Ventas y Canjes</p>
@@ -1995,7 +2004,7 @@ function RegionalStockTable({ rows }: { rows: SalesRow[] }) {
     const key = `${region}|${ciudad}|${mercado}`;
     const current = map.get(key) ?? { region, ciudad, mercado, stockInicial: 0, salidasTotales: 0, stockFinal: 0 };
     current.stockInicial += row.canjesEntregados + row.stockDegustacionEntregado;
-    current.salidasTotales += row.canjesRealizados + row.degustacionUtilizada;
+    current.salidasTotales += row.canjesRealizados + tastingStockUsed(row);
     current.stockFinal += row.stockCanjesRestante + row.stockDegustacionRestante;
     map.set(key, current);
   });
@@ -2067,7 +2076,7 @@ function KardexProductTable({ data, kind, onSelect, degustacionKardex = [] }: { 
 
 function RegionalStockByKindTable({ rows, kind }: { rows: SalesRow[]; kind: 'canjes' | 'degustacion' }) {
   const canjes = kind === 'canjes';
-  if (canjes) {
+  if (canjes && rows.some((row) => row.tipo === 'ASIGNACION_CANJE')) {
     const productLabel = (value: string) => {
       if (/avena/i.test(value)) return 'Avena Clásica';
       if (/spag/i.test(value)) return 'Spaghetti';
@@ -2118,9 +2127,9 @@ function RegionalStockByKindTable({ rows, kind }: { rows: SalesRow[]; kind: 'can
       <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[1440px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th rowSpan={2} className="px-4 py-2.5 align-middle">Ciudad</th><th rowSpan={2} className="px-4 py-2.5 align-middle">Mercado</th>{products.map((product) => <th key={product} colSpan={3} className="border-l border-border px-3 py-2.5 text-center">{product}</th>)}</tr><tr>{products.map((product) => <Fragment key={product}><th className="border-l border-border px-3 py-2.5 text-right">Stock asignado</th><th className="px-3 py-2.5 text-right">Unidades utilizadas</th><th className="px-3 py-2.5 text-right">Stock actual</th></Fragment>)}</tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.ciudad}-${item.mercado}`}><td className="px-4 py-2.5 font-semibold">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td>{products.map((product) => { const amounts = item.products.get(product) ?? { assigned: 0, used: 0, remaining: 0 }; return <Fragment key={product}><td className="border-l border-border/60 px-3 py-2.5 text-right font-data">{formatNumber(amounts.assigned)}</td><td className="px-3 py-2.5 text-right font-data">{formatNumber(amounts.used)}</td><td className="px-3 py-2.5 text-right font-data font-semibold">{formatNumber(amounts.remaining)}</td></Fragment>; })}</tr>)}</tbody><tfoot className="border-t border-border bg-secondary/35"><tr><td colSpan={2} className="px-4 py-2.5 font-bold">Total general</td>{products.map((product) => { const total = totalsByProduct.get(product) ?? { assigned: 0, used: 0, remaining: 0 }; return <Fragment key={product}><td className="border-l border-border px-3 py-2.5 text-right font-data font-bold">{formatNumber(total.assigned)}</td><td className="px-3 py-2.5 text-right font-data font-bold">{formatNumber(total.used)}</td><td className="px-3 py-2.5 text-right font-data font-bold">{formatNumber(total.remaining)}</td></Fragment>; })}</tr></tfoot></table></div>
     </article>;
   }
-  const hasTastingStockMovements = rows.some((row) => row.tipo === 'ASIGNACION_DEGUSTACION' && typeof row.stockDegustacionUtilizada === 'number');
   const grouped = new Map<string, { region: string; ciudad: string; mercado: string; assigned: number; used: number; usedUnits: number; remaining: number }>();
   rows.forEach((row) => {
+    if (!canjes && !row.stockDegustacionEntregado && !row.stockDegustacionRestante && !row.degustacionUtilizada && !tastingStockUsed(row)) return;
     const region = regionDisplayName(row) || 'Sin dato';
     const ciudad = cityDisplayName(row) || 'Sin dato';
     const mercado = row.mercado || 'Sin dato';
@@ -2128,7 +2137,7 @@ function RegionalStockByKindTable({ rows, kind }: { rows: SalesRow[]; kind: 'can
     const current = grouped.get(key) ?? { region, ciudad, mercado, assigned: 0, used: 0, usedUnits: 0, remaining: 0 };
     current.assigned += canjes ? row.canjesEntregados : row.stockDegustacionEntregado;
     current.used += canjes ? row.canjesRealizados : row.degustacionUtilizada;
-    const panetonesUsed = hasTastingStockMovements ? (row.stockDegustacionUtilizada || 0) : row.degustacionUtilizada / CONTACTS_PER_PANETON;
+    const panetonesUsed = tastingStockUsed(row);
     current.usedUnits += canjes ? row.canjesRealizados : panetonesUsed;
     current.remaining += canjes ? row.stockCanjesRestante : row.stockDegustacionRestante;
     grouped.set(key, current);

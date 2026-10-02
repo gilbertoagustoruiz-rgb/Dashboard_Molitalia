@@ -7,4 +7,6 @@ Cuando la conexión al aplicativo está disponible, el dashboard debe mostrar ú
 
 **Why:** Mezclar ambas fuentes muestra cifras históricas que no pertenecen al aplicativo actual y puede duplicar códigos de venta o inflar ventas, unidades y kilos.
 
-**How to apply:** Si `/api/dashboard/data` responde correctamente, usar sus filas sin agregar `ventas-base.xlsx`. Solo activar el Excel cuando el endpoint live no esté disponible; dentro de PostgreSQL, priorizar los valores de `sales.data` y usar las columnas normalizadas como respaldo.
+**How to apply:** Si `/api/dashboard/data` responde correctamente, usar sus filas sin agregar `ventas-base.xlsx`. Solo activar el Excel cuando el endpoint live no esté disponible; dentro de PostgreSQL, priorizar los valores JSON actuales y usar las columnas normalizadas como respaldo, también para cantidades/estados de cierres y movimientos.
+
+**Why:** Las ediciones en el aplicativo fuente pueden actualizar el JSON sin actualizar simultáneamente las columnas normalizadas. Esto se observó en consumo y contactos de degustación; consultar solo las columnas dejaba cifras desfasadas.

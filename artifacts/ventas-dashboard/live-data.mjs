@@ -117,7 +117,17 @@ function isExcludedPromoter({ id = '', name = '', profile = {}, metadata = [] } 
     .some((value) => String(value ?? '').replace(/\D/g, '') === EXCLUDED_PROMOTER_DNI);
 }
 
-function canjeProductUsage(components, label, operations) {
+export function canjeProductUsage(components, label, operations, redemptionItems) {
+  // redemptionItems contains totals already delivered, not quantities per operation.
+  // An explicit zero is authoritative and must not fall back to the bonus label.
+  if (redemptionItems && typeof redemptionItems === 'object' && !Array.isArray(redemptionItems)) {
+    const usage = { AVENA: 0, SPAGHETTI: 0, BATEA: 0, MANDIL: 0 };
+    Object.entries(redemptionItems).forEach(([name, value]) => {
+      const key = canjeProductKey(name);
+      if (key) usage[key] += Math.max(0, numberValue(value));
+    });
+    return usage;
+  }
   const multiplier = Math.max(0, numberValue(operations));
   const usage = { AVENA: 0, SPAGHETTI: 0, BATEA: 0, MANDIL: 0 };
   if (!multiplier) return usage;
@@ -215,6 +225,7 @@ function personalCanjeStockRow({ promoterId, promoter, role, product, assigned, 
     producto: product,
     canjesEntregados: numberValue(assigned),
     canjesRealizados: numberValue(used),
+    faltanteCanjes: Math.max(0, numberValue(used) - numberValue(assigned)),
     stockCanjesRestante: current,
     detalleStockCanjesRestante: `${product}: ${current}`,
     estado: 'SINCRONIZADO',
@@ -241,6 +252,24 @@ function personalTastingStockRow({ promoterId, promoter, role, adjustments, used
     degustacionUtilizada: numberValue(contacts),
     stockDegustacionRestante: Math.max(0, assigned - stockUsed),
     estado: 'SINCRONIZADO',
+  });
+}
+
+function marketCanjeStockRows({ marketId, assignedStock, usage, updatedAt, market = {} }) {
+  return Object.entries(assignedStock).map(([product, quantity]) => {
+    const used = numberValue(usage?.[canjeProductKey(product)]);
+    const remaining = Math.max(0, numberValue(quantity) - used);
+    return blankSalesRow({
+      codigoVenta: `inventario-${marketId}-${product}`,
+      fecha: dateOnly(updatedAt),
+      mercado: market.name || String(marketId || 'Sin dato'),
+      region: market.region || '', departamento: market.department || '',
+      provincia: market.province || '', distrito: market.district || '',
+      tipo: 'INVENTARIO_CANJE', producto: product,
+      canjesEntregados: numberValue(quantity), canjesRealizados: used,
+      stockCanjesRestante: remaining, faltanteCanjes: Math.max(0, used - numberValue(quantity)),
+      detalleStockCanjesRestante: `${product}: ${remaining}`, estado: 'SINCRONIZADO',
+    });
   });
 }
 
@@ -280,7 +309,7 @@ function blankSalesRow(overrides = {}) {
 }
 
 function activeRows(rows = []) {
-  return rows.filter((row) => !['ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO'].includes(String(row?.status || '').toUpperCase()));
+  return rows.filter((row) => !['ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO'].includes(String(row?.data?.status || row?.status || '').toUpperCase()));
 }
 
 async function loadBelowTradeSnapshot() {
@@ -339,12 +368,12 @@ async function loadBelowTradeDashboardDataFromApi() {
     addCanjeProductUsage(
       canjeProductUsedByMarket,
       marketId,
-      canjeProductUsage(sale.redemptionComponents || sale.canjeComponents, sale.bonus, sale.redemptionCount),
+      canjeProductUsage(sale.redemptionComponents || sale.canjeComponents, sale.bonus, sale.redemptionCount, sale.redemptionItems),
     );
     addCanjeProductUsage(
       canjeProductUsedByPromoter,
       promoterId,
-      canjeProductUsage(sale.redemptionComponents || sale.canjeComponents, sale.bonus, sale.redemptionCount),
+      canjeProductUsage(sale.redemptionComponents || sale.canjeComponents, sale.bonus, sale.redemptionCount, sale.redemptionItems),
     );
     const units = numberValue(sale.units);
     const amount = numberValue(sale.amountSoles);
@@ -372,6 +401,8 @@ async function loadBelowTradeDashboardDataFromApi() {
       numeroCanjes: numberValue(sale.redemptionCount),
       comentario: String(sale.comment || ''),
       canjesRealizados: redemptionUnits,
+      unidadesCanjeEntregadas: Object.values(canjeProductUsage(sale.redemptionComponents || sale.canjeComponents, sale.bonus, sale.redemptionCount, sale.redemptionItems)).reduce((total, value) => total + value, 0),
+      detalleCanjesRealizados: Object.entries(canjeProductUsage(sale.redemptionComponents || sale.canjeComponents, sale.bonus, sale.redemptionCount, sale.redemptionItems)).map(([name, value]) => `${name}: ${value}`).join(' · '),
       estado: String(sale.status || ''),
       fotoBoleta: sale.receiptPhoto ? `/api/dashboard/photo/${saleId}?kind=boleta` : '',
       fotoCanje: sale.exchangePhoto ? `/api/dashboard/photo/${saleId}?kind=canje` : '',
@@ -433,6 +464,14 @@ async function loadBelowTradeDashboardDataFromApi() {
     if (updatedAt > current.updatedAt) current.updatedAt = updatedAt;
     tastingMovementsByPromoter.set(promoterId, current);
   });
+  if (personalAssignments.size) {
+    canjeProductUsedByPromoter.forEach((usage, promoterId) => {
+      Object.entries(usage).forEach(([product, used]) => {
+        const key = `${promoterId}|${product}`;
+        if (used > 0 && !personalAssignments.has(key)) personalAssignments.set(key, { promoterId, product, assigned: 0, updatedAt: '' });
+      });
+    });
+  }
   const personalStockRows = [...personalAssignments.values()].filter((assignment) => {
     const profile = users.get(assignment.promoterId) || {};
     return !isExcludedPromoter({ id: assignment.promoterId, name: profile.name, profile });
@@ -492,39 +531,20 @@ async function loadBelowTradeDashboardDataFromApi() {
       distrito: market.district || '',
       tipo: 'INVENTARIO_DEGUSTACION',
       stockDegustacionEntregado: tastingRemaining + tastingActivity.units,
+      stockDegustacionUtilizada: tastingActivity.units,
       degustacionUtilizada: tastingActivity.contacts,
       stockDegustacionRestante: tastingRemaining,
       estado: 'SINCRONIZADO',
     });
   });
 
-  const legacyCanjeStockRows = (snapshot.inventory || []).map((inventory) => {
+  const legacyCanjeStockRows = (snapshot.inventory || []).flatMap((inventory) => {
     const marketId = String(inventory.marketId || '');
     const market = markets.get(marketId) || {};
     const assignedRedemptionStock = inventory.redemptionStock && typeof inventory.redemptionStock === 'object'
       ? inventory.redemptionStock
       : {};
-    const redemptionStock = currentRedemptionStock(assignedRedemptionStock, canjeProductUsedByMarket.get(marketId));
-    const canjeAssigned = Object.values(assignedRedemptionStock).reduce((total, value) => total + numberValue(value), 0);
-    const canjeRemaining = Object.values(redemptionStock).reduce((total, value) => total + numberValue(value), 0);
-    const canjeUsed = canjesUsedByMarket.get(marketId) ?? 0;
-    return blankSalesRow({
-      codigoVenta: `inventario-${marketId}`,
-      fecha: dateOnly(inventory.updatedAt),
-      mercado: market.name || marketId || 'Sin dato',
-      region: market.region || '',
-      departamento: market.department || '',
-      provincia: market.province || '',
-      distrito: market.district || '',
-      tipo: 'INVENTARIO_CANJE',
-      canjesEntregados: canjeAssigned,
-      canjesRealizados: canjeUsed,
-      stockCanjesRestante: canjeRemaining,
-      detalleStockCanjesRestante: Object.entries(redemptionStock)
-        .map(([name, value]) => `${name}: ${numberValue(value)}`)
-        .join(' · '),
-      estado: 'SINCRONIZADO',
-    });
+    return marketCanjeStockRows({ marketId, assignedStock: assignedRedemptionStock, usage: canjeProductUsedByMarket.get(marketId), updatedAt: inventory.updatedAt, market });
   });
   const stockRows = [
     ...(personalStockRows.length ? personalStockRows : legacyCanjeStockRows),
@@ -604,8 +624,8 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       SELECT
         COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id) AS promoter_id,
         COALESCE(a.market_ids[1], sc.market_id) AS market_id,
-        SUM(COALESCE(sc.tasting_used, 0)) AS tasting_used,
-        SUM(CASE WHEN COALESCE(sc.tasting_used, 0) > 0 THEN COALESCE(sc.leads, 0) ELSE 0 END) AS contacts
+        SUM(COALESCE(NULLIF(sc.data->>'tastingUsed', '')::numeric, sc.tasting_used, 0)) AS tasting_used,
+        SUM(CASE WHEN COALESCE(NULLIF(sc.data->>'tastingUsed', '')::numeric, sc.tasting_used, 0) > 0 THEN COALESCE(NULLIF(sc.data->>'leads', '')::numeric, sc.leads, 0) ELSE 0 END) AS contacts
       FROM public.session_closures sc
       LEFT JOIN public.assignments a ON a.promoter_id = COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id)
       LEFT JOIN public.users u ON u.id = COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id)
@@ -631,7 +651,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       SELECT
         COALESCE(NULLIF(im.data->>'promoterId', ''), REGEXP_REPLACE(im.market_id, '^PERSONAL:', '')) AS promoter_id,
         COALESCE(NULLIF(im.data->>'itemId', ''), im.item_id) AS item_id,
-        im.quantity,
+        COALESCE(NULLIF(im.data->>'quantity', '')::numeric, im.quantity) AS quantity,
         im.data,
         COALESCE(NULLIF(im.data->>'date', '')::timestamptz, im.movement_date) AS updated_at,
         u.name AS promoter_name,
@@ -661,7 +681,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       LEFT JOIN public.markets m ON m.id = a.market_id
       WHERE im.kind = 'AJUSTE_CANJES'
         AND (im.market_id LIKE 'PERSONAL:%' OR COALESCE(im.data->>'promoterId', '') <> '')
-        AND COALESCE(UPPER(im.status), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
+        AND COALESCE(UPPER(COALESCE(NULLIF(im.data->>'status', ''), im.status)), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
       ORDER BY u.name, im.movement_date
     `),
     database.query(`
@@ -676,13 +696,13 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       tasting_movements AS (
         SELECT
           COALESCE(NULLIF(data->>'promoterId', ''), REGEXP_REPLACE(market_id, '^PERSONAL:', '')) AS promoter_id,
-          SUM(CASE WHEN kind = 'AJUSTE_DEGUSTACION' THEN COALESCE(quantity, 0) ELSE 0 END) AS adjustments,
-          SUM(CASE WHEN kind = 'DEGUSTACION' THEN COALESCE(quantity, 0) ELSE 0 END) AS used,
+          SUM(CASE WHEN kind = 'AJUSTE_DEGUSTACION' THEN COALESCE(NULLIF(data->>'quantity', '')::numeric, quantity, 0) ELSE 0 END) AS adjustments,
+          SUM(CASE WHEN kind = 'DEGUSTACION' THEN COALESCE(NULLIF(data->>'quantity', '')::numeric, quantity, 0) ELSE 0 END) AS used,
           MAX(COALESCE(NULLIF(data->>'date', '')::timestamptz, movement_date)) AS updated_at
         FROM public.inventory_movements
         WHERE kind IN ('AJUSTE_DEGUSTACION', 'DEGUSTACION')
           AND (market_id LIKE 'PERSONAL:%' OR COALESCE(data->>'promoterId', '') <> '')
-          AND COALESCE(UPPER(status), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
+          AND COALESCE(UPPER(COALESCE(NULLIF(data->>'status', ''), status)), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
         GROUP BY 1
       )
       SELECT
@@ -747,6 +767,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
         data.redemptionComponents || data.canjeComponents,
         firstText(data, ['bonus', 'bonificacion']),
         operations,
+         data.redemptionItems,
       ),
     );
     const promoterId = firstText(data, ['promoterId']) || String(row.promoter_id || '');
@@ -757,6 +778,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
         data.redemptionComponents || data.canjeComponents,
         firstText(data, ['bonus', 'bonificacion']),
         operations,
+         data.redemptionItems,
       ),
     );
     const units = firstNumber(data, ['units', 'unidadesTotales'], numberValue(row.units));
@@ -796,6 +818,8 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       numeroCanjes: operations,
       comentario: firstText(data, ['comment', 'comentario']),
       canjesRealizados: canjeUnits,
+      unidadesCanjeEntregadas: Object.values(canjeProductUsage(data.redemptionComponents || data.canjeComponents, firstText(data, ['bonus', 'bonificacion']), operations, data.redemptionItems)).reduce((total, value) => total + value, 0),
+      detalleCanjesRealizados: Object.entries(canjeProductUsage(data.redemptionComponents || data.canjeComponents, firstText(data, ['bonus', 'bonificacion']), operations, data.redemptionItems)).map(([name, value]) => `${name}: ${value}`).join(' · '),
       estado: String(firstText(data, ['status', 'estado']) || row.status || ''),
       fotoBoleta: receiptPhoto ? `/api/dashboard/photo/${saleId}?kind=boleta` : '',
       fotoCanje: exchangePhoto ? `/api/dashboard/photo/${saleId}?kind=canje` : '',
@@ -855,6 +879,19 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       personalAssignments.set(key, current);
     });
   });
+  if (personalAssignments.size) {
+    salesResult.rows.forEach((row) => {
+      const promoterId = firstText(row.data, ['promoterId']) || String(row.promoter_id || '');
+      Object.entries(canjeProductUsedByPromoter.get(promoterId) || {}).forEach(([product, used]) => {
+        const key = `${promoterId}|${product}`;
+        if (used > 0 && !personalAssignments.has(key)) personalAssignments.set(key, {
+          promoterId, product, assigned: 0, updatedAt: '',
+          promoterName: row.promoter_name, promoterRole: row.promoter_role,
+          market: { name: row.market_name, region: row.region, department: row.department, province: row.province, district: row.district },
+        });
+      });
+    });
+  }
   const personalStockRows = [...personalAssignments.values()].map((assignment) => personalCanjeStockRow({
     promoterId: assignment.promoterId,
     promoter: assignment.promoterName,
@@ -900,37 +937,21 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       distrito: row.district || '',
       tipo: 'INVENTARIO_DEGUSTACION',
       stockDegustacionEntregado: tastingRemaining + tastingActivity.units,
+      stockDegustacionUtilizada: tastingActivity.units,
       degustacionUtilizada: tastingActivity.contacts,
       stockDegustacionRestante: tastingRemaining,
       estado: 'SINCRONIZADO',
     });
   });
 
-  const legacyCanjeStockRows = inventoryResult.rows.map((row) => {
+  const legacyCanjeStockRows = inventoryResult.rows.flatMap((row) => {
     const assignedRedemptionStock = row.redemption_stock && typeof row.redemption_stock === 'object'
       ? row.redemption_stock
       : {};
-    const redemptionStock = currentRedemptionStock(assignedRedemptionStock, canjeProductUsedByMarket.get(row.market_id));
-    const canjeAssigned = Object.values(assignedRedemptionStock).reduce((total, value) => total + numberValue(value), 0);
-    const canjeRemaining = Object.values(redemptionStock).reduce((total, value) => total + numberValue(value), 0);
-    const canjeUsed = canjesUsedByMarket.get(row.market_id) ?? 0;
-    const stockDetail = Object.entries(redemptionStock)
-      .map(([name, value]) => `${name}: ${numberValue(value)}`)
-      .join(' · ');
-    return blankSalesRow({
-      codigoVenta: `inventario-${row.market_id}`,
-      fecha: dateOnly(row.updated_at),
-      mercado: row.market_name || String(row.market_id || 'Sin dato'),
-      region: row.region || '',
-      departamento: row.department || '',
-      provincia: row.province || '',
-      distrito: row.district || '',
-      tipo: 'INVENTARIO_CANJE',
-      canjesEntregados: canjeAssigned,
-      canjesRealizados: canjeUsed,
-      stockCanjesRestante: canjeRemaining,
-      detalleStockCanjesRestante: stockDetail,
-      estado: 'SINCRONIZADO',
+    return marketCanjeStockRows({
+      marketId: row.market_id, assignedStock: assignedRedemptionStock,
+      usage: canjeProductUsedByMarket.get(row.market_id), updatedAt: row.updated_at,
+      market: { name: row.market_name, region: row.region, department: row.department, province: row.province, district: row.district },
     });
   });
   const stockRows = [
