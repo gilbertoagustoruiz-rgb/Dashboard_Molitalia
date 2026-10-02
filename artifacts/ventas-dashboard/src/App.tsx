@@ -282,7 +282,7 @@ function salesExportRows(rows: SalesRow[]): ExportRow[] {
     'Número de canjes': row.numeroCanjes,
     Comentario: row.comentario,
     'Stock degustación entregado': row.almacen ? '' : row.stockDegustacionEntregado,
-    'Contactos estimados': tastingContactsForRow(row),
+    Contactos: tastingContactsForRow(row),
     'Stock degustación restante': row.almacen ? '' : row.stockDegustacionRestante,
     'Canjes entregados': row.almacen ? '' : row.canjesEntregados,
     'Canjes realizados': row.canjesRealizados,
@@ -750,7 +750,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
         <CompactMetricCard label="Kilos vendidos" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
         <CompactMetricCard label="Transacciones" value={formatNumber(dashboard.metrics.registros)} />
         <CompactMetricCard label="Canjes registrados" value={formatNumber(dashboard.metrics.canjes)} accent="bg-chart-3/10 text-chart-3" />
-         <CompactMetricCard label="Contactos esperados" value={formatNumber(expectedLeads)} accent="bg-chart-2/10 text-chart-2" />
+         <CompactMetricCard label="Contactos" value={formatNumber(expectedLeads)} accent="bg-chart-2/10 text-chart-2" />
        </div>
       </div>
     </div>
@@ -877,7 +877,7 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
         <CompactMetricCard label="Stock de canjes asignado" value={formatNumber(canjeStock)} detail="Unidades asignadas a promotores" accent="bg-chart-1/10 text-chart-1" />
         <CompactMetricCard label="Unidades de canje utilizadas" value={formatNumber(canjeUsed)} detail="Descontadas por ventas registradas" accent="bg-chart-3/10 text-chart-3" />
          <CompactMetricCard label="Stock de degustación asignado" value={formatNumber(degustacionStock)} detail="Unidades" accent="bg-chart-2/10 text-chart-2" />
-          <CompactMetricCard label="Contactos esperados" value={formatNumber(expectedLeads)} detail={TASTING_CONTACTS_FORMULA} accent="bg-chart-2/10 text-chart-2" />
+          <CompactMetricCard label="Contactos" value={formatNumber(expectedLeads)} detail={TASTING_CONTACTS_FORMULA} accent="bg-chart-2/10 text-chart-2" />
           <CompactMetricCard label="Panetones descontados" value={formatNumber(degustationStockUsed)} detail="Movimientos de stock por promotor" accent="bg-chart-4/15 text-chart-4" />
          <CompactMetricCard label="Stock de degustación restante" value={formatNumber(degustacionRemaining)} detail="Unidades" />
       </div>
@@ -1525,7 +1525,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
         <CompactMetricCard label="Kilos vendidos" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
         <CompactMetricCard label="Transacciones" value={formatNumber(dashboard.metrics.registros)} />
         <CompactMetricCard label="Canjes registrados" value={formatNumber(dashboard.metrics.canjes)} accent="bg-chart-3/10 text-chart-3" />
-        <CompactMetricCard label="Contactos esperados" value={formatNumber(expectedLeads)} accent="bg-chart-2/10 text-chart-2" />
+        <CompactMetricCard label="Contactos" value={formatNumber(expectedLeads)} accent="bg-chart-2/10 text-chart-2" />
       </div>
     </div>
     <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -1856,7 +1856,7 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
   });
   const targetId = `kardex-${kind}`;
   const exportRows = chartData.map((item) => isTasting
-    ? { Producto: item.name, Categoría: 'Sin categoría', 'Stock asignado (unidades)': item[keys.entregado], 'Panetones utilizados': item.degustacionUnidadesUtilizadas, [`Contactos estimados (${TASTING_CONTACTS_FORMULA})`]: item.degustacionLeadsEsperados, 'Stock restante (unidades)': item[keys.restante] }
+    ? { Producto: item.name, Categoría: 'Sin categoría', 'Stock asignado (unidades)': item[keys.entregado], 'Panetones utilizados': item.degustacionUnidadesUtilizadas, Contactos: item.degustacionLeadsEsperados, 'Stock restante (unidades)': item[keys.restante] }
     : { Producto: item.name, Categoría: 'Sin categoría', 'Stock asignado': item.canjesEntregados, 'Unidades utilizadas': item.canjesRealizados, 'Stock actual': item.canjesRestantes });
   const canjeMaximum = Math.max(1, ...chartData.flatMap((item) => [item.canjesEntregados, item.canjesRealizados, item.canjesRestantes]));
   const canjeSeries = [
@@ -1867,7 +1867,7 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
   return <article className="panel overflow-hidden rounded-xl" data-export-id={targetId}>
     <div className="p-4 pb-1 sm:p-5 sm:pb-5">
       <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">{title}</h3>
-        <p className="mt-1 text-[11px] text-muted-foreground">{isTasting ? `Contactos estimados = panetones usados de ${TASTING_CONTACTS_FORMULA}` : 'Asignaciones personales y descuentos por ventas de promotores'}</p><p className="mt-2 text-[10px] text-muted-foreground">Sin cliente asociado: <span className="font-semibold text-foreground">Sin categoría</span></p></div>
+        <p className="mt-1 text-[11px] text-muted-foreground">{isTasting ? `Contactos = panetones usados de ${TASTING_CONTACTS_FORMULA}` : 'Asignaciones personales y descuentos por ventas de promotores'}</p><p className="mt-2 text-[10px] text-muted-foreground">Sin cliente asociado: <span className="font-semibold text-foreground">Sin categoría</span></p></div>
       <ElementExportActions targetId={targetId} fileName={targetId} rows={exportRows} /></div>
       <div className="mt-3 h-[250px] w-full">
         {!isTasting ? <div className="flex h-full flex-col">
@@ -1910,7 +1910,7 @@ function KardexGeneralTable({ data, onSelect }: { data: KardexRow[]; onSelect: (
   const usage = (used: number, delivered: number) => delivered ? used / delivered * 100 : 0;
   const expectedLeads = (item: KardexRow) => item.degustacionUtilizada;
   const usedTasting = (item: KardexRow) => item.degustacionStockUtilizada ?? item.degustacionUtilizada / contactsPerPaneton(item.name);
-  const exportRows = data.map((item) => ({ Producto: item.name, 'Stock de canje asignado': item.canjesEntregados, 'Canjes entregados': item.canjesRealizados, 'Stock de canje restante': item.canjesRestantes, 'Canje % uso': usage(item.canjesRealizados, item.canjesEntregados), 'Stock de degustación asignado (unidades)': item.degustacionEntregada, 'Panetones usados': usedTasting(item), [`Contactos estimados (${TASTING_CONTACTS_FORMULA})`]: expectedLeads(item), 'Stock de degustación restante (unidades)': item.degustacionRestante, 'Degustación % uso': usage(usedTasting(item), item.degustacionEntregada) }));
+  const exportRows = data.map((item) => ({ Producto: item.name, 'Stock de canje asignado': item.canjesEntregados, 'Canjes entregados': item.canjesRealizados, 'Stock de canje restante': item.canjesRestantes, 'Canje % uso': usage(item.canjesRealizados, item.canjesEntregados), 'Stock de degustación asignado (unidades)': item.degustacionEntregada, 'Panetones usados': usedTasting(item), Contactos: expectedLeads(item), 'Stock de degustación restante (unidades)': item.degustacionRestante, 'Degustación % uso': usage(usedTasting(item), item.degustacionEntregada) }));
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="kardex-tabla-general">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Tabla general del kardex</h3>
@@ -1921,7 +1921,7 @@ function KardexGeneralTable({ data, onSelect }: { data: KardexRow[]; onSelect: (
       <table className="w-full min-w-[980px] text-left text-[11px]">
         <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
           <tr><th rowSpan={2} className="px-4 py-2.5 align-middle">Producto</th><th colSpan={4} className="border-l border-border px-4 py-2.5 text-center">PRODUCTOS PARA CANJE</th><th colSpan={5} className="border-l border-border px-4 py-2.5 text-center">PRODUCTOS PARA DEGUSTACIÓN</th></tr>
-          <tr><th className="border-l border-border px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">Canjes entregados</th><th className="px-4 py-2.5 text-right">Stock restante</th><th className="px-4 py-2.5 text-right">% uso</th><th className="border-l border-border px-4 py-2.5 text-right">Stock asignado (unid.)</th><th className="px-4 py-2.5 text-right">Panetones usados</th><th className="px-4 py-2.5 text-right">Contactos estimados</th><th className="px-4 py-2.5 text-right">Stock restante (unid.)</th><th className="px-4 py-2.5 text-right">% uso</th></tr>
+          <tr><th className="border-l border-border px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">Canjes entregados</th><th className="px-4 py-2.5 text-right">Stock restante</th><th className="px-4 py-2.5 text-right">% uso</th><th className="border-l border-border px-4 py-2.5 text-right">Stock asignado (unid.)</th><th className="px-4 py-2.5 text-right">Panetones usados</th><th className="px-4 py-2.5 text-right">Contactos</th><th className="px-4 py-2.5 text-right">Stock restante (unid.)</th><th className="px-4 py-2.5 text-right">% uso</th></tr>
         </thead>
         <tbody className="divide-y divide-border/40">
           {data.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]">
@@ -2007,10 +2007,10 @@ function KardexProductTable({ data, kind, onSelect, degustacionKardex = [] }: { 
       contactability: item.degustacionEntregada ? panetonesUsed / item.degustacionEntregada * 100 : 0,
     };
   });
-  const exportRows = rows.map((item) => ({ Producto: item.name, 'Stock asignado (unidades)': item.assigned, 'Panetones utilizados': item.panetonesUsed, 'Contactos estimados': item.leadsExpected, 'Stock restante (unidades)': item.remaining, 'Stock % uso': item.contactability }));
+  const exportRows = rows.map((item) => ({ Producto: item.name, 'Stock asignado (unidades)': item.assigned, 'Panetones utilizados': item.panetonesUsed, Contactos: item.leadsExpected, 'Stock restante (unidades)': item.remaining, 'Stock % uso': item.contactability }));
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id={`kardex-tabla-${kind}`}>
-    <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Detalle por producto</h3><p className="mt-1 text-[11px] text-muted-foreground">Contactos estimados = panetones usados de {TASTING_CONTACTS_FORMULA}</p></div><ElementExportActions targetId={`kardex-tabla-${kind}`} fileName={`kardex-${kind}-productos`} rows={exportRows} /></div>
-    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[800px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Producto</th><th className="px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">Panetones usados</th><th className="px-4 py-2.5 text-right">Contactos estimados</th><th className="px-4 py-2.5 text-right">Stock restante</th><th className="px-4 py-2.5 text-right">% uso</th></tr></thead><tbody className="divide-y divide-border/40">{rows.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.assigned)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.panetonesUsed)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.leadsExpected)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.remaining)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.contactability, 1)}%</td></tr>)}</tbody></table></div>
+    <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Detalle por producto</h3><p className="mt-1 text-[11px] text-muted-foreground">Contactos = panetones usados de {TASTING_CONTACTS_FORMULA}</p></div><ElementExportActions targetId={`kardex-tabla-${kind}`} fileName={`kardex-${kind}-productos`} rows={exportRows} /></div>
+    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[800px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Producto</th><th className="px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">Panetones usados</th><th className="px-4 py-2.5 text-right">Contactos</th><th className="px-4 py-2.5 text-right">Stock restante</th><th className="px-4 py-2.5 text-right">% uso</th></tr></thead><tbody className="divide-y divide-border/40">{rows.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.assigned)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.panetonesUsed)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.leadsExpected)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.remaining)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.contactability, 1)}%</td></tr>)}</tbody></table></div>
   </article>;
 }
 

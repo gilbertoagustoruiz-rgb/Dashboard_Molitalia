@@ -139,7 +139,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       Presentación: row.product,
       'Stock inicial del almacén': row.showInitialStock ? row.initialStockWarehouse ?? 'Sin dato' : '',
       'Panetones usados': row.panetonesUsed,
-      'Contactos estimados': row.contactsExpected,
+      Contactos: row.contactsExpected,
     })),
     {
       Región: 'Total general',
@@ -149,7 +149,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       Presentación: '',
       'Stock inicial del almacén': marketTastingTotals.missingInitial ? 'Total parcial: ' + marketTastingTotals.initialStockWarehouse : marketTastingTotals.initialStockWarehouse,
       'Panetones usados': marketTastingTotals.panetonesUsed,
-      'Contactos estimados': marketTastingTotals.contactsExpected,
+      Contactos: marketTastingTotals.contactsExpected,
     },
   ];
   const canjeChartRows = canjeProducts.map((product) => ({
@@ -181,10 +181,10 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       <Metric label="Consumo de origen · canje" value={formatNumber(totals.canjeUse)} detail="Uso registrado por el aplicativo fuente" accent="bg-chart-3/10 text-chart-3" />
       <Metric label="Saldo panetón · 900 g" value={formatNumber(totals.paneton900Saldo)} detail="Saldo central de esta presentación" accent="bg-chart-2/10 text-chart-2" />
       <Metric label="Saldo panetón · 85 g" value={formatNumber(totals.paneton85Saldo)} detail="Saldo central de esta presentación" accent="bg-chart-2/10 text-chart-2" />
-      <Metric label="Contactos estimados" value={formatNumber(contactStats.expected)} detail={`${formatNumber(contactStats.used900)} × 80 + ${formatNumber(contactStats.used85)} × 10`} accent="bg-chart-4/15 text-chart-4" />
+      <Metric label="Contactos" value={formatNumber(contactStats.expected)} detail={`${formatNumber(contactStats.used900)} × 80 + ${formatNumber(contactStats.used85)} × 10`} accent="bg-chart-4/15 text-chart-4" />
       <Metric label="Panetones utilizados" value={formatNumber(contactStats.used900 + contactStats.used85)} detail={`${formatNumber(contactStats.used900)} de 900 g · ${formatNumber(contactStats.used85)} de 85 g`} accent="bg-chart-4/15 text-chart-4" />
     </div>
-    <p className="-mt-2 text-[10px] text-muted-foreground">{formatNumber(totals.sales)} ventas reales · {formatNumber(totals.delivered)} unidades de canje informadas*. *Entregas sin dato no se suman. Contactos estimados = panetones usados de {TASTING_CONTACTS_FORMULA}, según movimientos de degustación del almacén.</p>
+    <p className="-mt-2 text-[10px] text-muted-foreground">{formatNumber(totals.sales)} ventas reales · {formatNumber(totals.delivered)} unidades de canje informadas*. *Entregas sin dato no se suman. Contactos = panetones usados de {TASTING_CONTACTS_FORMULA}, según movimientos de degustación del almacén.</p>
 
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
       <article className="panel min-w-0 rounded-lg p-3 sm:p-4" data-export-id="kardex-grafico-canje">
@@ -253,7 +253,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.14em] text-chart-2">Degustación · actividad por mercado</p>
           <h3 className="font-display mt-1 text-sm font-semibold">Detalle por región, ciudad y mercado</h3>
-          <p className="text-[10px] text-muted-foreground">Mercados con consumo en movimientos de almacén. Contactos estimados: {TASTING_CONTACTS_FORMULA}. Stock inicial del reporte = saldo actual + consumo de origen del almacén, mostrado una sola vez por presentación; «Compartido» no es una asignación al mercado. El total inicial corresponde a los almacenes y presentaciones con consumo.</p>
+          <p className="text-[10px] text-muted-foreground">Mercados con consumo en movimientos de almacén. Contactos: {TASTING_CONTACTS_FORMULA}. Stock inicial del reporte = saldo actual + consumo de origen del almacén, mostrado una sola vez por presentación; «Compartido» no es una asignación al mercado. El total inicial corresponde a los almacenes y presentaciones con consumo.</p>
         </div>
         {marketTastingRows.length > 0 && <div className="no-print">{renderExport('almacen-degustacion-mercados', 'degustacion-por-region-ciudad-mercado', marketTastingExportRows)}</div>}
       </div>
