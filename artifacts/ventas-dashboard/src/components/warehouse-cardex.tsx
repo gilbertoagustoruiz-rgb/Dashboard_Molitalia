@@ -1,7 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { CONTACTS_PER_PANETON, formatMoney, formatNumber } from '@/lib/sales';
+import { CONTACTS_PER_PANETON, cityDisplayName, formatMoney, formatNumber, regionDisplayName } from '@/lib/sales';
 import type { SalesRow } from '@/lib/sales';
+import {
+  Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from 'recharts';
 
 type StockRow = SalesRow;
 type Export = (id: string, fileName: string, rows: Record<string, unknown>[]) => ReactNode;
@@ -10,22 +13,16 @@ const PRODUCT_LABELS: Record<string, string> = {
   AVENA: 'Avena', SPAGHETTI: 'Spaghetti', BATEA: 'Batea', MANDIL: 'Mandil',
   PANETON_900G: 'Panetón 900 g', PANETON_85G: 'Panetón 85 g',
 };
-const TYPE_LABELS: Record<string, string> = { ALMACEN_CANJE: 'Canje', ALMACEN_DEGUSTACION: 'Degustación' };
 
-type Line = { wid: string; wname: string; type: string; productId: string; product: string; saldo: number; consumo: number; markets: string[] };
+type Line = { productId: string; product: string; saldo: number; consumo: number };
 
 function toLine(r: StockRow): Line {
   const productId = r.producto;
-  const wname = r.almacen || 'Sin almacén';
   return {
-    wid: r.almacenId || wname,
-    wname,
-    type: r.tipo,
     productId,
     product: PRODUCT_LABELS[productId] ?? productId,
     saldo: r.saldoAlmacen ?? 0,
     consumo: r.tipo === 'ALMACEN_CANJE' ? r.consumoCanjeAlmacen ?? 0 : r.consumoDegustacionAlmacen ?? 0,
-    markets: r.mercadosAlmacen || [],
   };
 }
 
@@ -52,95 +49,189 @@ const tdr = 'px-3 py-2 text-right text-xs font-data tabular-nums';
 export function WarehouseCardex({ stockRows, salesRows, onWarehouseSelect, renderExport }: {
   stockRows: StockRow[]; salesRows: SalesRow[]; onWarehouseSelect: (warehouseId: string, warehouseName: string) => void; renderExport: Export;
 }) {
-  const [open, setOpen] = useState('');
-  const lines = useMemo(() => stockRows.map(toLine), [stockRows]);
-  const warehouses = useMemo(() => {
-    const map = new Map<string, { id: string; name: string; lines: Line[]; markets: Set<string> }>();
-    lines.forEach((l) => {
-      const w = map.get(l.wid) ?? { id: l.wid, name: l.wname, lines: [], markets: new Set<string>() };
-      w.lines.push(l); l.markets.forEach((m) => w.markets.add(m)); map.set(l.wid, w);
-    });
-    salesRows.forEach((s) => {
-      const w = map.get(s.almacenId ?? s.almacen ?? '');
-      if (w && s.mercado) w.markets.add(s.mercado);
-    });
-    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  }, [lines, salesRows]);
+  const lines = useMemo(() => (stockRows ?? []).map(toLine), [stockRows]);
 
-  const contactsByWh = useMemo(() => {
-    const m = new Map<string, number>();
-    stockRows.forEach((s) => { const k = s.almacenId ?? s.almacen ?? ''; m.set(k, (m.get(k) ?? 0) + (s.degustacionUtilizada || 0)); });
-    return m;
+  const products = useMemo(() => {
+    const ids = ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL', 'PANETON_900G', 'PANETON_85G'];
+    return ids.map((id) => {
+      const matching = lines.filter((line) => line.productId === id);
+      return {
+        id,
+        name: PRODUCT_LABELS[id],
+        saldo: matching.reduce((total, line) => total + line.saldo, 0),
+        consumo: matching.reduce((total, line) => total + line.consumo, 0),
+      };
+    });
+  }, [lines]);
+  const canjeProducts = products.filter((product) => ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL'].includes(product.id));
+  const panetonProducts = products.filter((product) => product.id === 'PANETON_900G' || product.id === 'PANETON_85G');
+
+  const contactStats = useMemo(() => {
+    const sourceRows = (stockRows ?? []).filter((row) => row.producto === 'PANETON_900G' && row.tipo === 'ALMACEN_DEGUSTACION');
+    const used900 = sourceRows.reduce((total, row) => total + (Number(row.consumoDegustacionAlmacen) || 0), 0);
+    const registered = sourceRows.reduce((total, row) => total + (Number(row.degustacionUtilizada) || 0), 0);
+    return { used900, expected: used900 * CONTACTS_PER_PANETON, registered };
   }, [stockRows]);
+  const totals = useMemo(() => ({
+    canjeSaldo: canjeProducts.reduce((total, product) => total + product.saldo, 0),
+    canjeUse: canjeProducts.reduce((total, product) => total + product.consumo, 0),
+    paneton900Saldo: panetonProducts.find((product) => product.id === 'PANETON_900G')?.saldo ?? 0,
+    paneton85Saldo: panetonProducts.find((product) => product.id === 'PANETON_85G')?.saldo ?? 0,
+    sales: (salesRows ?? []).length,
+    delivered: (salesRows ?? []).reduce((total, row) => total + (Number(row.unidadesCanjeEntregadas) || 0), 0),
+  }), [canjeProducts, panetonProducts, salesRows]);
 
-  const canjeSaldo = lines.filter((l) => l.type === 'ALMACEN_CANJE').reduce((t, l) => t + l.saldo, 0);
-  const degSaldo = lines.filter((l) => l.productId === 'PANETON_900G').reduce((t, l) => t + l.saldo, 0);
-  const smallSaldo = lines.filter((l) => l.productId === 'PANETON_85G').reduce((t, l) => t + l.saldo, 0);
-  const canjeUse = lines.filter((l) => l.type === 'ALMACEN_CANJE').reduce((t, l) => t + l.consumo, 0);
-  const tastedPhysical = lines.filter((l) => l.type === 'ALMACEN_DEGUSTACION' && l.productId === 'PANETON_900G').reduce((t, l) => t + l.consumo, 0);
-  const expected = tastedPhysical * CONTACTS_PER_PANETON;
-  const registered = [...contactsByWh.entries()].filter(([k]) => warehouses.some((w) => w.id === k)).reduce((t, [, v]) => t + v, 0);
+  const marketActivity = useMemo(() => {
+    const groups = new Map<string, { region: string; city: string; market: string; warehouse: string; warehouseId: string; rows: SalesRow[] }>();
+    (salesRows ?? []).forEach((row) => {
+      const region = regionDisplayName(row) || 'Sin región registrada';
+      const city = cityDisplayName(row) || row.distrito || 'Sin ciudad registrada';
+      const market = row.mercado || 'Sin mercado registrado';
+      const warehouse = row.almacen || 'Sin almacén registrado';
+      const warehouseId = row.almacenId || row.almacen || '';
+      const key = [region, city, market, warehouseId].join('\u001f');
+      const group = groups.get(key) ?? { region, city, market, warehouse, warehouseId, rows: [] };
+      group.rows.push(row);
+      groups.set(key, group);
+    });
+    return [...groups.values()].sort((a, b) =>
+      a.region.localeCompare(b.region, 'es') || a.city.localeCompare(b.city, 'es') || a.market.localeCompare(b.market, 'es') || a.warehouse.localeCompare(b.warehouse, 'es'));
+  }, [salesRows]);
 
-  const exportRows = lines.map((l) => ({
-    Almacén: l.wname, 'Tipo de almacén': TYPE_LABELS[l.type] ?? l.type, Producto: l.product,
-    'Saldo actual': l.saldo, 'Consumo registrado en origen': l.consumo, Mercados: l.markets.join(', '),
+  const productInventoryRows = [...products].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((product) => ({
+    Producto: product.name,
+    'Saldo actual': product.saldo,
+    'Consumo de origen': product.consumo,
   }));
+  const marketExportRows = marketActivity.map((group) => ({
+    Región: group.region, Ciudad: group.city, Mercado: group.market, Almacén: group.warehouse,
+    Ventas: group.rows.length,
+    'Entregas reales registradas': group.rows.some((row) => row.unidadesCanjeEntregadas != null)
+      ? group.rows.reduce((sum, row) => sum + (Number(row.unidadesCanjeEntregadas) || 0), 0) : '',
+    'Operaciones de canje': group.rows.reduce((sum, row) => sum + (Number(row.numeroCanjes) || 0), 0),
+    'Unidades vendidas': group.rows.reduce((sum, row) => sum + (Number(row.unidadesTotales) || 0), 0),
+    'Ingresos (S/)': group.rows.reduce((sum, row) => sum + (Number(row.ingresoTotal) || 0), 0),
+  }));
+  const canjeChartRows = canjeProducts.map((product) => ({
+    Producto: product.name,
+    'Saldo actual (unidades)': product.saldo,
+    'Consumo registrado en origen (unidades)': product.consumo,
+  }));
+  const panetonChartRows = panetonProducts.map((product) => ({
+    Presentación: product.name,
+    'Saldo actual (unidades)': product.saldo,
+    'Consumo registrado en origen (unidades)': product.consumo,
+  }));
+  const chartAxis = { fontSize: 10, fill: 'hsl(var(--muted-foreground))' };
+  const tooltipStyle = { backgroundColor: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', borderRadius: 8, color: 'hsl(var(--popover-foreground))', fontSize: 11 };
 
-  return <section className="mt-4" data-export-id="almacen-cardex">
-    <p className="mb-3 text-[11px] text-muted-foreground">Saldo actual del almacén central: ya incluye todos los movimientos registrados. Mercado y promotor seleccionan los almacenes vinculados, pero el saldo sigue siendo central y completo. Fechas, ubicación y mecánica filtran la actividad comercial, no recalculan ni redistribuyen el saldo.</p>
-    <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-3">
-      <Metric label="Saldo canje" value={formatNumber(canjeSaldo)} detail="Unidades en almacenes de canje" accent="bg-chart-1/10 text-chart-1" />
-      <Metric label="Consumo canje" value={formatNumber(canjeUse)} detail="Movimientos registrados en origen" accent="bg-chart-3/10 text-chart-3" />
-       <Metric label="Saldo panetón 900 g" value={formatNumber(degSaldo)} detail="Unidades físicas en almacenes" accent="bg-chart-2/10 text-chart-2" />
-       <Metric label="Saldo panetón 85 g" value={formatNumber(smallSaldo)} detail="Presentación separada del panetón 900 g" accent="bg-chart-2/10 text-chart-2" />
-      <Metric label="Contactos esperados" value={formatNumber(expected)} detail={`${formatNumber(tastedPhysical)} panetones 900 g x ${CONTACTS_PER_PANETON}`} accent="bg-chart-4/15 text-chart-4" />
-       <Metric label="Contactos registrados" value={formatNumber(registered)} detail="Cierres de degustación de mercados vinculados" accent="bg-chart-2/10 text-chart-2" />
+  return <section className="mt-4 space-y-4" data-export-id="almacen-cardex">
+    <header className="panel rounded-lg border-l-4 border-l-primary p-4 sm:flex sm:items-end sm:justify-between sm:gap-6">
+      <div>
+        <p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">Kardex · almacenes centrales</p>
+        <h2 className="mt-1 font-display text-lg font-semibold">Saldo, consumo y actividad real</h2>
+        <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-muted-foreground">
+          El saldo actual ya contempla los movimientos del aplicativo. El consumo de origen y las entregas reales de ventas son medidas distintas: no se descuentan ni se redistribuyen entre mercados.
+        </p>
+      </div>
+    </header>
+
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+      <Metric label="Saldo central · canje" value={formatNumber(totals.canjeSaldo)} detail="Saldo actual de los 4 productos de canje" accent="bg-chart-1/10 text-chart-1" />
+      <Metric label="Consumo de origen · canje" value={formatNumber(totals.canjeUse)} detail="Uso registrado por el aplicativo fuente" accent="bg-chart-3/10 text-chart-3" />
+      <Metric label="Saldo panetón · 900 g" value={formatNumber(totals.paneton900Saldo)} detail="Saldo central de esta presentación" accent="bg-chart-2/10 text-chart-2" />
+      <Metric label="Saldo panetón · 85 g" value={formatNumber(totals.paneton85Saldo)} detail="Saldo central de esta presentación" accent="bg-chart-2/10 text-chart-2" />
+      <Metric label="Contactos esperados" value={formatNumber(contactStats.expected)} detail={`${formatNumber(contactStats.used900)} panetones 900 g × ${CONTACTS_PER_PANETON}`} accent="bg-chart-4/15 text-chart-4" />
+      <Metric label="Contactos registrados" value={formatNumber(contactStats.registered)} detail="Registrados en cierres de degustación" accent="bg-chart-4/15 text-chart-4" />
     </div>
-    <p className="mb-3 text-[11px] text-muted-foreground">Regla de contactos esperados: 80 por panetón de 900 g utilizado. No se aplica automáticamente esa regla a la presentación de 85 g.</p>
-    <div className="mb-3 flex items-center justify-between gap-2">
-      <h3 className="font-display text-sm font-semibold">Saldo por almacén y producto</h3>
-      {warehouses.length > 0 && <div className="no-print">{renderExport('almacen-cardex', 'saldo-almacen-central', exportRows)}</div>}
+    <p className="-mt-2 text-[10px] text-muted-foreground">{formatNumber(totals.sales)} ventas reales · {formatNumber(totals.delivered)} unidades de canje informadas*. *Entregas sin dato no se suman. Los contactos esperados usan solo consumo registrado de panetón 900 g × {CONTACTS_PER_PANETON}; no aplica a 85 g.</p>
+
+    <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+      <article className="panel min-w-0 rounded-lg p-3 sm:p-4" data-export-id="kardex-grafico-canje">
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <div><h3 className="font-display text-sm font-semibold">Productos de canje</h3><p className="text-[10px] text-muted-foreground">Unidades · saldo central frente a consumo registrado en origen</p></div>
+          <div className="flex items-center gap-2"><span className="rounded bg-secondary px-2 py-1 text-[10px] text-muted-foreground">No son entregas de ventas</span>{lines.length > 0 && <div className="no-print">{renderExport('kardex-grafico-canje', 'kardex-grafico-productos-canje', canjeChartRows)}</div>}</div>
+        </div>
+        {lines.length === 0 ? <Empty title="Sin datos de almacén" text="No hay saldos ni consumos de origen para mostrar con los filtros actuales." /> :
+          <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico agrupado de saldo central y consumo de origen para productos de canje">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={canjeProducts} margin={{ top: 8, right: 8, bottom: 22, left: 0 }} barGap={5}>
+                <CartesianGrid className="chart-grid" vertical={false} strokeDasharray="3 4" />
+                <XAxis dataKey="name" tick={chartAxis} angle={-18} textAnchor="end" interval={0} height={48} axisLine={false} tickLine={false} />
+                <YAxis tick={chartAxis} width={48} axisLine={false} tickLine={false} tickFormatter={(value: number) => formatNumber(value)} label={{ value: 'Unidades', angle: -90, position: 'insideLeft', style: chartAxis }} />
+                <Tooltip contentStyle={tooltipStyle} formatter={(value: number, name: string) => [`${formatNumber(value)} unidades`, name]} labelFormatter={(label) => `Producto: ${label}`} />
+                <Legend wrapperStyle={{ fontSize: 10 }} />
+                <Bar dataKey="saldo" name="Saldo actual central" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} maxBarSize={34} />
+                <Bar dataKey="consumo" name="Consumo registrado en origen" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={34} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>}
+      </article>
+      <article className="panel min-w-0 rounded-lg p-3 sm:p-4" data-export-id="kardex-grafico-degustacion">
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <div><h3 className="font-display text-sm font-semibold">Panetón · degustación</h3><p className="text-[10px] text-muted-foreground">Unidades · 900 g y 85 g comparados sin conversión</p></div>
+          <div className="flex items-center gap-2"><span className="rounded bg-secondary px-2 py-1 text-[10px] text-muted-foreground">Presentaciones distintas</span>{lines.length > 0 && <div className="no-print">{renderExport('kardex-grafico-degustacion', 'kardex-grafico-paneton', panetonChartRows)}</div>}</div>
+        </div>
+        {lines.length === 0 ? <Empty title="Sin datos de almacén" text="No hay saldos ni consumos de origen para mostrar con los filtros actuales." /> :
+          <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico agrupado de saldo central y consumo registrado para panetón de 900 y 85 gramos">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={panetonProducts} margin={{ top: 8, right: 8, bottom: 14, left: 0 }} barGap={8}>
+                <CartesianGrid className="chart-grid" vertical={false} strokeDasharray="3 4" />
+                <XAxis dataKey="name" tick={chartAxis} interval={0} axisLine={false} tickLine={false} />
+                <YAxis tick={chartAxis} width={48} axisLine={false} tickLine={false} tickFormatter={(value: number) => formatNumber(value)} label={{ value: 'Unidades', angle: -90, position: 'insideLeft', style: chartAxis }} />
+                <Tooltip contentStyle={tooltipStyle} formatter={(value: number, name: string) => [`${formatNumber(value)} unidades`, name]} labelFormatter={(label) => `Presentación: ${label}`} />
+                <Legend wrapperStyle={{ fontSize: 10 }} />
+                <Bar dataKey="saldo" name="Saldo actual central" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} maxBarSize={52} />
+                <Bar dataKey="consumo" name="Consumo registrado en origen" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={52} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>}
+      </article>
     </div>
-    {warehouses.length === 0 ? <Empty title="Sin almacenes para estos filtros" text="Ningún almacén central coincide con el almacén seleccionado. Quita ese filtro para ver los saldos." /> :
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        {warehouses.map((w) => {
-          const isOpen = open === w.id;
-          const wSaldo = w.lines.reduce((t, l) => t + l.saldo, 0);
-          const wUse = w.lines.reduce((t, l) => t + l.consumo, 0);
-          const sales = salesRows.filter((s) => (s.almacenId ?? s.almacen ?? '') === w.id).length;
-          return <article key={w.id} className={`panel rounded-lg ${isOpen ? 'border-primary/50' : ''}`}>
-            <button type="button" aria-pressed={isOpen} onClick={() => { setOpen(isOpen ? '' : w.id); onWarehouseSelect(w.id, w.name); }} className="flex w-full items-start justify-between gap-3 p-3 text-left">
-              <div className="min-w-0">
-                <p className="font-display text-sm font-semibold">{w.name}</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">{w.markets.size > 0 ? `Mercados: ${[...w.markets].join(', ')}` : 'Sin mercados vinculados'}</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">{sales > 0 ? `${formatNumber(sales)} ventas en el filtro` : 'Sin ventas en el filtro'}</p>
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="font-data text-lg font-semibold tabular-nums text-primary">{formatNumber(wSaldo)}</p>
-                <p className="text-[10px] text-muted-foreground">saldo actual</p>
-                <p className="text-[10px] text-muted-foreground">consumo reg. {formatNumber(wUse)}</p>
-              </div>
-            </button>
-            <div className="overflow-x-auto border-t border-border scrollbar-thin">
-              <table className="w-full">
-                <thead><tr><th className={th}>Tipo</th><th className={th}>Producto</th><th className={thr}>Saldo actual</th><th className={thr}>Consumo registrado</th></tr></thead>
-                <tbody>
-                  {w.lines.map((l) => <tr key={`${l.type}-${l.productId}-${l.product}`} className="border-t border-border/60">
-                    <td className={td}>{TYPE_LABELS[l.type] ?? l.type}</td>
-                    <td className={td}>{l.product}</td>
-                    <td className={`${tdr} ${l.saldo < 0 ? 'text-destructive' : ''}`}>{formatNumber(l.saldo)}</td>
-                    <td className={tdr}>{formatNumber(l.consumo)}</td>
-                  </tr>)}
-                </tbody>
-              </table>
-            </div>
-            {isOpen && <div className="border-t border-border bg-secondary/30 p-3 text-[11px] text-muted-foreground">
-              <p>Contactos esperados: <span className="font-data text-foreground">{formatNumber(w.lines.filter((l) => l.type === 'ALMACEN_DEGUSTACION' && l.productId === 'PANETON_900G').reduce((t, l) => t + l.consumo, 0) * CONTACTS_PER_PANETON)}</span> · Contactos registrados: <span className="font-data text-foreground">{formatNumber(contactsByWh.get(w.id) ?? 0)}</span></p>
-              <p className="mt-1">El consumo es el uso registrado en el aplicativo fuente y puede diferir de las entregas editadas en ventas.</p>
-            </div>}
-          </article>;
-        })}
-      </div>}
+
+    <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-stock-detalle">
+      <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
+        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Inventario central</p><h3 className="font-display mt-1 text-sm font-semibold">Saldo global por producto</h3><p className="text-[10px] text-muted-foreground">Suma de los saldos y consumos de origen por producto y presentación.</p></div>
+        {lines.length > 0 && <div className="no-print">{renderExport('almacen-stock-detalle', 'saldo-global-por-producto', productInventoryRows)}</div>}
+      </div>
+      {lines.length === 0 ? <div className="p-3"><Empty title="Sin datos de inventario" text="No hay saldos centrales con los filtros actuales. La actividad comercial se presenta por separado." /></div> :
+        <div className="overflow-x-auto scrollbar-thin">
+          <table className="w-full">
+            <thead className="bg-secondary/60"><tr><th className={th}>Producto</th><th className={thr}>Saldo actual</th><th className={thr}>Consumo de origen</th></tr></thead>
+            <tbody>{productInventoryRows.map((product) => <tr key={product.Producto} className="border-t border-border/60">
+              <td className={td}>{product.Producto}</td>
+              <td className={tdr}>{formatNumber(product['Saldo actual'])}</td>
+              <td className={tdr}>{formatNumber(product['Consumo de origen'])}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+    </article>
+
+    <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-cardex-mercados">
+      <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
+        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-chart-3">Actividad comercial</p><h3 className="font-display mt-1 text-sm font-semibold">Ventas reales por región, ciudad, mercado y almacén</h3><p className="text-[10px] text-muted-foreground">Entregas físicas de venta usan el dato reportado; nunca se mezclan con consumo del almacén.</p></div>
+        {marketActivity.length > 0 && <div className="no-print">{renderExport('almacen-cardex-mercados', 'actividad-real-por-mercado', marketExportRows)}</div>}
+      </div>
+      {marketActivity.length === 0 ? <div className="p-3"><Empty title="Sin actividad de ventas real" text="No hay ventas registradas para estos filtros. Los saldos centrales anteriores permanecen visibles sin ventas." /></div> :
+        <div className="overflow-x-auto scrollbar-thin">
+          <table className="w-full">
+            <thead className="bg-secondary/60"><tr><th className={th}>Región</th><th className={th}>Ciudad / provincia</th><th className={th}>Mercado</th><th className={th}>Almacén asociado</th><th className={thr}>Ventas</th><th className={thr}>Entregas reportadas</th><th className={thr}>Operaciones</th><th className={thr}>Unidades vendidas</th><th className={thr}>Ingresos</th></tr></thead>
+            <tbody>{marketActivity.map((group) => {
+              const hasDeliveries = group.rows.some((row) => row.unidadesCanjeEntregadas != null);
+              const delivered = group.rows.reduce((sum, row) => sum + (Number(row.unidadesCanjeEntregadas) || 0), 0);
+              return <tr key={`${group.region}-${group.city}-${group.market}-${group.warehouseId}`} className="border-t border-border/60">
+                <td className={td}>{group.region}</td><td className={td}>{group.city}</td><td className={td}>{group.market}</td>
+                <td className={td}>{group.warehouseId ? <button type="button" onClick={() => onWarehouseSelect(group.warehouseId, group.warehouse)} className="text-primary hover:underline">{group.warehouse}</button> : group.warehouse}</td>
+                <td className={tdr}>{formatNumber(group.rows.length)}</td><td className={tdr} title={hasDeliveries && group.rows.some((row) => row.unidadesCanjeEntregadas == null) ? 'Suma de unidades reportadas; algunas ventas no informan el dato.' : undefined}>{hasDeliveries ? formatNumber(delivered) : '—'}</td>
+                <td className={tdr}>{formatNumber(group.rows.reduce((sum, row) => sum + (Number(row.numeroCanjes) || 0), 0))}</td>
+                <td className={tdr}>{formatNumber(group.rows.reduce((sum, row) => sum + (Number(row.unidadesTotales) || 0), 0))}</td>
+                <td className={tdr}>{formatMoney(group.rows.reduce((sum, row) => sum + (Number(row.ingresoTotal) || 0), 0))}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>}
+      {marketActivity.length > 0 && <p className="border-t border-border px-3 py-2 text-[10px] text-muted-foreground">Entregas reportadas: valores faltantes no se interpretan como cero ni se imputan; la suma incluye solo unidades informadas.</p>}
+    </article>
   </section>;
 }
 
