@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { TASTING_CONTACTS_FORMULA, tastingContactsForRow, formatMoney, formatNumber, regionDisplayName } from '@/lib/sales';
+import { tastingContactsForRow, formatMoney, formatNumber, regionDisplayName } from '@/lib/sales';
 import type { MarketTastingRow, SalesRow } from '@/lib/sales';
 import {
   Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -46,11 +46,10 @@ function Empty({ title, text }: { title: string; text: string }) {
   </div>;
 }
 
-function Metric({ label, value, detail, accent }: { label: string; value: string; detail: string; accent: string }) {
+function Metric({ label, value, accent }: { label: string; value: string; accent: string }) {
   return <div className="panel rounded-lg p-3">
     <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${accent}`}>{label}</span>
     <p className="font-data mt-2 text-xl font-semibold tabular-nums">{value}</p>
-    <p className="mt-0.5 text-[11px] text-muted-foreground">{detail}</p>
   </div>;
 }
 
@@ -170,27 +169,23 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       <div>
         <p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">Kardex · almacenes centrales</p>
         <h2 className="mt-1 font-display text-lg font-semibold">Saldo, consumo y actividad real</h2>
-        <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-muted-foreground">
-          El saldo actual ya contempla los movimientos del aplicativo. El consumo de origen y las entregas reales de ventas son medidas distintas: no se descuentan ni se redistribuyen entre mercados.
-        </p>
       </div>
     </header>
 
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-      <Metric label="Saldo central · canje" value={formatNumber(totals.canjeSaldo)} detail="Saldo actual de los 4 productos de canje" accent="bg-chart-1/10 text-chart-1" />
-      <Metric label="Consumo de origen · canje" value={formatNumber(totals.canjeUse)} detail="Uso registrado por el aplicativo fuente" accent="bg-chart-3/10 text-chart-3" />
-      <Metric label="Saldo panetón · 900 g" value={formatNumber(totals.paneton900Saldo)} detail="Saldo central de esta presentación" accent="bg-chart-2/10 text-chart-2" />
-      <Metric label="Saldo panetón · 85 g" value={formatNumber(totals.paneton85Saldo)} detail="Saldo central de esta presentación" accent="bg-chart-2/10 text-chart-2" />
-      <Metric label="Contactos" value={formatNumber(contactStats.expected)} detail={`${formatNumber(contactStats.used900)} × 80 + ${formatNumber(contactStats.used85)} × 10`} accent="bg-chart-4/15 text-chart-4" />
-      <Metric label="Panetones utilizados" value={formatNumber(contactStats.used900 + contactStats.used85)} detail={`${formatNumber(contactStats.used900)} de 900 g · ${formatNumber(contactStats.used85)} de 85 g`} accent="bg-chart-4/15 text-chart-4" />
+      <Metric label="Saldo central · canje" value={formatNumber(totals.canjeSaldo)} accent="bg-chart-1/10 text-chart-1" />
+      <Metric label="Consumo de origen · canje" value={formatNumber(totals.canjeUse)} accent="bg-chart-3/10 text-chart-3" />
+      <Metric label="Saldo panetón · 900 g" value={formatNumber(totals.paneton900Saldo)} accent="bg-chart-2/10 text-chart-2" />
+      <Metric label="Saldo panetón · 85 g" value={formatNumber(totals.paneton85Saldo)} accent="bg-chart-2/10 text-chart-2" />
+      <Metric label="Contactos" value={formatNumber(contactStats.expected)} accent="bg-chart-4/15 text-chart-4" />
+      <Metric label="Panetones utilizados" value={formatNumber(contactStats.used900 + contactStats.used85)} accent="bg-chart-4/15 text-chart-4" />
     </div>
-    <p className="-mt-2 text-[10px] text-muted-foreground">{formatNumber(totals.sales)} ventas reales · {formatNumber(totals.delivered)} unidades de canje informadas*. *Entregas sin dato no se suman. Contactos = panetones usados de {TASTING_CONTACTS_FORMULA}, según movimientos de degustación del almacén.</p>
 
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
       <article className="panel min-w-0 rounded-lg p-3 sm:p-4" data-export-id="kardex-grafico-canje">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <div><h3 className="font-display text-sm font-semibold">Productos de canje</h3><p className="text-[10px] text-muted-foreground">Unidades · saldo central frente a consumo registrado en origen</p></div>
-          <div className="flex items-center gap-2"><span className="rounded bg-secondary px-2 py-1 text-[10px] text-muted-foreground">No son entregas de ventas</span>{lines.length > 0 && <div className="no-print">{renderExport('kardex-grafico-canje', 'kardex-grafico-productos-canje', canjeChartRows)}</div>}</div>
+          <h3 className="font-display text-sm font-semibold">Productos de canje</h3>
+          {lines.length > 0 && <div className="no-print">{renderExport('kardex-grafico-canje', 'kardex-grafico-productos-canje', canjeChartRows)}</div>}
         </div>
         {lines.length === 0 ? <Empty title="Sin datos de almacén" text="No hay saldos ni consumos de origen para mostrar con los filtros actuales." /> :
           <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico agrupado de saldo central y consumo de origen para productos de canje">
@@ -209,8 +204,8 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       </article>
       <article className="panel min-w-0 rounded-lg p-3 sm:p-4" data-export-id="kardex-grafico-degustacion">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <div><h3 className="font-display text-sm font-semibold">Panetón · degustación</h3><p className="text-[10px] text-muted-foreground">Unidades · 900 g y 85 g comparados sin conversión</p></div>
-          <div className="flex items-center gap-2"><span className="rounded bg-secondary px-2 py-1 text-[10px] text-muted-foreground">Presentaciones distintas</span>{lines.length > 0 && <div className="no-print">{renderExport('kardex-grafico-degustacion', 'kardex-grafico-paneton', panetonChartRows)}</div>}</div>
+          <h3 className="font-display text-sm font-semibold">Panetón · degustación</h3>
+          {lines.length > 0 && <div className="no-print">{renderExport('kardex-grafico-degustacion', 'kardex-grafico-paneton', panetonChartRows)}</div>}
         </div>
         {lines.length === 0 ? <Empty title="Sin datos de almacén" text="No hay saldos ni consumos de origen para mostrar con los filtros actuales." /> :
           <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico agrupado de saldo central y consumo registrado para panetón de 900 y 85 gramos">
@@ -232,7 +227,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
     <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-stock-detalle">
       <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
-        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Inventario central</p><h3 className="font-display mt-1 text-sm font-semibold">Saldo global por producto</h3><p className="text-[10px] text-muted-foreground">Totales de todos los almacenes, independientes de los filtros. Stock inicial del reporte = saldo actual + consumo de origen.</p></div>
+        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Inventario central</p><h3 className="font-display mt-1 text-sm font-semibold">Saldo global por producto</h3></div>
         {globalLines.length > 0 && <div className="no-print">{renderExport('almacen-stock-detalle', 'saldo-global-por-producto', productInventoryRows)}</div>}
       </div>
       {globalLines.length === 0 ? <div className="p-3"><Empty title="Sin datos de inventario" text="No hay saldos centrales en la fuente de inventario. La actividad comercial se presenta por separado." /></div> :
@@ -254,7 +249,6 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.14em] text-chart-2">Degustación · actividad por mercado</p>
           <h3 className="font-display mt-1 text-sm font-semibold">Detalle por región, ciudad y mercado</h3>
-          <p className="text-[10px] text-muted-foreground">Mercados con consumo en movimientos de almacén. Contactos: {TASTING_CONTACTS_FORMULA}. Stock inicial del reporte = saldo actual + consumo de origen del almacén, mostrado una sola vez por presentación; «Compartido» no es una asignación al mercado. El total inicial corresponde a los almacenes y presentaciones con consumo.</p>
         </div>
         {marketTastingRows.length > 0 && <div className="no-print">{renderExport('almacen-degustacion-mercados', 'degustacion-por-region-ciudad-mercado', marketTastingExportRows)}</div>}
       </div>
@@ -297,7 +291,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
 
     <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-cardex-mercados">
       <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
-        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-chart-3">Actividad comercial</p><h3 className="font-display mt-1 text-sm font-semibold">Ventas reales por región y almacén</h3><p className="text-[10px] text-muted-foreground">Entregas físicas de venta usan el dato reportado; nunca se mezclan con consumo del almacén.</p></div>
+        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-chart-3">Actividad comercial</p><h3 className="font-display mt-1 text-sm font-semibold">Ventas reales por región y almacén</h3></div>
         {marketActivity.length > 0 && <div className="no-print">{renderExport('almacen-cardex-mercados', 'actividad-real-por-region-almacen', marketExportRows)}</div>}
       </div>
       {marketActivity.length === 0 ? <div className="p-3"><Empty title="Sin actividad de ventas real" text="No hay ventas registradas para estos filtros. Los saldos centrales anteriores permanecen visibles sin ventas." /></div> :
@@ -327,7 +321,6 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
             })}</tbody>
           </table>
         </div>}
-      {marketActivity.length > 0 && <p className="border-t border-border px-3 py-2 text-[10px] text-muted-foreground">Entregas reportadas: valores faltantes no se interpretan como cero ni se imputan; la suma incluye solo unidades informadas.</p>}
     </article>
   </section>;
 }
@@ -368,16 +361,15 @@ export function WarehouseSalesHierarchy({ rows, onSelectWarehouse, onSelectMarke
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 className="font-display text-sm font-semibold">Ventas reales: almacén, mercado, promotor</h3>
-        <p className="text-[11px] text-muted-foreground">Actividad comercial real, independiente del saldo central. Las entregas físicas son lo realmente entregado en cada canje.</p>
       </div>
       {rows.length > 0 && <div className="no-print">{renderExport('almacen-jerarquia', 'ventas-almacen-mercado-promotor', exportRows)}</div>}
     </div>
     {rows.length === 0 ? <Empty title="Sin ventas para estos filtros" text="No hay ventas reales con los filtros actuales. Los almacenes sin ventas siguen visibles con su saldo en el kardex central." /> : <>
       <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Metric label="Operaciones" value={formatNumber(total.ops)} detail={`${formatNumber(total.sales)} ventas`} accent="bg-chart-3/10 text-chart-3" />
-        <Metric label="Entregas físicas" value={formatNumber(total.deliv)} detail="Unidades de canje entregadas" accent="bg-chart-1/10 text-chart-1" />
-        <Metric label="Unidades" value={formatNumber(total.units)} detail="Unidades vendidas" accent="bg-chart-2/10 text-chart-2" />
-        <Metric label="Ingresos" value={formatMoney(total.soles)} detail="Total de ventas filtradas" accent="bg-chart-4/15 text-chart-4" />
+        <Metric label="Operaciones" value={formatNumber(total.ops)} accent="bg-chart-3/10 text-chart-3" />
+        <Metric label="Entregas físicas" value={formatNumber(total.deliv)} accent="bg-chart-1/10 text-chart-1" />
+        <Metric label="Unidades" value={formatNumber(total.units)} accent="bg-chart-2/10 text-chart-2" />
+        <Metric label="Ingresos" value={formatMoney(total.soles)} accent="bg-chart-4/15 text-chart-4" />
       </div>
       <div className="space-y-3">
         {groups.map((w) => {
