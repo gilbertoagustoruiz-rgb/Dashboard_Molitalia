@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, warehouseDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -544,6 +544,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   const totalUnits = useMemo(() => rows.reduce((total, row) => total + row.unidadesTotales, 0), [rows]);
   const optionRows = useMemo(() => warehouseModel ? rows : stockRows.length ? [...rows, ...stockRows] : rows, [rows, stockRows, warehouseModel]);
   const options = useMemo(() => ({
+    almacen: [...new Set([...rows, ...stockRows].map(warehouseDisplayName))].sort((a, b) => a.localeCompare(b, 'es')),
     region: [...new Set(optionRows.map(regionDisplayName).filter(Boolean))].sort(),
     departamento: [...new Set(optionRows.map((row) => row.departamento).filter(Boolean))].sort(),
     provincia: [...new Set(optionRows.map(cityDisplayName).filter(Boolean))].sort(),
@@ -695,11 +696,12 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
           </div>
         </div>
         <div className="mt-5 border-t border-border/50 pt-4">
-          <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-xs font-bold text-foreground"><span className="flex h-6 w-6 items-center justify-center rounded-lg bg-secondary text-primary"><Filter className="h-3.5 w-3.5" /></span>Segmentación comercial</div><span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">8 dimensiones</span></div>
+          <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-xs font-bold text-foreground"><span className="flex h-6 w-6 items-center justify-center rounded-lg bg-secondary text-primary"><Filter className="h-3.5 w-3.5" /></span>Segmentación comercial</div><span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">9 dimensiones</span></div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SelectFilter label="Región" value={filters.region} options={options.region} onChange={(value) => updateFilter('region', value)} />
             <SelectFilter label="Departamento" value={filters.departamento} options={options.departamento} onChange={(value) => updateFilter('departamento', value)} />
             <SelectFilter label="Ciudad" value={filters.provincia} options={options.provincia} onChange={(value) => updateFilter('provincia', value)} />
+            <SelectFilter label="Almacén" value={filters.almacen} options={options.almacen} onChange={(value) => updateFilter('almacen', value)} />
             <SelectFilter label="Mercado" value={filters.mercado} options={options.mercado} onChange={(value) => updateFilter('mercado', value)} />
             <SelectFilter label="Promotor" value={filters.promotor} options={options.promotor} onChange={(value) => updateFilter('promotor', value)} />
             <SelectFilter label="Tipo" value={filters.tipo} options={options.tipo} onChange={(value) => updateFilter('tipo', value)} />

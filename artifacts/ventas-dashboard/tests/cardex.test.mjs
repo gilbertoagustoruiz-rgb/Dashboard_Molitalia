@@ -145,6 +145,13 @@ test('warehouse filter combines with the market stored in each sale', () => {
   assert.equal(filterRows(rows, { ...emptyFilters, almacen: 'TRUJILLO' }).length, 2);
   assert.equal(filterRows(rows, { ...emptyFilters, almacen: 'TRUJILLO', mercado: 'LA HERMELINDA' }).length, 1);
 });
+test('warehouse filter falls back to warehouse ID when its name is missing', () => {
+  const sales = [sale({ almacen: '', almacenId: 'W1' }), sale({ almacen: 'TRUJILLO', almacenId: 'W2' })];
+  const stocks = [sale({ almacen: '', almacenId: 'W1' }), sale({ almacen: 'TRUJILLO', almacenId: 'W2' })];
+  const filter = { ...emptyFilters, almacen: 'W1' };
+  assert.equal(filterRows(sales, filter).length, 1);
+  assert.equal(filterWarehouseStockRows(stocks, sales, filter).length, 1);
+});
 test('market and promoter scope warehouses without allocating their balances to sales', () => {
   const stocks = [sale({ almacenId: 'W1', almacen: 'TRUJILLO', mercadosAlmacen: ['LA HERMELINDA', 'PALERMO'], saldoAlmacen: 109 }), sale({ almacenId: 'W2', almacen: 'FIORI', mercadosAlmacen: ['FIORI'], saldoAlmacen: 950 })];
   const sales = [sale({ almacenId: 'W1', promotor: 'A' }), sale({ almacenId: 'W2', promotor: 'B' })];

@@ -83,6 +83,10 @@ export function cityDisplayName(row: Pick<SalesRow, 'provincia' | 'categoriaClie
   return categoryAwareLimaLabel(row.provincia, row.categoriaCliente);
 }
 
+export function warehouseDisplayName(row: Pick<SalesRow, 'almacen' | 'almacenId'>) {
+  return row.almacen?.trim() || row.almacenId?.trim() || 'Sin almacén';
+}
+
 export type FilterState = {
   almacen: string;
   from: string;
@@ -853,7 +857,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
 
 export function filterWarehouseStockRows(stockRows: SalesRow[], salesRows: SalesRow[], filters: FilterState) {
   const promoterWarehouses = new Set(salesRows.filter((row) => row.promotor === filters.promotor).map((row) => row.almacenId));
-  return stockRows.filter((row) => (!filters.almacen || row.almacen === filters.almacen)
+  return stockRows.filter((row) => (!filters.almacen || warehouseDisplayName(row) === filters.almacen)
     && (!filters.mercado || row.mercadosAlmacen?.includes(filters.mercado))
     && (!filters.promotor || promoterWarehouses.has(row.almacenId)));
 }
@@ -862,7 +866,7 @@ export function filterRows(rows: SalesRow[], filters: FilterState) {
   return rows.filter((row) => {
     if (filters.from && row.fecha < filters.from) return false;
     if (filters.to && row.fecha > filters.to) return false;
-    return (!filters.almacen || (row.almacen || 'Sin almacén') === filters.almacen)
+    return (!filters.almacen || warehouseDisplayName(row) === filters.almacen)
       && (!filters.region || regionDisplayName(row) === filters.region)
       && (!filters.departamento || row.departamento === filters.departamento)
       && (!filters.provincia || cityDisplayName(row) === filters.provincia)
