@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
 import { canjeProductUsage } from '../live-data.mjs';
-import { deriveDashboard, tastingStockUsed, parseWorkbook } from '../src/lib/sales.ts';
+import { deriveDashboard, tastingStockUsed, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
+import { buildWarehouseStockRows } from '../warehouse-data.mjs';
 
 const sale = (overrides = {}) => ({
   codigoVenta: 'test', fecha: '2026-10-02', promotor: 'Test', rolPromotor: '',
@@ -57,4 +58,42 @@ test('historical Excel without client category is kept unattributed', () => {
   delete record.categoriaCliente;
   const [row] = parseWorkbook(workbookBuffer(record));
   assert.equal(row.categoriaCliente, 'Sin categoría');
+});
+test('warehouse balances are authoritative: corrections and sales are not deducted again', () => {
+  const rows = buildWarehouseStockRows([
+    { id: 'W1', name: 'Trujillo', stock: { AVENA: 500 }, data: { stock: { AVENA: 109, PANETON_900G: 10, PANETON_85G: 18 } } },
+  ], [
+    { warehouse_id: 'W1', kind: 'REGULARIZACION_CANJE', item_id: 'AVENA', quantity: -111 },
+    { warehouse_id: 'W1', kind: 'REGULARIZACION_DEGUSTACION', item_id: 'PANETON_900G', quantity: -8 },
+    { warehouse_id: 'W1', kind: 'CORRECCION_IMPORTACION', data: { stock: { AVENA: 220 } } },
+  ], [
+    { id: 'M1', name: 'La Hermelinda', data: { warehouseId: 'W1' } },
+    { id: 'M2', name: 'Palermo', data: { warehouseId: 'W1' } },
+  ], new Map([['M1', { contacts: 160 }], ['M2', { contacts: 80 }]]));
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].saldoAlmacen, 109);
+  assert.equal(rows[0].consumoCanjeAlmacen, 111);
+  assert.deepEqual(rows[0].mercadosAlmacen, ['La Hermelinda', 'Palermo']);
+  assert.equal(rows[1].saldoAlmacen, 10);
+  assert.equal(rows[1].stockDegustacionUtilizada, 8);
+  assert.equal(rows[1].degustacionUtilizada, 240);
+  assert.equal(rows[2].stockDegustacionUtilizada, 0);
+  assert.equal(rows[2].degustacionUtilizada, 0);
+  assert.equal(rows[0].stockDegustacionEntregado, undefined);
+});
+test('warehouses without sales remain visible, and zero balance is not replaced', () => {
+  const rows = buildWarehouseStockRows([{ id: 'W2', name: 'Huaraz', stock: { AVENA: 0 } }], [], []);
+  assert.equal(rows[0].saldoAlmacen, 0);
+  assert.equal(rows[0].almacen, 'Huaraz');
+});
+test('warehouse filter combines with the market stored in each sale', () => {
+  const rows = [sale({ almacen: 'TRUJILLO', mercado: 'LA HERMELINDA' }), sale({ almacen: 'TRUJILLO', mercado: 'PALERMO' }), sale({ almacen: 'FIORI', mercado: 'FIORI' })];
+  assert.equal(filterRows(rows, { ...emptyFilters, almacen: 'TRUJILLO' }).length, 2);
+  assert.equal(filterRows(rows, { ...emptyFilters, almacen: 'TRUJILLO', mercado: 'LA HERMELINDA' }).length, 1);
+});
+test('market and promoter scope warehouses without allocating their balances to sales', () => {
+  const stocks = [sale({ almacenId: 'W1', almacen: 'TRUJILLO', mercadosAlmacen: ['LA HERMELINDA', 'PALERMO'], saldoAlmacen: 109 }), sale({ almacenId: 'W2', almacen: 'FIORI', mercadosAlmacen: ['FIORI'], saldoAlmacen: 950 })];
+  const sales = [sale({ almacenId: 'W1', promotor: 'A' }), sale({ almacenId: 'W2', promotor: 'B' })];
+  assert.equal(filterWarehouseStockRows(stocks, sales, { ...emptyFilters, mercado: 'LA HERMELINDA' })[0].saldoAlmacen, 109);
+  assert.equal(filterWarehouseStockRows(stocks, sales, { ...emptyFilters, promotor: 'A', from: '2099-01-01' })[0].saldoAlmacen, 109);
 });

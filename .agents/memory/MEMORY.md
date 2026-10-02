@@ -1,4 +1,4 @@
-- [Ventas e inventario en vivo](live-sales-inventory-boundary.md) — separa inventario y ventas; panetón parte de 50 por promotor y descuenta movimientos físicos.
+- [Ventas e inventario en vivo](live-sales-inventory-boundary.md) — saldo central por almacén; mercado de la venta define trazabilidad; no sumar stock personal.
 - [Entrega de fotos firmadas](signed-photo-delivery.md) — las fotos remotas deben pasar por una ruta interna del dashboard para cargarse en el navegador.
 - [Prioridad de fuente de ventas](sales-source-identity.md) — con conexión disponible, el aplicativo es la única fuente; Excel queda como respaldo.
 - [Desglose de marcas en ventas](sales-brand-mix.md) — PostgreSQL guarda las unidades por marca en `data.mix`; el adaptador debe normalizarlas al formato del dashboard.

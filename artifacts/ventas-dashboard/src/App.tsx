@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { CONTACTS_PER_PANETON, tastingStockUsed, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { CONTACTS_PER_PANETON, tastingStockUsed, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -12,6 +12,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import NotFound from '@/pages/not-found';
 import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import belowTradeLogo from '@assets/image_1789345811585.png';
+import { WarehouseCardex, WarehouseSalesHierarchy } from '@/components/warehouse-cardex';
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -71,12 +72,13 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
     { key: 'cliente', width: 28 },
     { key: 'comentario', width: 50 },
     { key: 'promotor', width: 24 },
+    { key: 'almacen', width: 24 },
   ];
 
   worksheet.mergeCells('A1:C2');
-  worksheet.mergeCells('D1:N2');
-  worksheet.mergeCells('A3:N3');
-  worksheet.mergeCells('A4:N4');
+  worksheet.mergeCells('D1:O2');
+  worksheet.mergeCells('A3:O3');
+  worksheet.mergeCells('A4:O4');
   worksheet.getRow(1).height = 25;
   worksheet.getRow(2).height = 25;
   worksheet.getRow(3).height = 20;
@@ -96,7 +98,7 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
   worksheet.addImage(logoId, { tl: { col: 0.12, row: 0.12 }, ext: { width: 170, height: 48 } });
 
   const headerRow = worksheet.getRow(5);
-  headerRow.values = ['Fecha', 'Semana', 'N.º de canjes', 'Canjes entregados', 'Canjes realizados', 'Stock canjes restante', 'URL foto boleta', 'URL foto canje', 'Región', 'Ciudad', 'Mercado', 'Cliente', 'Comentario de\nventa', 'Promotor'];
+  headerRow.values = ['Fecha', 'Semana', 'N.º de canjes', 'Unidades entregadas', 'Canjes realizados', 'Referencia de saldo', 'URL foto boleta', 'URL foto canje', 'Región', 'Ciudad', 'Mercado', 'Cliente', 'Comentario de\nventa', 'Promotor', 'Almacén'];
   headerRow.height = 30;
   headerRow.eachCell((cell) => {
     cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -113,9 +115,9 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
       fecha: item.fecha,
       semana: item.semana,
       numeroCanjes: item.detalleVenta.numeroCanjes,
-      canjesEntregados: item.detalleVenta.canjesEntregados,
+      canjesEntregados: item.detalleVenta.almacen ? item.detalleVenta.unidadesCanjeEntregadas ?? 0 : item.detalleVenta.canjesEntregados,
       canjesRealizados: item.detalleVenta.canjesRealizados,
-      stockCanjesRestante: item.detalleVenta.stockCanjesRestante,
+      stockCanjesRestante: item.detalleVenta.almacen ? 'Saldo central en CARDEX' : item.detalleVenta.stockCanjesRestante,
       fotoBoleta: boletaUrl ? { text: resolvePhotoUrl(boletaUrl), hyperlink: resolvePhotoUrl(boletaUrl) } : 'Sin foto',
       fotoCanje: canjeUrl ? { text: resolvePhotoUrl(canjeUrl), hyperlink: resolvePhotoUrl(canjeUrl) } : 'Sin foto',
       region: item.region,
@@ -124,6 +126,7 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
       cliente: item.cliente,
       comentario: item.comentario,
       promotor: item.promotor,
+      almacen: item.detalleVenta.almacen || 'Sin almacén',
     });
     row.height = Math.min(90, Math.max(30, Math.ceil(item.comentario.length / 50) * 15));
     row.eachCell((cell, columnNumber) => {
@@ -270,6 +273,8 @@ function salesExportRows(rows: SalesRow[]): ExportRow[] {
     Cliente: row.cliente,
     'Categoría del cliente': row.categoriaCliente,
     Mercado: row.mercado,
+    Almacén: row.almacen || 'Sin almacén',
+    'Código almacén': row.almacenId || '',
     Región: regionDisplayName(row),
     Departamento: row.departamento,
     Provincia: cityDisplayName(row),
@@ -284,17 +289,17 @@ function salesExportRows(rows: SalesRow[]): ExportRow[] {
     Bonificación: row.bonificacion,
     'Número de canjes': row.numeroCanjes,
     Comentario: row.comentario,
-    'Stock degustación entregado': row.stockDegustacionEntregado,
-    'Contacto': row.degustacionUtilizada,
-    'Stock degustación restante': row.stockDegustacionRestante,
-    'Canjes entregados': row.canjesEntregados,
+    'Stock degustación entregado': row.almacen ? '' : row.stockDegustacionEntregado,
+    'Contacto': row.almacen ? '' : row.degustacionUtilizada,
+    'Stock degustación restante': row.almacen ? '' : row.stockDegustacionRestante,
+    'Canjes entregados': row.almacen ? '' : row.canjesEntregados,
     'Canjes realizados': row.canjesRealizados,
     'Unidades de productos entregadas en canje': row.unidadesCanjeEntregadas ?? '',
     'Detalle de productos entregados en canje': row.detalleCanjesRealizados ?? '',
     'Unidades degustación descontadas del stock': row.stockDegustacionUtilizada ?? '',
     'Faltante de stock de canjes': row.faltanteCanjes ?? '',
-    'Stock canjes restante': row.stockCanjesRestante,
-    'Detalle stock canjes restante': row.detalleStockCanjesRestante,
+    'Stock canjes restante': row.almacen ? '' : row.stockCanjesRestante,
+    'Detalle stock canjes restante': row.almacen ? 'Consultar saldo central en CARDEX' : row.detalleStockCanjesRestante,
     Estado: row.estado,
     'URL foto boleta': row.fotoBoleta ?? '',
     'URL foto canje': row.fotoCanje ?? '',
@@ -396,6 +401,7 @@ function EmptyFiltered({ onClear }: { onClear: () => void }) {
 function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }) {
   const [rows, setRows] = useState<SalesRow[]>([]);
   const [stockRows, setStockRows] = useState<SalesRow[]>([]);
+  const [warehouseModel, setWarehouseModel] = useState(false);
   const [fileName, setFileName] = useState('ventas-base.xlsx');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -415,6 +421,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       if (!parsed.length) throw new Error('La hoja no contiene unidades vendidas después de sus encabezados.');
       setRows(parsed.filter((row) => !isExcludedPromoterRow(row)));
       setStockRows([]);
+      setWarehouseModel(false);
       setFileName(name);
       setFilters(emptyFilters);
       setActiveView('resumen');
@@ -439,6 +446,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
         if (!cancelled && initialLoadVersion === loadVersion.current) {
           setRows(parsed.filter((row) => !isExcludedPromoterRow(row)));
           setStockRows([]);
+          setWarehouseModel(false);
           setFileName('ventas-base.xlsx');
           setFilters(emptyFilters);
           setActiveView('resumen');
@@ -457,12 +465,13 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       try {
         const response = await fetch(dashboardDataApi, { cache: 'no-store' });
         if (!response.ok) throw new Error('La base conectada no está disponible.');
-        const payload = await response.json() as { rows?: SalesRow[]; stockRows?: SalesRow[]; source?: string };
+        const payload = await response.json() as { rows?: SalesRow[]; stockRows?: SalesRow[]; source?: string; stockModel?: string };
         if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows)) throw new Error('La base conectada devolvió un formato inválido.');
         if (cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return true;
         setError('');
         setRows(payload.rows.filter((row) => !isExcludedPromoterRow(row)));
         setStockRows(payload.stockRows.filter((row) => !isExcludedPromoterRow(row)));
+        setWarehouseModel(payload.stockModel === 'warehouse');
         setFileName(payload.source || 'Below Trade Panetones');
         if (initial) {
           setFilters(emptyFilters);
@@ -485,11 +494,12 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       };
       eventSource.onmessage = (event) => {
         try {
-          const payload = JSON.parse(event.data) as { rows?: SalesRow[]; stockRows?: SalesRow[]; source?: string };
+          const payload = JSON.parse(event.data) as { rows?: SalesRow[]; stockRows?: SalesRow[]; source?: string; stockModel?: string };
           if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows) || cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return;
           setError('');
           setRows(payload.rows.filter((row) => !isExcludedPromoterRow(row)));
           setStockRows(payload.stockRows.filter((row) => !isExcludedPromoterRow(row)));
+          setWarehouseModel(payload.stockModel === 'warehouse');
           setFileName(payload.source || 'Below Trade Panetones · SSE en vivo');
         } catch {
           // The regular refresh remains available if an event is malformed.
@@ -520,7 +530,9 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   }, []);
 
   const filteredRows = useMemo(() => filterRows(rows, filters), [rows, filters]);
-  const filteredStockRows = useMemo(() => filterRows(stockRows, {
+  const filteredStockRows = useMemo(() => warehouseModel
+    ? filterWarehouseStockRows(stockRows, rows, filters)
+    : filterRows(stockRows, {
     ...filters,
     from: '',
     to: '',
@@ -528,12 +540,13 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
     mecanica: '',
     marca: '',
     producto: '',
-  }), [stockRows, filters]);
-  const stockSourceRows = useMemo(() => stockRows.length ? filteredStockRows : deriveStockSnapshots(filteredRows), [stockRows.length, filteredRows, filteredStockRows]);
+  }), [stockRows, rows, filters, warehouseModel]);
+  const stockSourceRows = useMemo(() => warehouseModel || stockRows.length ? filteredStockRows : deriveStockSnapshots(filteredRows), [warehouseModel, stockRows.length, filteredRows, filteredStockRows]);
   const dashboard = useMemo(() => deriveDashboard(filteredRows, stockSourceRows), [filteredRows, stockSourceRows]);
   const totalUnits = useMemo(() => rows.reduce((total, row) => total + row.unidadesTotales, 0), [rows]);
-  const optionRows = useMemo(() => stockRows.length ? [...rows, ...stockRows] : rows, [rows, stockRows]);
+  const optionRows = useMemo(() => warehouseModel ? rows : stockRows.length ? [...rows, ...stockRows] : rows, [rows, stockRows, warehouseModel]);
   const options = useMemo(() => ({
+    almacen: [...new Set([...rows, ...stockRows].map((row) => row.almacen || 'Sin almacén'))].sort(),
     region: [...new Set(optionRows.map(regionDisplayName).filter(Boolean))].sort(),
     departamento: [...new Set(optionRows.map((row) => row.departamento).filter(Boolean))].sort(),
     provincia: [...new Set(optionRows.map(cityDisplayName).filter(Boolean))].sort(),
@@ -545,7 +558,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       return (product.includes('|') ? product.split('|') : [product.split('·')[0] || product]).map((brand) => brand.trim()).filter(Boolean);
     }))].sort(),
     producto: [...new Set(optionRows.map((row) => row.producto).filter(Boolean))].sort(),
-  }), [optionRows]);
+  }), [optionRows, rows, stockRows]);
   const dateBounds = useMemo(() => {
     const dates = rows.map((row) => row.fecha).filter(Boolean).sort();
     return { min: dates[0] ?? '', max: dates[dates.length - 1] ?? '' };
@@ -576,6 +589,10 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   };
   const hasDashboardData = rows.length > 0 || stockRows.length > 0;
   const hasFilteredViewData = filteredRows.length > 0 || ((activeView === 'resumen' || activeView === 'kardex') && stockSourceRows.length > 0);
+  const warehouseHierarchy = <WarehouseSalesHierarchy rows={filteredRows}
+    onSelectWarehouse={(_id, name) => setFilters((current) => ({ ...current, almacen: name, mercado: '', promotor: '' }))}
+    onSelectMarket={(market, warehouseId) => setFilters((current) => ({ ...current, almacen: rows.find((row) => (row.almacenId || row.almacen) === warehouseId)?.almacen || 'Sin almacén', mercado: market, promotor: '' }))}
+    renderExport={(id, name, data) => <ElementExportActions targetId={id} fileName={name} rows={data} />} />;
 
   return (
     <div className="dashboard-shell min-h-[100dvh] text-foreground">
@@ -614,6 +631,10 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
           {error && <div className="mb-5 flex items-start gap-3 rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-2.5 text-sm text-destructive"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /><div className="flex-1"><p className="font-bold">No pudimos actualizar la base</p><p className="mt-0.5 text-xs text-destructive/80">{error}</p></div><button aria-label="Cerrar error" onClick={() => setError('')}><X className="h-4 w-4" /></button></div>}
            {loading ? <LoadingState /> : !hasDashboardData ? <NoDataState canManageData={isAdmin} onLoad={() => fileInputRef.current?.click()} /> : (
             <>
+              {warehouseModel && <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+                <div><p className="text-xs font-bold text-primary">Almacén → Mercado de la venta → Promotor → Canje</p><p className="mt-1 text-[11px] text-muted-foreground">Saldo central del aplicativo; las ventas no se descuentan nuevamente.</p></div>
+                <SelectFilter label="Almacén" value={filters.almacen} options={options.almacen} onChange={(name) => setFilters((current) => ({ ...current, almacen: name, mercado: '', promotor: '' }))} />
+              </div>}
               {activeView === 'resumen' ? <section id="resumen" className="report-sheet">
                 <SheetWatermark />
                 <div className="flex flex-col gap-4">
@@ -622,7 +643,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                   </div>
                    <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} isOpen={filterPanelOpen} onToggle={() => setFilterPanelOpen((current) => !current)} />
                 </div>
-                 <ExecutiveSummaryTabs dashboard={dashboard} applyChartFilter={applyChartFilter} />
+                   <ExecutiveSummaryTabs dashboard={dashboard} applyChartFilter={applyChartFilter} />
               </section> : <section className="report-sheet">
                 <SheetWatermark />
                 <div className="flex flex-col gap-4">
@@ -632,10 +653,14 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                    <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} isOpen={filterPanelOpen} onToggle={() => setFilterPanelOpen((current) => !current)} />
                 </div>
               </section>}
+              {warehouseModel && ['resumen', 'mercado'].includes(activeView) && warehouseHierarchy}
                {!hasFilteredViewData ? <div className="mt-4"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
                  ? <MarketDetailView dashboard={dashboard} onSelect={(name) => applyChartFilter('mercado', name)} applyChartFilter={applyChartFilter} />
                 : activeView === 'kardex'
-                    ? <KardexView data={dashboard.kardex} degustacionKardex={dashboard.degustacionKardex} rows={stockSourceRows} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
+                    ? warehouseModel ? <><WarehouseCardex stockRows={stockSourceRows} salesRows={filteredRows}
+                        onWarehouseSelect={(_id, name) => setFilters((current) => current.almacen === name ? current : ({ ...current, almacen: name, mercado: '', promotor: '' }))}
+                        renderExport={(id, name, data) => <ElementExportActions targetId={id} fileName={name} rows={data} />} />{warehouseHierarchy}</>
+                      : <KardexView data={dashboard.kardex} degustacionKardex={dashboard.degustacionKardex} rows={stockSourceRows} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
                   : activeView === 'tendencias'
                      ? <TrendsView rows={filteredRows} onSelectPeriod={applyDateRangeFilter} />
                     : activeView === 'promotoria'
@@ -652,7 +677,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
 function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, hasFilters, visibleUnits, totalUnits, isOpen, onToggle }: { filters: FilterState; options: Record<string, string[]>; dateBounds: { min: string; max: string }; updateFilter: (key: keyof FilterState, value: string) => void; clearFilters: () => void; hasFilters: boolean; visibleUnits: number; totalUnits: number; isOpen: boolean; onToggle: () => void }) {
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
   const activeFilters = Object.entries(filters).filter(([, value]) => value);
-  const filterLabels: Record<keyof FilterState, string> = { from: 'Desde', to: 'Hasta', region: 'Región', departamento: 'Departamento', provincia: 'Ciudad', mercado: 'Mercado', promotor: 'Promotor', tipo: 'Tipo', mecanica: 'Mecánica', marca: 'Marca', producto: 'Presentación' };
+  const filterLabels: Record<keyof FilterState, string> = { almacen: 'Almacén', from: 'Desde', to: 'Hasta', region: 'Región', departamento: 'Departamento', provincia: 'Ciudad', mercado: 'Mercado', promotor: 'Promotor', tipo: 'Tipo', mecanica: 'Mecánica', marca: 'Marca', producto: 'Presentación' };
   return (
     <div className={`no-print overflow-hidden rounded-xl border border-border/60 bg-card/95 p-3 shadow-sm transition-all duration-300 sm:p-4 ${isOpen ? 'shadow-lg ring-1 ring-primary/15' : 'hover:shadow-md'} xl:fixed xl:right-0 xl:z-30 xl:flex xl:flex-col xl:border-border xl:bg-card xl:shadow-[-8px_0_24px_rgba(32,55,72,0.06)] ${isOpen ? 'xl:bottom-0 xl:top-[82px] xl:w-[310px] xl:rounded-none xl:border-y-0 xl:border-r-0 xl:border-l xl:p-5' : 'xl:top-[145px] xl:w-[58px] xl:rounded-l-2xl xl:rounded-r-none xl:p-2'}`}>
       <div className="flex items-center justify-between gap-3">
@@ -686,6 +711,7 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
         <div className="mt-5 border-t border-border/50 pt-4">
           <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-xs font-bold text-foreground"><span className="flex h-6 w-6 items-center justify-center rounded-lg bg-secondary text-primary"><Filter className="h-3.5 w-3.5" /></span>Segmentación comercial</div><span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">8 dimensiones</span></div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <SelectFilter label="Almacén" value={filters.almacen} options={options.almacen} onChange={(value) => updateFilter('almacen', value)} />
             <SelectFilter label="Región" value={filters.region} options={options.region} onChange={(value) => updateFilter('region', value)} />
             <SelectFilter label="Departamento" value={filters.departamento} options={options.departamento} onChange={(value) => updateFilter('departamento', value)} />
             <SelectFilter label="Ciudad" value={filters.provincia} options={options.provincia} onChange={(value) => updateFilter('provincia', value)} />
@@ -720,7 +746,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
     const grouped = new Map<string, number>();
     const assignedTastingRows = dashboard.stockRows.filter((row) => row.tipo === 'ASIGNACION_DEGUSTACION');
     const sourceRows = metric === 'expectedContacts'
-      ? (assignedTastingRows.length ? assignedTastingRows : dashboard.stockRows.filter((row) => row.tipo === 'INVENTARIO_DEGUSTACION'))
+      ? (assignedTastingRows.length ? assignedTastingRows : dashboard.stockRows.filter((row) => ['INVENTARIO_DEGUSTACION', 'ALMACEN_DEGUSTACION'].includes(row.tipo)))
       : (dashboard.rows.length ? dashboard.rows : dashboard.stockRows);
     sourceRows.forEach((row) => {
       const name = key === 'region' ? regionDisplayName(row) : cityDisplayName(row);
@@ -742,7 +768,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
         <CompactMetricCard label="Kilos vendidos" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
         <CompactMetricCard label="Transacciones" value={formatNumber(dashboard.metrics.registros)} />
         <CompactMetricCard label="Canjes registrados" value={formatNumber(dashboard.metrics.canjes)} accent="bg-chart-3/10 text-chart-3" />
-         <CompactMetricCard label="Contactos" value={formatNumber(expectedLeads)} accent="bg-chart-2/10 text-chart-2" />
+         <CompactMetricCard label="Contactos esperados" value={formatNumber(expectedLeads)} accent="bg-chart-2/10 text-chart-2" />
        </div>
       </div>
     </div>
@@ -1087,13 +1113,15 @@ function TrendSelect({ label, value, options, allLabel, onChange }: { label: str
 
 function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
-  const detailFields = (sale: SalesRow, weekLabel: string): [string, string][] => [
+  const detailFields = (sale: SalesRow, weekLabel: string): [string, string][] => {
+    const fields: [string, string][] = [
     ['Código de venta', sale.codigoVenta],
     ['Fecha', sale.fecha],
     ['Semana', weekLabel],
     ['Cliente', sale.cliente],
     ['Categoría de cliente', sale.categoriaCliente],
     ['Mercado', sale.mercado],
+    ['Almacén', sale.almacen || 'Sin almacén'],
     ['Región', regionDisplayName(sale)],
     ['Departamento', sale.departamento],
     ['Ciudad', cityDisplayName(sale)],
@@ -1122,7 +1150,9 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
     ['Stock de degustación restante', formatNumber(sale.stockDegustacionRestante)],
     ['Estado', sale.estado],
     ['Comentario de venta', sale.comentario],
-  ];
+    ];
+    return fields.filter(([label]) => !sale.almacen || !/^(Stock|Detalle del stock|Canjes entregados|Degustación utilizada)/.test(label));
+  };
   const displayValue = (value: string) => value?.trim() || '—';
 
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="tendencias-comparativo">
@@ -1144,9 +1174,9 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
                 <td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td>
                 <td className="whitespace-nowrap px-4 py-2.5 text-[10px] font-data">
                   <div>Registrados: <span className="font-semibold">{formatNumber(sale.numeroCanjes)}</span></div>
-                  <div>Entregados: <span className="font-semibold">{formatNumber(sale.canjesEntregados)}</span></div>
+                  <div>Entregados: <span className="font-semibold">{formatNumber(sale.almacen ? sale.unidadesCanjeEntregadas ?? 0 : sale.canjesEntregados)}</span></div>
                   <div>Realizados: <span className="font-semibold text-primary">{formatNumber(sale.canjesRealizados)}</span></div>
-                  <div>Saldo: <span className="font-semibold">{formatNumber(sale.stockCanjesRestante)}</span></div>
+                  <div>Saldo: <span className="font-semibold">{sale.almacen ? 'Central en CARDEX' : formatNumber(sale.stockCanjesRestante)}</span></div>
                 </td>
                 <td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td>
                 <td className="px-4 py-2.5">{item.region}</td>
@@ -1586,7 +1616,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
         <CompactMetricCard label="Kilos vendidos" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
         <CompactMetricCard label="Transacciones" value={formatNumber(dashboard.metrics.registros)} />
         <CompactMetricCard label="Canjes registrados" value={formatNumber(dashboard.metrics.canjes)} accent="bg-chart-3/10 text-chart-3" />
-        <CompactMetricCard label="Contactos" value={formatNumber(expectedLeads)} accent="bg-chart-2/10 text-chart-2" />
+        <CompactMetricCard label="Contactos esperados" value={formatNumber(expectedLeads)} accent="bg-chart-2/10 text-chart-2" />
       </div>
     </div>
     <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">

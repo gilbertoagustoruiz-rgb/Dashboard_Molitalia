@@ -10,6 +10,12 @@ export type SalesRow = {
   cliente: string;
   categoriaCliente: string;
   mercado: string;
+  almacen?: string;
+  almacenId?: string;
+  saldoAlmacen?: number;
+  consumoCanjeAlmacen?: number;
+  consumoDegustacionAlmacen?: number;
+  mercadosAlmacen?: string[];
   region: string;
   departamento: string;
   provincia: string;
@@ -62,6 +68,7 @@ export function cityDisplayName(row: Pick<SalesRow, 'provincia' | 'categoriaClie
 }
 
 export type FilterState = {
+  almacen: string;
   from: string;
   to: string;
   region: string;
@@ -76,6 +83,7 @@ export type FilterState = {
 };
 
 export const emptyFilters: FilterState = {
+  almacen: '',
   from: '',
   to: '',
   region: '',
@@ -265,9 +273,16 @@ const headers: Array<keyof SalesRow> = [
   'stockDegustacionRestante', 'canjesEntregados', 'canjesRealizados',
   'stockCanjesRestante', 'detalleStockCanjesRestante', 'estado',
   'unidadesCanjeEntregadas', 'detalleCanjesRealizados', 'faltanteCanjes', 'fotoBoleta', 'fotoCanje',
+  'almacen', 'almacenId', 'saldoAlmacen', 'consumoCanjeAlmacen', 'consumoDegustacionAlmacen',
 ];
 
 const headerAliases: Record<keyof SalesRow, string[]> = {
+  almacen: ['almacén', 'almacen'],
+  almacenId: ['codigo almacen', 'código almacén'],
+  saldoAlmacen: ['saldo actual de almacen'],
+  consumoCanjeAlmacen: ['consumo de canje registrado en almacen'],
+  consumoDegustacionAlmacen: ['consumo de degustacion registrado en almacen'],
+  mercadosAlmacen: [],
   codigoVenta: ['codigo venta', 'código venta', 'codigoventa'],
   fecha: ['fecha'],
   promotor: ['promotor'],
@@ -364,7 +379,7 @@ export function parseWorkbook(data: ArrayBuffer): SalesRow[] {
   const tastingHeaderIndex = headers.indexOf('degustacionUtilizada');
   const sourceTastingHeader = sourceHeaders[indexes[tastingHeaderIndex]] ?? '';
   const sourceAlreadyContainsLeads = /^(leads?|contactos?|contactabilidad)/.test(sourceTastingHeader);
-  const optionalHeaders = new Set<keyof SalesRow>(['categoriaCliente', 'stockDegustacionUtilizada', 'unidadesCanjeEntregadas', 'detalleCanjesRealizados', 'faltanteCanjes', 'fotoBoleta', 'fotoCanje']);
+  const optionalHeaders = new Set<keyof SalesRow>(['categoriaCliente', 'stockDegustacionUtilizada', 'unidadesCanjeEntregadas', 'detalleCanjesRealizados', 'faltanteCanjes', 'fotoBoleta', 'fotoCanje', 'almacen', 'almacenId', 'saldoAlmacen', 'consumoCanjeAlmacen', 'consumoDegustacionAlmacen']);
   const missing = headers.filter((header, index) => !optionalHeaders.has(header) && indexes[index] < 0);
   if (missing.length > 0) throw new Error(`Columnas incompatibles. Faltan: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? ' y algunas más' : ''}.`);
   const numeric = new Set<keyof SalesRow>([
@@ -372,6 +387,7 @@ export function parseWorkbook(data: ArrayBuffer): SalesRow[] {
     'stockDegustacionEntregado', 'stockDegustacionUtilizada', 'degustacionUtilizada', 'stockDegustacionRestante', 'canjesEntregados',
     'canjesRealizados', 'stockCanjesRestante',
     'unidadesCanjeEntregadas', 'faltanteCanjes',
+    'saldoAlmacen', 'consumoCanjeAlmacen', 'consumoDegustacionAlmacen',
   ]);
   return matrix.slice(1).map((line) => {
     const record = { categoriaCliente: 'Sin categoría' } as SalesRow;
@@ -616,7 +632,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
   const assignedTastingRows = stockRows.filter((row) => row.tipo === 'ASIGNACION_DEGUSTACION');
   const marketTastingRows = stockRows.filter((row) => row.tipo === 'INVENTARIO_DEGUSTACION');
   const tastingStockRows = assignedTastingRows.length
-    ? assignedTastingRows
+      ? assignedTastingRows
     : marketTastingRows.length ? marketTastingRows : stockRows;
   const degustacionKardex: KardexRow[] = [{
     name: 'Panetón Todino',
@@ -814,11 +830,19 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
   };
 }
 
+export function filterWarehouseStockRows(stockRows: SalesRow[], salesRows: SalesRow[], filters: FilterState) {
+  const promoterWarehouses = new Set(salesRows.filter((row) => row.promotor === filters.promotor).map((row) => row.almacenId));
+  return stockRows.filter((row) => (!filters.almacen || row.almacen === filters.almacen)
+    && (!filters.mercado || row.mercadosAlmacen?.includes(filters.mercado))
+    && (!filters.promotor || promoterWarehouses.has(row.almacenId)));
+}
+
 export function filterRows(rows: SalesRow[], filters: FilterState) {
   return rows.filter((row) => {
     if (filters.from && row.fecha < filters.from) return false;
     if (filters.to && row.fecha > filters.to) return false;
-    return (!filters.region || regionDisplayName(row) === filters.region)
+    return (!filters.almacen || (row.almacen || 'Sin almacén') === filters.almacen)
+      && (!filters.region || regionDisplayName(row) === filters.region)
       && (!filters.departamento || row.departamento === filters.departamento)
       && (!filters.provincia || cityDisplayName(row) === filters.provincia)
       && (!filters.mercado || row.mercado === filters.mercado)
