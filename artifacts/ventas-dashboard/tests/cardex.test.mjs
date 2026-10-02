@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
 import { canjeProductUsage } from '../live-data.mjs';
-import { deriveDashboard, tastingStockUsed, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
+import { deriveDashboard, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
 import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
 
 const sale = (overrides = {}) => ({
@@ -76,7 +76,7 @@ test('warehouse balances are authoritative: corrections and sales are not deduct
   assert.deepEqual(rows[0].mercadosAlmacen, ['La Hermelinda', 'Palermo']);
   assert.equal(rows[1].saldoAlmacen, 10);
   assert.equal(rows[1].stockDegustacionUtilizada, 8);
-  assert.equal(rows[1].degustacionUtilizada, 240);
+  assert.equal(rows[1].degustacionUtilizada, 640);
   assert.equal(rows[2].stockDegustacionUtilizada, 0);
   assert.equal(rows[2].degustacionUtilizada, 0);
   assert.equal(rows[0].stockDegustacionEntregado, undefined);
@@ -86,26 +86,59 @@ test('warehouses without sales remain visible, and zero balance is not replaced'
   assert.equal(rows[0].saldoAlmacen, 0);
   assert.equal(rows[0].almacen, 'Huaraz');
 });
-test('market tasting details show closure contacts and usage without allocating warehouse balances', () => {
+test('market tasting details use warehouse movement markets, not closure leads or current assignments', () => {
   const rows = buildMarketTastingRows([
     { id: 'W1', name: 'Trujillo', stock: { PANETON_900G: 100 } },
   ], [
     { id: 'M1', name: 'La Hermelinda', region: 'Norte', province: 'Trujillo', data: { warehouseId: 'W1' } },
     { id: 'M2', name: 'Palermo', region: 'Norte', province: 'Trujillo', warehouseId: 'W1' },
-  ], new Map([
-    ['M1', { units: 2, contacts: 80 }],
-    ['MISSING', { units: 1, contacts: 0 }],
-  ]));
+  ], [
+    { warehouse_id: 'W1', item_id: 'PANETON_900G', kind: 'REGULARIZACION_DEGUSTACION', quantity: -2, data: { marketId: 'M1' } },
+    { warehouse_id: 'W1', item_id: 'PANETON_900G', kind: 'DEGUSTACION', quantity: -1, data: { marketId: 'MISSING' } },
+    { warehouse_id: 'W1', item_id: 'PANETON_900G', kind: 'DEGUSTACION', quantity: -50, status: 'ANULADA', data: { marketId: 'M1' } },
+  ]);
   const hermelinda = rows.find((row) => row.marketId === 'M1');
   const palermo = rows.find((row) => row.marketId === 'M2');
   const missingMarket = rows.find((row) => row.marketId === 'MISSING');
   assert.equal(hermelinda.warehouse, 'Trujillo');
-  assert.equal(hermelinda.contactsRegistered, 80);
+  assert.equal(hermelinda.contactsExpected, 160);
   assert.equal(hermelinda.panetonesUsed, 2);
-  assert.equal(palermo.contactsRegistered, 0);
-  assert.equal(palermo.panetonesUsed, 0);
+  assert.equal(hermelinda.initialStockWarehouse, 103);
+  assert.equal(palermo, undefined); // Only markets with usage are included.
   assert.equal(missingMarket.market, 'Mercado no registrado');
   assert.ok(rows.every((row) => !('stockAssigned' in row)));
+});
+test('all tasting aggregates use 900g x 80 and 85g x 10 from physical warehouse usage', () => {
+  const warehouses = [{ id: 'W1', name: 'Trujillo', stock: { PANETON_900G: 30, PANETON_85G: 18 } }];
+  const markets = [{ id: 'M1', name: 'Palermo', warehouseId: 'W1' }];
+  const moves = [
+    { warehouseId: 'W1', marketId: 'M1', itemId: 'PANETON_900G', kind: 'DEGUSTACION', quantity: -70 },
+    { warehouseId: 'W1', marketId: 'M1', itemId: 'PANETON_85G', kind: 'SALIDA_DEGUSTACION', quantity: -2 },
+  ];
+  const stock = buildWarehouseStockRows(warehouses, moves, markets, new Map(), (row) => sale(row));
+  const detail = buildMarketTastingRows(warehouses, markets, moves);
+  const dashboard = deriveDashboard([], stock);
+  assert.equal(stock.reduce((sum, row) => sum + tastingContactsForRow(row), 0), 5620);
+  assert.equal(stock.find((row) => row.producto === 'PANETON_85G').stockDegustacionUtilizada, 2);
+  assert.equal(detail.reduce((sum, row) => sum + row.contactsExpected, 0), 5620);
+  assert.equal(dashboard.degustacionKardex[0].degustacionUtilizada, 5620);
+  assert.equal(dashboard.degustacionKardex[0].degustacionStockUtilizada, 72);
+  assert.equal(dashboard.stock[0].utilizado, 72);
+  assert.equal(dashboard.kardex.find((row) => row.name === 'PANETON_85G').degustacionUtilizada, 20);
+});
+test('unlinked movements remain unattributed and shared initial stock is not a market allocation', () => {
+  const rows = buildMarketTastingRows([{ id: 'W1', stock: { PANETON_900G: 90 } }], [
+    { id: 'M1', name: 'First market', warehouseId: 'W1' },
+    { id: 'M2', name: 'Second market', warehouseId: 'W1' },
+  ], [
+    { warehouseId: 'W1', marketId: 'M1', itemId: 'PANETON_900G', kind: 'DEGUSTACION', quantity: -2 },
+    { warehouseId: 'W1', marketId: 'M2', itemId: 'PANETON_900G', kind: 'DEGUSTACION', quantity: -3 },
+    { warehouseId: 'W1', itemId: 'PANETON_900G', kind: 'DEGUSTACION', quantity: -5 },
+  ]);
+  assert.equal(rows.length, 3);
+  assert.equal(rows.find((row) => row.marketId === '__sin_mercado__').panetonesUsed, 5);
+  assert.ok(rows.every((row) => row.initialStockWarehouse === 100));
+  assert.equal(rows.reduce((sum, row) => sum + row.panetonesUsed, 0), 10);
 });
 test('warehouse filter combines with the market stored in each sale', () => {
   const rows = [sale({ almacen: 'TRUJILLO', mercado: 'LA HERMELINDA' }), sale({ almacen: 'TRUJILLO', mercado: 'PALERMO' }), sale({ almacen: 'FIORI', mercado: 'FIORI' })];

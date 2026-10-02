@@ -1,4 +1,6 @@
 import * as XLSX from 'xlsx';
+import { contactsPerPaneton, tastingContacts } from '../../tasting-rules.mjs';
+export { TASTING_CONTACTS_FORMULA, contactsPerPaneton } from '../../tasting-rules.mjs';
 
 export const CONTACTS_PER_PANETON = 80;
 
@@ -53,7 +55,10 @@ export type MarketTastingRow = {
   market: string;
   warehouseId: string;
   warehouse: string;
-  contactsRegistered: number;
+  productId: string;
+  product: string;
+  initialStockWarehouse: number | null;
+  contactsExpected: number;
   panetonesUsed: number;
 };
 
@@ -407,7 +412,7 @@ export function parseWorkbook(data: ArrayBuffer): SalesRow[] {
       const value = line[indexes[index]];
       record[header] = (header === 'fecha' ? asDate(value) : numeric.has(header) ? asNumber(value) : String(value ?? '').trim()) as never;
     });
-    if (!sourceAlreadyContainsLeads) record.degustacionUtilizada *= CONTACTS_PER_PANETON;
+    if (!sourceAlreadyContainsLeads) record.degustacionUtilizada *= contactsPerPaneton(record.producto);
     return record;
   }).filter((row) => Object.values(row).some((value) => value !== '' && value !== 0));
 }
@@ -448,11 +453,16 @@ function sum(rows: SalesRow[], key: keyof SalesRow) {
 }
 
 export function tastingStockUsed(row: SalesRow) {
+  if (row.tipo === 'ALMACEN_DEGUSTACION' && typeof row.consumoDegustacionAlmacen === 'number') return row.consumoDegustacionAlmacen;
   if (typeof row.stockDegustacionUtilizada === 'number') return row.stockDegustacionUtilizada;
   if (row.stockDegustacionEntregado || row.stockDegustacionRestante) {
     return Math.max(0, row.stockDegustacionEntregado - row.stockDegustacionRestante);
   }
-  return row.degustacionUtilizada / CONTACTS_PER_PANETON;
+  return row.degustacionUtilizada / contactsPerPaneton(row.producto);
+}
+
+export function tastingContactsForRow(row: SalesRow) {
+  return tastingContacts(tastingStockUsed(row), row.producto);
 }
 
 export function weekStart(value: string) {
@@ -636,7 +646,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
       canjesRestantes: sum(items, 'stockCanjesRestante'),
       degustacionEntregada: sum(items, 'stockDegustacionEntregado'),
       degustacionStockUtilizada: items.reduce((total, row) => total + tastingStockUsed(row), 0),
-      degustacionUtilizada: sum(items, 'degustacionUtilizada'),
+      degustacionUtilizada: items.reduce((total, row) => total + tastingContactsForRow(row), 0),
       degustacionRestante: sum(items, 'stockDegustacionRestante'),
     };
   }).sort((a, b) => b.canjesRealizados + b.degustacionUtilizada - (a.canjesRealizados + a.degustacionUtilizada));
@@ -653,7 +663,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     canjesRestantes: 0,
     degustacionEntregada: sum(tastingStockRows, 'stockDegustacionEntregado'),
     degustacionStockUtilizada: tastingStockRows.reduce((total, row) => total + tastingStockUsed(row), 0),
-    degustacionUtilizada: sum(tastingStockRows, 'degustacionUtilizada'),
+    degustacionUtilizada: tastingStockRows.reduce((total, row) => total + tastingContactsForRow(row), 0),
     degustacionRestante: sum(tastingStockRows, 'stockDegustacionRestante'),
   }];
   const stock = [

@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { CONTACTS_PER_PANETON, tastingStockUsed, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -282,7 +282,7 @@ function salesExportRows(rows: SalesRow[]): ExportRow[] {
     'Número de canjes': row.numeroCanjes,
     Comentario: row.comentario,
     'Stock degustación entregado': row.almacen ? '' : row.stockDegustacionEntregado,
-    'Contacto': row.almacen ? '' : row.degustacionUtilizada,
+    'Contactos estimados': tastingContactsForRow(row),
     'Stock degustación restante': row.almacen ? '' : row.stockDegustacionRestante,
     'Canjes entregados': row.almacen ? '' : row.canjesEntregados,
     'Canjes realizados': row.canjesRealizados,
@@ -723,10 +723,7 @@ function omitMissingLocations<T extends { name: string }>(items: T[]) {
 }
 
 function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
-  const degustacion = dashboard.stock.find((item) => item.name === 'Degustación');
-  const degustacionKardex = dashboard.degustacionKardex[0];
-  const panetonesUsed = degustacionKardex?.degustacionStockUtilizada ?? degustacion?.utilizado ?? 0;
-  const expectedLeads = panetonesUsed * CONTACTS_PER_PANETON;
+  const expectedLeads = dashboard.degustacionKardex.reduce((total, item) => total + item.degustacionUtilizada, 0);
   const locationData = (key: 'region' | 'provincia', metric: 'canjesRealizados' | 'expectedContacts') => {
     const grouped = new Map<string, number>();
     const assignedTastingRows = dashboard.stockRows.filter((row) => row.tipo === 'ASIGNACION_DEGUSTACION');
@@ -737,7 +734,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
       const name = key === 'region' ? regionDisplayName(row) : cityDisplayName(row);
       if (isMissingLocationLabel(name)) return;
       const value = metric === 'expectedContacts'
-        ? Math.max(0, row.stockDegustacionUtilizada ?? row.stockDegustacionEntregado - row.stockDegustacionRestante) * CONTACTS_PER_PANETON
+        ? tastingContactsForRow(row)
         : row.canjesRealizados;
       grouped.set(name, (grouped.get(name) ?? 0) + value);
     });
@@ -765,7 +762,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
        <SummaryPanel title="Canjes por ciudad" subtitle="Canjes entregados por ciudad" data={locationData('provincia', 'canjesRealizados')} metric="unidades" categoryRows={dashboard.rows.length ? dashboard.rows : dashboard.stockRows} categoryKey="provincia" categoryMetric="canjesRealizados" unattributed={!dashboard.rows.length} onSelect={(name) => applyChartFilter('provincia', name)} valueLabel="Canjes" horizontalBars />
       <SummaryPanel title="Ventas por mercado" subtitle="Soles y unidades por mercado" data={dashboard.markets} metric="ingreso" categoryRows={dashboard.rows} categoryKey="mercado" categoryMetric="ingresoTotal" onSelect={(name) => applyChartFilter('mercado', name)} money horizontalBars />
       <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
-      <SummaryPanel title="Contactos por región" subtitle={`Panetones de degustación utilizados × ${CONTACTS_PER_PANETON}`} data={locationData('region', 'expectedContacts')} metric="unidades" categoryRows={[]} categoryKey="region" categoryMetric="canjesRealizados" unattributed onSelect={(name) => applyChartFilter('region', name)} valueLabel="Contactos" />
+      <SummaryPanel title="Contactos por región" subtitle={`Panetones usados: ${TASTING_CONTACTS_FORMULA}`} data={locationData('region', 'expectedContacts')} metric="unidades" categoryRows={[]} categoryKey="region" categoryMetric="canjesRealizados" unattributed onSelect={(name) => applyChartFilter('region', name)} valueLabel="Contactos" />
        <CitySalesMetricPanel rows={dashboard.rows} onSelect={(name) => applyChartFilter('provincia', name)} />
     </div>
 
@@ -856,9 +853,8 @@ function DashboardCharts({ dashboard, applyChartFilter }: { dashboard: ReturnTyp
 
 function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalStock, applyChartFilter }: { data: KardexRow[]; degustacionKardex: KardexRow[]; rows: SalesRow[]; regionalStock: unknown[]; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const [canjeProduct, setCanjeProduct] = useState('');
-  const degustationContacts = rows.reduce((total, row) => total + row.degustacionUtilizada, 0);
   const degustationStockUsed = rows.reduce((total, row) => total + tastingStockUsed(row), 0);
-  const expectedLeads = degustationStockUsed * CONTACTS_PER_PANETON;
+  const expectedLeads = rows.reduce((total, row) => total + tastingContactsForRow(row), 0);
   const canjeProducts = useMemo(() => deriveCanjeProductKardex(data, rows), [data, rows]);
   const degustacionStock = rows.reduce((total, row) => total + row.stockDegustacionEntregado, 0);
   const degustacionRemaining = rows.reduce((total, row) => total + row.stockDegustacionRestante, 0);
@@ -881,7 +877,7 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
         <CompactMetricCard label="Stock de canjes asignado" value={formatNumber(canjeStock)} detail="Unidades asignadas a promotores" accent="bg-chart-1/10 text-chart-1" />
         <CompactMetricCard label="Unidades de canje utilizadas" value={formatNumber(canjeUsed)} detail="Descontadas por ventas registradas" accent="bg-chart-3/10 text-chart-3" />
          <CompactMetricCard label="Stock de degustación asignado" value={formatNumber(degustacionStock)} detail="Unidades" accent="bg-chart-2/10 text-chart-2" />
-          <CompactMetricCard label="Contactos esperados" value={formatNumber(expectedLeads)} detail={`Registrados: ${formatNumber(degustationContacts)}`} accent="bg-chart-2/10 text-chart-2" />
+          <CompactMetricCard label="Contactos esperados" value={formatNumber(expectedLeads)} detail={TASTING_CONTACTS_FORMULA} accent="bg-chart-2/10 text-chart-2" />
           <CompactMetricCard label="Panetones descontados" value={formatNumber(degustationStockUsed)} detail="Movimientos de stock por promotor" accent="bg-chart-4/15 text-chart-4" />
          <CompactMetricCard label="Stock de degustación restante" value={formatNumber(degustacionRemaining)} detail="Unidades" />
       </div>
@@ -1519,9 +1515,7 @@ function CitySalesMetricPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: 
 
 function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void; applyChartFilter: (key: keyof FilterState, value: string) => void }) {
   const data = dashboard.marketDetails;
-  const degustacion = dashboard.stock.find((item) => item.name === 'Degustación');
-  const panetonesUsed = dashboard.degustacionKardex[0]?.degustacionStockUtilizada ?? degustacion?.utilizado ?? 0;
-  const expectedLeads = panetonesUsed * CONTACTS_PER_PANETON;
+  const expectedLeads = dashboard.degustacionKardex.reduce((total, item) => total + item.degustacionUtilizada, 0);
   return <section className="mt-4">
     <p className="mb-2 text-sm font-semibold text-muted-foreground">Ventas y Canjes</p>
     <div className="mb-4 overflow-x-auto pb-1">
@@ -1852,17 +1846,17 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
   const keys = { entregado: 'degustacionEntregada', restante: 'degustacionRestante' } as const;
   const shortName = (name: string) => name.includes('|') ? 'Multimarca' : name.split('·')[0].trim();
   const chartData = data.map((item) => {
-    const panetonesUsed = item.degustacionStockUtilizada ?? item.degustacionUtilizada / CONTACTS_PER_PANETON;
+    const panetonesUsed = item.degustacionStockUtilizada ?? item.degustacionUtilizada / contactsPerPaneton(item.name);
     return {
       ...item,
       label: shortName(item.name),
       degustacionUnidadesUtilizadas: panetonesUsed,
-      degustacionLeadsEsperados: panetonesUsed * CONTACTS_PER_PANETON,
+      degustacionLeadsEsperados: item.degustacionUtilizada,
     };
   });
   const targetId = `kardex-${kind}`;
   const exportRows = chartData.map((item) => isTasting
-    ? { Producto: item.name, Categoría: 'Sin categoría', 'Stock asignado (unidades)': item[keys.entregado], 'Contacto': item.degustacionUtilizada, 'Panetones utilizados': item.degustacionUnidadesUtilizadas, [`Contactos esperados (Panetones × ${CONTACTS_PER_PANETON})`]: item.degustacionLeadsEsperados, 'Stock restante (unidades)': item[keys.restante] }
+    ? { Producto: item.name, Categoría: 'Sin categoría', 'Stock asignado (unidades)': item[keys.entregado], 'Panetones utilizados': item.degustacionUnidadesUtilizadas, [`Contactos estimados (${TASTING_CONTACTS_FORMULA})`]: item.degustacionLeadsEsperados, 'Stock restante (unidades)': item[keys.restante] }
     : { Producto: item.name, Categoría: 'Sin categoría', 'Stock asignado': item.canjesEntregados, 'Unidades utilizadas': item.canjesRealizados, 'Stock actual': item.canjesRestantes });
   const canjeMaximum = Math.max(1, ...chartData.flatMap((item) => [item.canjesEntregados, item.canjesRealizados, item.canjesRestantes]));
   const canjeSeries = [
@@ -1873,7 +1867,7 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
   return <article className="panel overflow-hidden rounded-xl" data-export-id={targetId}>
     <div className="p-4 pb-1 sm:p-5 sm:pb-5">
       <div className="flex items-start justify-between gap-3"><div><h3 className="font-display font-bold">{title}</h3>
-        <p className="mt-1 text-[11px] text-muted-foreground">{isTasting ? `Contactos esperados = Panetones utilizados × ${CONTACTS_PER_PANETON}; Contactos registrados se muestran aparte` : 'Asignaciones personales y descuentos por ventas de promotores'}</p><p className="mt-2 text-[10px] text-muted-foreground">Sin cliente asociado: <span className="font-semibold text-foreground">Sin categoría</span></p></div>
+        <p className="mt-1 text-[11px] text-muted-foreground">{isTasting ? `Contactos estimados = panetones usados de ${TASTING_CONTACTS_FORMULA}` : 'Asignaciones personales y descuentos por ventas de promotores'}</p><p className="mt-2 text-[10px] text-muted-foreground">Sin cliente asociado: <span className="font-semibold text-foreground">Sin categoría</span></p></div>
       <ElementExportActions targetId={targetId} fileName={targetId} rows={exportRows} /></div>
       <div className="mt-3 h-[250px] w-full">
         {!isTasting ? <div className="flex h-full flex-col">
@@ -1914,8 +1908,9 @@ function KardexPanel({ title, data, kind, onSelect }: { title: string; data: Kar
 
 function KardexGeneralTable({ data, onSelect }: { data: KardexRow[]; onSelect: (name: string) => void }) {
   const usage = (used: number, delivered: number) => delivered ? used / delivered * 100 : 0;
-  const expectedLeads = (item: KardexRow) => (item.degustacionStockUtilizada ?? item.degustacionUtilizada / CONTACTS_PER_PANETON) * CONTACTS_PER_PANETON;
-  const exportRows = data.map((item) => ({ Producto: item.name, 'Stock de canje asignado': item.canjesEntregados, 'Canjes entregados': item.canjesRealizados, 'Stock de canje restante': item.canjesRestantes, 'Canje % uso': usage(item.canjesRealizados, item.canjesEntregados), 'Stock de degustación asignado (unidades)': item.degustacionEntregada, 'Contacto': item.degustacionUtilizada, [`Contactos esperados (Panetones × ${CONTACTS_PER_PANETON})`]: expectedLeads(item), 'Stock de degustación restante (unidades)': item.degustacionRestante, 'Contacto alcanzado %': usage(item.degustacionUtilizada, expectedLeads(item)) }));
+  const expectedLeads = (item: KardexRow) => item.degustacionUtilizada;
+  const usedTasting = (item: KardexRow) => item.degustacionStockUtilizada ?? item.degustacionUtilizada / contactsPerPaneton(item.name);
+  const exportRows = data.map((item) => ({ Producto: item.name, 'Stock de canje asignado': item.canjesEntregados, 'Canjes entregados': item.canjesRealizados, 'Stock de canje restante': item.canjesRestantes, 'Canje % uso': usage(item.canjesRealizados, item.canjesEntregados), 'Stock de degustación asignado (unidades)': item.degustacionEntregada, 'Panetones usados': usedTasting(item), [`Contactos estimados (${TASTING_CONTACTS_FORMULA})`]: expectedLeads(item), 'Stock de degustación restante (unidades)': item.degustacionRestante, 'Degustación % uso': usage(usedTasting(item), item.degustacionEntregada) }));
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="kardex-tabla-general">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Tabla general del kardex</h3>
@@ -1926,13 +1921,13 @@ function KardexGeneralTable({ data, onSelect }: { data: KardexRow[]; onSelect: (
       <table className="w-full min-w-[980px] text-left text-[11px]">
         <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
           <tr><th rowSpan={2} className="px-4 py-2.5 align-middle">Producto</th><th colSpan={4} className="border-l border-border px-4 py-2.5 text-center">PRODUCTOS PARA CANJE</th><th colSpan={5} className="border-l border-border px-4 py-2.5 text-center">PRODUCTOS PARA DEGUSTACIÓN</th></tr>
-          <tr><th className="border-l border-border px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">Canjes entregados</th><th className="px-4 py-2.5 text-right">Stock restante</th><th className="px-4 py-2.5 text-right">% uso</th><th className="border-l border-border px-4 py-2.5 text-right">Stock asignado (unid.)</th><th className="px-4 py-2.5 text-right">Contactos registrados</th><th className="px-4 py-2.5 text-right">Contactos esperados</th><th className="px-4 py-2.5 text-right">Stock restante (unid.)</th><th className="px-4 py-2.5 text-right">% contacto</th></tr>
+          <tr><th className="border-l border-border px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">Canjes entregados</th><th className="px-4 py-2.5 text-right">Stock restante</th><th className="px-4 py-2.5 text-right">% uso</th><th className="border-l border-border px-4 py-2.5 text-right">Stock asignado (unid.)</th><th className="px-4 py-2.5 text-right">Panetones usados</th><th className="px-4 py-2.5 text-right">Contactos estimados</th><th className="px-4 py-2.5 text-right">Stock restante (unid.)</th><th className="px-4 py-2.5 text-right">% uso</th></tr>
         </thead>
         <tbody className="divide-y divide-border/40">
           {data.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]">
             <td className="max-w-[240px] px-4 py-2.5 font-semibold">{item.name}</td>
             <td className="border-l border-border px-4 py-2.5 text-right font-data">{formatNumber(item.canjesEntregados)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjesRealizados)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.canjesRestantes)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(usage(item.canjesRealizados, item.canjesEntregados), 1)}%</td>
-            <td className="border-l border-border px-4 py-2.5 text-right font-data">{formatNumber(item.degustacionEntregada)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.degustacionUtilizada)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(expectedLeads(item))}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.degustacionRestante)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(usage(item.degustacionUtilizada, expectedLeads(item)), 1)}%</td>
+            <td className="border-l border-border px-4 py-2.5 text-right font-data">{formatNumber(item.degustacionEntregada)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(usedTasting(item))}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(expectedLeads(item))}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.degustacionRestante)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(usage(usedTasting(item), item.degustacionEntregada), 1)}%</td>
           </tr>)}
         </tbody>
       </table>
@@ -1984,7 +1979,7 @@ function KardexProductTable({ data, kind, onSelect, degustacionKardex = [] }: { 
       ...tastingSource,
       name: 'Panetón (degustación)',
       canjesEntregados: tastingSource.degustacionEntregada,
-      canjesRealizados: tastingSource.degustacionStockUtilizada ?? tastingSource.degustacionUtilizada / CONTACTS_PER_PANETON,
+      canjesRealizados: tastingSource.degustacionStockUtilizada ?? tastingSource.degustacionUtilizada / contactsPerPaneton(tastingSource.name),
       canjesRestantes: tastingSource.degustacionRestante,
     } : undefined;
     const productRows = tastingRow ? [...data, tastingRow] : data;
@@ -2000,8 +1995,8 @@ function KardexProductTable({ data, kind, onSelect, degustacionKardex = [] }: { 
     </article>;
   }
   const rows = data.map((item) => {
-    const panetonesUsed = item.degustacionStockUtilizada ?? item.degustacionUtilizada / CONTACTS_PER_PANETON;
-    const leadsExpected = panetonesUsed * CONTACTS_PER_PANETON;
+    const panetonesUsed = item.degustacionStockUtilizada ?? item.degustacionUtilizada / contactsPerPaneton(item.name);
+    const leadsExpected = item.degustacionUtilizada;
     return {
       name: item.name,
       assigned: item.degustacionEntregada,
@@ -2009,13 +2004,13 @@ function KardexProductTable({ data, kind, onSelect, degustacionKardex = [] }: { 
       panetonesUsed,
       leadsExpected,
       remaining: item.degustacionRestante,
-      contactability: leadsExpected ? item.degustacionUtilizada / leadsExpected * 100 : 0,
+      contactability: item.degustacionEntregada ? panetonesUsed / item.degustacionEntregada * 100 : 0,
     };
   });
-  const exportRows = rows.map((item) => ({ Producto: item.name, 'Stock asignado (unidades)': item.assigned, 'Panetones utilizados': item.panetonesUsed, 'Contactos esperados': item.leadsExpected, 'Contacto': item.leads, 'Stock restante (unidades)': item.remaining, 'Contacto alcanzado %': item.contactability }));
+  const exportRows = rows.map((item) => ({ Producto: item.name, 'Stock asignado (unidades)': item.assigned, 'Panetones utilizados': item.panetonesUsed, 'Contactos estimados': item.leadsExpected, 'Stock restante (unidades)': item.remaining, 'Stock % uso': item.contactability }));
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id={`kardex-tabla-${kind}`}>
-    <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Detalle por producto</h3><p className="mt-1 text-[11px] text-muted-foreground">Contactos esperados = Panetones utilizados × {CONTACTS_PER_PANETON}; contactos registrados aparte</p></div><ElementExportActions targetId={`kardex-tabla-${kind}`} fileName={`kardex-${kind}-productos`} rows={exportRows} /></div>
-    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[960px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Producto</th><th className="px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">Panetones usados</th><th className="px-4 py-2.5 text-right">Contactos esperados</th><th className="px-4 py-2.5 text-right">Contactos registrados</th><th className="px-4 py-2.5 text-right">Stock restante</th><th className="px-4 py-2.5 text-right">% contacto</th></tr></thead><tbody className="divide-y divide-border/40">{rows.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.assigned)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.panetonesUsed)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.leadsExpected)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.leads)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.remaining)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.contactability, 1)}%</td></tr>)}</tbody></table></div>
+    <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4"><div><h3 className="font-display font-bold">Detalle por producto</h3><p className="mt-1 text-[11px] text-muted-foreground">Contactos estimados = panetones usados de {TASTING_CONTACTS_FORMULA}</p></div><ElementExportActions targetId={`kardex-tabla-${kind}`} fileName={`kardex-${kind}-productos`} rows={exportRows} /></div>
+    <div className="scrollbar-thin overflow-x-auto"><table className="w-full min-w-[800px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Producto</th><th className="px-4 py-2.5 text-right">Stock asignado</th><th className="px-4 py-2.5 text-right">Panetones usados</th><th className="px-4 py-2.5 text-right">Contactos estimados</th><th className="px-4 py-2.5 text-right">Stock restante</th><th className="px-4 py-2.5 text-right">% uso</th></tr></thead><tbody className="divide-y divide-border/40">{rows.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.assigned)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.panetonesUsed)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.leadsExpected)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.remaining)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.contactability, 1)}%</td></tr>)}</tbody></table></div>
   </article>;
 }
 

@@ -33,11 +33,11 @@ La nueva jerarquía del aplicativo es Almacén → Mercado registrado en la vent
 
 **How to apply:** Seguir el mercado registrado en la venta y su relación explícita con el almacén; no mover ventas históricas por cambios de asignación del promotor ni inferir almacenes por coincidencia de nombres o ciudades. Mantener venta y canje trazables al mismo mercado/almacén.
 
-Para contactos de degustación, sumar `leads` únicamente cuando el mismo cierre tenga consumo real de degustación; ignorar contactos aislados con consumo cero.
+La degustación se mide con los panetones utilizados en los movimientos del almacén: cada unidad de 900 g equivale a 80 contactos y cada unidad de 85 g equivale a 10 contactos. Aplicar esta medida a todas las referencias de degustación del dashboard.
 
-**Why:** Los contactos registrados no equivalen a movimientos físicos de stock.
+**Why:** El usuario definió ambos rendimientos por presentación y pidió replicarlos en todo lo referente a degustación. Los cierres solo pueden cubrir una parte del consumo; no reemplazan los movimientos del almacén.
 
-**How to apply:** Mantener los contactos reales separados de unidades físicas y contactos esperados.
+**How to apply:** Sumar contactos por presentación, nunca multiplicar todas las unidades por 80. Identificar los mercados desde el mercado explícito del movimiento y mostrar los que tuvieron consumo; dejar visible cualquier consumo sin mercado. Los contactos calculados son estimados, no registros de personas. El stock inicial conserva la definición del reporte indicada abajo y pertenece al almacén, no a cada mercado; no duplicar su total cuando varios mercados comparten almacén.
 
 La historia de movimientos de almacén contiene correcciones, reconstrucciones y snapshots; no es un libro de entradas/salidas que se pueda sumar sin interpretar esos registros.
 

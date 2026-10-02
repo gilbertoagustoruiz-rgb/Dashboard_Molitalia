@@ -234,7 +234,6 @@ async function loadBelowTradeDashboardDataFromApi() {
     });
   };
   const visibleSales = sales.filter((sale) => !isExcludedSnapshotRecord(sale));
-  const closures = activeRows(snapshot.closures).filter((closure) => !isExcludedSnapshotRecord(closure));
 
   const rows = visibleSales.map((sale) => {
     const promoterId = String(sale.promoterId || '');
@@ -288,24 +287,11 @@ async function loadBelowTradeDashboardDataFromApi() {
     });
   });
 
-  const tastingActivityByMarket = new Map();
-  closures.forEach((closure) => {
-    const data = closure.data && typeof closure.data === 'object' ? closure.data : {};
-    const promoterId = String(closure.promoterId || closure.promoter_id || data.promoterId || '');
-    const promoterAssignment = assignments.get(promoterId) || {};
-    const marketId = String(data.marketId || closure.marketId || promoterAssignment.marketIds?.[0] || '');
-    const current = tastingActivityByMarket.get(marketId) || { units: 0, contacts: 0 };
-    const usedUnits = firstNumber(data, ['tastingUsed'], firstNumber(closure, ['tastingUsed']));
-    const contacts = firstNumber(data, ['leads', 'contacts'], firstNumber(closure, ['leads', 'contacts']));
-    current.units += usedUnits;
-    current.contacts += usedUnits > 0 ? contacts : 0;
-    tastingActivityByMarket.set(marketId, current);
-  });
-  const marketTastingRows = buildMarketTastingRows([...warehouses.values()], [...markets.values()], tastingActivityByMarket);
+  const marketTastingRows = buildMarketTastingRows([...warehouses.values()], [...markets.values()], snapshot.warehouseMovements || snapshot.warehouse_movements || []);
 
   return {
     rows,
-    stockRows: buildWarehouseStockRows(snapshot.warehouses, snapshot.warehouseMovements || snapshot.warehouse_movements || [], [...markets.values()], tastingActivityByMarket, blankSalesRow),
+    stockRows: buildWarehouseStockRows(snapshot.warehouses, snapshot.warehouseMovements || snapshot.warehouse_movements || [], [...markets.values()], new Map(), blankSalesRow),
     marketTastingRows,
     stockModel: 'warehouse',
     source: 'Below Trade Panetones · API en vivo',
@@ -315,7 +301,7 @@ async function loadBelowTradeDashboardDataFromApi() {
 
 async function loadBelowTradeDashboardDataFromDatabase() {
   const database = getPool();
-  const [salesResult, closuresResult, warehousesResult, warehouseMovementsResult, marketsResult] = await Promise.all([
+  const [salesResult, warehousesResult, warehouseMovementsResult, marketsResult] = await Promise.all([
     database.query(`
       SELECT
         s.*,
@@ -361,35 +347,6 @@ async function loadBelowTradeDashboardDataFromDatabase() {
           NULLIF(COALESCE(NULLIF(s.data->>'promoterId', ''), s.promoter_id), '')
         ), '[^0-9]', '', 'g') <> '${EXCLUDED_PROMOTER_DNI}'
       ORDER BY s.sale_date, s.id
-    `),
-    database.query(`
-      SELECT
-        COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id) AS promoter_id,
-        COALESCE(NULLIF(sc.data->>'marketId', ''), NULLIF(sc.market_id, ''), a.market_ids[1]) AS market_id,
-        SUM(COALESCE(NULLIF(sc.data->>'tastingUsed', '')::numeric, sc.tasting_used, 0)) AS tasting_used,
-         SUM(CASE WHEN COALESCE(NULLIF(sc.data->>'tastingUsed', '')::numeric, sc.tasting_used, 0) > 0
-           THEN COALESCE(NULLIF(sc.data->>'leads', '')::numeric, NULLIF(sc.data->>'contacts', '')::numeric, sc.leads, 0)
-           ELSE 0 END) AS contacts
-      FROM public.session_closures sc
-      LEFT JOIN public.assignments a ON a.promoter_id = COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id)
-      LEFT JOIN public.users u ON u.id = COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id)
-      WHERE COALESCE(UPPER(COALESCE(NULLIF(sc.data->>'status', ''), sc.status)), '') NOT IN ('ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO')
-        AND UPPER(COALESCE(u.name, '')) NOT LIKE '%${EXCLUDED_PROMOTER_NAME}%'
-        AND REGEXP_REPLACE(COALESCE(
-          to_jsonb(u)->>'dni',
-          to_jsonb(u)->>'document',
-          to_jsonb(u)->>'documentNumber',
-          to_jsonb(u)->>'document_number',
-          to_jsonb(u)->>'numeroDocumento',
-          to_jsonb(u)->>'documento',
-          NULLIF(sc.data->>'promoterDni', ''),
-          NULLIF(sc.data->>'dniPromotor', ''),
-          NULLIF(sc.data->>'promoterDocumentNumber', ''),
-          NULLIF(sc.promoter_id, '')
-        ), '[^0-9]', '', 'g') <> '${EXCLUDED_PROMOTER_DNI}'
-      GROUP BY
-        COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id),
-        COALESCE(NULLIF(sc.data->>'marketId', ''), NULLIF(sc.market_id, ''), a.market_ids[1])
     `),
     database.query('SELECT * FROM public.warehouses ORDER BY name, id'),
     database.query('SELECT * FROM public.warehouse_movements ORDER BY movement_date, id'),
@@ -457,22 +414,11 @@ async function loadBelowTradeDashboardDataFromDatabase() {
     });
   });
 
-  const tastingActivityByMarket = new Map();
-  closuresResult.rows.forEach((row) => {
-    const activity = {
-      units: numberValue(row.tasting_used),
-      contacts: numberValue(row.contacts),
-    };
-    const marketActivity = tastingActivityByMarket.get(row.market_id) || { units: 0, contacts: 0 };
-    marketActivity.units += activity.units;
-    marketActivity.contacts += activity.contacts;
-    tastingActivityByMarket.set(row.market_id, marketActivity);
-  });
 
   return {
     rows,
-    stockRows: buildWarehouseStockRows(warehousesResult.rows, warehouseMovementsResult.rows, marketsResult.rows, tastingActivityByMarket, blankSalesRow),
-    marketTastingRows: buildMarketTastingRows(warehousesResult.rows, marketsResult.rows, tastingActivityByMarket),
+    stockRows: buildWarehouseStockRows(warehousesResult.rows, warehouseMovementsResult.rows, marketsResult.rows, new Map(), blankSalesRow),
+    marketTastingRows: buildMarketTastingRows(warehousesResult.rows, marketsResult.rows, warehouseMovementsResult.rows),
     stockModel: 'warehouse',
     source: 'Below Trade Panetones',
     generatedAt: new Date().toISOString(),

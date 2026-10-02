@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { CONTACTS_PER_PANETON, formatMoney, formatNumber, regionDisplayName } from '@/lib/sales';
+import { TASTING_CONTACTS_FORMULA, tastingContactsForRow, formatMoney, formatNumber, regionDisplayName } from '@/lib/sales';
 import type { MarketTastingRow, SalesRow } from '@/lib/sales';
 import {
   Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -64,10 +64,21 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
 }) {
   const lines = useMemo(() => (stockRows ?? []).map(toLine), [stockRows]);
   const globalLines = useMemo(() => (globalStockRows ?? []).map(toLine), [globalStockRows]);
-  const marketTastingTotals = useMemo(() => (marketTastingRows ?? []).reduce((totals, row) => ({
-    contactsRegistered: totals.contactsRegistered + row.contactsRegistered,
+  const marketTastingDetails = useMemo(() => {
+    const seen = new Set<string>();
+    return marketTastingRows.map((row) => {
+      const key = `${row.warehouseId}\u001f${row.productId}`;
+      const showInitialStock = !seen.has(key);
+      seen.add(key);
+      return { ...row, showInitialStock };
+    });
+  }, [marketTastingRows]);
+  const marketTastingTotals = useMemo(() => marketTastingDetails.reduce((totals, row) => ({
+    contactsExpected: totals.contactsExpected + row.contactsExpected,
     panetonesUsed: totals.panetonesUsed + row.panetonesUsed,
-  }), { contactsRegistered: 0, panetonesUsed: 0 }), [marketTastingRows]);
+    initialStockWarehouse: totals.initialStockWarehouse + (row.showInitialStock ? row.initialStockWarehouse ?? 0 : 0),
+    missingInitial: totals.missingInitial || (row.showInitialStock && row.initialStockWarehouse === null),
+  }), { contactsExpected: 0, panetonesUsed: 0, initialStockWarehouse: 0, missingInitial: false }), [marketTastingDetails]);
 
   const products = useMemo(() => summarizeProducts(lines), [lines]);
   const globalProducts = useMemo(() => summarizeProducts(globalLines), [globalLines]);
@@ -75,10 +86,10 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
   const panetonProducts = products.filter((product) => product.id === 'PANETON_900G' || product.id === 'PANETON_85G');
 
   const contactStats = useMemo(() => {
-    const sourceRows = (stockRows ?? []).filter((row) => row.producto === 'PANETON_900G' && row.tipo === 'ALMACEN_DEGUSTACION');
-    const used900 = sourceRows.reduce((total, row) => total + (Number(row.consumoDegustacionAlmacen) || 0), 0);
-    const registered = sourceRows.reduce((total, row) => total + (Number(row.degustacionUtilizada) || 0), 0);
-    return { used900, expected: used900 * CONTACTS_PER_PANETON, registered };
+    const sourceRows = (stockRows ?? []).filter((row) => row.tipo === 'ALMACEN_DEGUSTACION');
+    const used = (product: string) => sourceRows.filter((row) => row.producto === product).reduce((total, row) => total + (Number(row.consumoDegustacionAlmacen) || 0), 0);
+    return { used900: used('PANETON_900G'), used85: used('PANETON_85G'),
+      expected: sourceRows.reduce((total, row) => total + tastingContactsForRow(row), 0) };
   }, [stockRows]);
   const totals = useMemo(() => ({
     canjeSaldo: canjeProducts.reduce((total, product) => total + product.saldo, 0),
@@ -120,21 +131,25 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
     'Ingresos (S/)': group.rows.reduce((sum, row) => sum + (Number(row.ingresoTotal) || 0), 0),
   }));
   const marketTastingExportRows = [
-    ...(marketTastingRows ?? []).map((row) => ({
+    ...marketTastingDetails.map((row) => ({
       Región: row.region,
       Ciudad: row.city,
       Mercado: row.market,
       'Almacén asociado': row.warehouse,
-      'Contactos registrados': row.contactsRegistered,
+      Presentación: row.product,
+      'Stock inicial del almacén': row.showInitialStock ? row.initialStockWarehouse ?? 'Sin dato' : '',
       'Panetones usados': row.panetonesUsed,
+      'Contactos estimados': row.contactsExpected,
     })),
     {
       Región: 'Total general',
       Ciudad: '',
       Mercado: '',
       'Almacén asociado': '',
-      'Contactos registrados': marketTastingTotals.contactsRegistered,
+      Presentación: '',
+      'Stock inicial del almacén': marketTastingTotals.missingInitial ? 'Total parcial: ' + marketTastingTotals.initialStockWarehouse : marketTastingTotals.initialStockWarehouse,
       'Panetones usados': marketTastingTotals.panetonesUsed,
+      'Contactos estimados': marketTastingTotals.contactsExpected,
     },
   ];
   const canjeChartRows = canjeProducts.map((product) => ({
@@ -166,10 +181,10 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       <Metric label="Consumo de origen · canje" value={formatNumber(totals.canjeUse)} detail="Uso registrado por el aplicativo fuente" accent="bg-chart-3/10 text-chart-3" />
       <Metric label="Saldo panetón · 900 g" value={formatNumber(totals.paneton900Saldo)} detail="Saldo central de esta presentación" accent="bg-chart-2/10 text-chart-2" />
       <Metric label="Saldo panetón · 85 g" value={formatNumber(totals.paneton85Saldo)} detail="Saldo central de esta presentación" accent="bg-chart-2/10 text-chart-2" />
-      <Metric label="Contactos esperados" value={formatNumber(contactStats.expected)} detail={`${formatNumber(contactStats.used900)} panetones 900 g × ${CONTACTS_PER_PANETON}`} accent="bg-chart-4/15 text-chart-4" />
-      <Metric label="Contactos registrados" value={formatNumber(contactStats.registered)} detail="Registrados en cierres de degustación" accent="bg-chart-4/15 text-chart-4" />
+      <Metric label="Contactos estimados" value={formatNumber(contactStats.expected)} detail={`${formatNumber(contactStats.used900)} × 80 + ${formatNumber(contactStats.used85)} × 10`} accent="bg-chart-4/15 text-chart-4" />
+      <Metric label="Panetones utilizados" value={formatNumber(contactStats.used900 + contactStats.used85)} detail={`${formatNumber(contactStats.used900)} de 900 g · ${formatNumber(contactStats.used85)} de 85 g`} accent="bg-chart-4/15 text-chart-4" />
     </div>
-    <p className="-mt-2 text-[10px] text-muted-foreground">{formatNumber(totals.sales)} ventas reales · {formatNumber(totals.delivered)} unidades de canje informadas*. *Entregas sin dato no se suman. Los contactos esperados usan solo consumo registrado de panetón 900 g × {CONTACTS_PER_PANETON}; no aplica a 85 g.</p>
+    <p className="-mt-2 text-[10px] text-muted-foreground">{formatNumber(totals.sales)} ventas reales · {formatNumber(totals.delivered)} unidades de canje informadas*. *Entregas sin dato no se suman. Contactos estimados = panetones usados de {TASTING_CONTACTS_FORMULA}, según movimientos de degustación del almacén.</p>
 
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
       <article className="panel min-w-0 rounded-lg p-3 sm:p-4" data-export-id="kardex-grafico-canje">
@@ -216,7 +231,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
 
     <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-stock-detalle">
       <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
-        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Inventario central</p><h3 className="font-display mt-1 text-sm font-semibold">Saldo global por producto</h3><p className="text-[10px] text-muted-foreground">Totales de todos los almacenes, independientes de los filtros de almacén y mercado. Stock inicial = saldo actual + consumo de origen.</p></div>
+        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Inventario central</p><h3 className="font-display mt-1 text-sm font-semibold">Saldo global por producto</h3><p className="text-[10px] text-muted-foreground">Totales de todos los almacenes, independientes de los filtros. Stock inicial del reporte = saldo actual + consumo de origen.</p></div>
         {globalLines.length > 0 && <div className="no-print">{renderExport('almacen-stock-detalle', 'saldo-global-por-producto', productInventoryRows)}</div>}
       </div>
       {globalLines.length === 0 ? <div className="p-3"><Empty title="Sin datos de inventario" text="No hay saldos centrales en la fuente de inventario. La actividad comercial se presenta por separado." /></div> :
@@ -238,11 +253,11 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.14em] text-chart-2">Degustación · actividad por mercado</p>
           <h3 className="font-display mt-1 text-sm font-semibold">Detalle por región, ciudad y mercado</h3>
-          <p className="text-[10px] text-muted-foreground">Contactos y panetones usados según cierres. El saldo se registra por almacén y no se reparte entre mercados.</p>
+          <p className="text-[10px] text-muted-foreground">Mercados con consumo en movimientos de almacén. Contactos estimados: {TASTING_CONTACTS_FORMULA}. Stock inicial del reporte = saldo actual + consumo de origen del almacén, mostrado una sola vez por presentación; «Compartido» no es una asignación al mercado. El total inicial corresponde a los almacenes y presentaciones con consumo.</p>
         </div>
         {marketTastingRows.length > 0 && <div className="no-print">{renderExport('almacen-degustacion-mercados', 'degustacion-por-region-ciudad-mercado', marketTastingExportRows)}</div>}
       </div>
-      {marketTastingRows.length === 0 ? <div className="p-3"><Empty title="Sin datos de degustación por mercado" text="No hay mercados ni cierres disponibles en la fuente actual." /></div> :
+      {marketTastingRows.length === 0 ? <div className="p-3"><Empty title="Sin consumo de degustación" text="No hay movimientos de panetones utilizados para degustación en la fuente actual." /></div> :
         <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full">
             <thead className="bg-secondary/60"><tr>
@@ -250,22 +265,27 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
               <th className={th}>Ciudad</th>
               <th className={th}>Mercado</th>
               <th className={th}><span>Almacén</span><span className="block">asociado</span></th>
-              <th className={thr}><span>Contactos</span><span className="block">registrados</span></th>
+              <th className={th}>Presentación</th>
+              <th className={thr}><span>Stock inicial</span><span className="block">del almacén</span></th>
               <th className={thr}><span>Panetones</span><span className="block">usados</span></th>
+              <th className={thr}><span>Contactos</span><span className="block">estimados</span></th>
             </tr></thead>
-            <tbody>{marketTastingRows.map((row) => <tr key={row.marketId || `${row.region}-${row.city}-${row.market}`} className="border-t border-border/60">
+            <tbody>{marketTastingDetails.map((row) => <tr key={`${row.warehouseId}-${row.marketId}-${row.productId}`} className="border-t border-border/60">
               <td className={td}>{row.region}</td>
               <td className={td}>{row.city}</td>
               <td className={td}>{row.market}</td>
               <td className={td}>{row.warehouse}</td>
-              <td className={tdr}>{formatNumber(row.contactsRegistered)}</td>
+              <td className={td}>{row.product}</td>
+              <td className={tdr}>{row.showInitialStock ? row.initialStockWarehouse === null ? 'Sin dato' : formatNumber(row.initialStockWarehouse) : <span className="text-muted-foreground">Compartido</span>}</td>
               <td className={tdr}>{formatNumber(row.panetonesUsed)}</td>
+              <td className={tdr}>{formatNumber(row.contactsExpected)}</td>
             </tr>)}</tbody>
             <tfoot className="border-t border-border bg-secondary/40">
               <tr>
-                <td className="px-3 py-2 text-xs font-semibold" colSpan={4}>Total general</td>
-                <td className={tdr}>{formatNumber(marketTastingTotals.contactsRegistered)}</td>
+                <td className="px-3 py-2 text-xs font-semibold" colSpan={5}>Total general</td>
+                <td className={tdr}>{formatNumber(marketTastingTotals.initialStockWarehouse)}{marketTastingTotals.missingInitial ? ' (parcial)' : ''}</td>
                 <td className={tdr}>{formatNumber(marketTastingTotals.panetonesUsed)}</td>
+                <td className={tdr}>{formatNumber(marketTastingTotals.contactsExpected)}</td>
               </tr>
             </tfoot>
           </table>
