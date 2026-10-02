@@ -538,7 +538,6 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   const totalUnits = useMemo(() => rows.reduce((total, row) => total + row.unidadesTotales, 0), [rows]);
   const optionRows = useMemo(() => warehouseModel ? rows : stockRows.length ? [...rows, ...stockRows] : rows, [rows, stockRows, warehouseModel]);
   const options = useMemo(() => ({
-    almacen: [...new Set([...rows, ...stockRows].map((row) => row.almacen || 'Sin almacén'))].sort(),
     region: [...new Set(optionRows.map(regionDisplayName).filter(Boolean))].sort(),
     departamento: [...new Set(optionRows.map((row) => row.departamento).filter(Boolean))].sort(),
     provincia: [...new Set(optionRows.map(cityDisplayName).filter(Boolean))].sort(),
@@ -623,10 +622,6 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
           {error && <div className="mb-5 flex items-start gap-3 rounded-xl border border-destructive/25 bg-destructive/8 px-4 py-2.5 text-sm text-destructive"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /><div className="flex-1"><p className="font-bold">No pudimos actualizar la base</p><p className="mt-0.5 text-xs text-destructive/80">{error}</p></div><button aria-label="Cerrar error" onClick={() => setError('')}><X className="h-4 w-4" /></button></div>}
            {loading ? <LoadingState /> : !hasDashboardData ? <NoDataState canManageData={isAdmin} onLoad={() => fileInputRef.current?.click()} /> : (
             <>
-              {warehouseModel && <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
-                <div><p className="text-xs font-bold text-primary">Almacén → Mercado de la venta → Promotor → Canje</p><p className="mt-1 text-[11px] text-muted-foreground">Saldo central del aplicativo; las ventas no se descuentan nuevamente.</p></div>
-                <SelectFilter label="Almacén" value={filters.almacen} options={options.almacen} onChange={(name) => setFilters((current) => ({ ...current, almacen: name, mercado: '', promotor: '' }))} />
-              </div>}
               {activeView === 'resumen' ? <section id="resumen" className="report-sheet">
                 <SheetWatermark />
                 <div className="flex flex-col gap-4">
@@ -702,7 +697,6 @@ function FilterBar({ filters, options, dateBounds, updateFilter, clearFilters, h
         <div className="mt-5 border-t border-border/50 pt-4">
           <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 text-xs font-bold text-foreground"><span className="flex h-6 w-6 items-center justify-center rounded-lg bg-secondary text-primary"><Filter className="h-3.5 w-3.5" /></span>Segmentación comercial</div><span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">8 dimensiones</span></div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <SelectFilter label="Almacén" value={filters.almacen} options={options.almacen} onChange={(value) => updateFilter('almacen', value)} />
             <SelectFilter label="Región" value={filters.region} options={options.region} onChange={(value) => updateFilter('region', value)} />
             <SelectFilter label="Departamento" value={filters.departamento} options={options.departamento} onChange={(value) => updateFilter('departamento', value)} />
             <SelectFilter label="Ciudad" value={filters.provincia} options={options.provincia} onChange={(value) => updateFilter('provincia', value)} />
