@@ -39,10 +39,9 @@ function toLine(r: StockRow): Line {
   };
 }
 
-function Empty({ title, text }: { title: string; text: string }) {
+function Empty({ title }: { title: string }) {
   return <div className="rounded-lg border border-dashed border-border bg-secondary/40 p-6 text-center">
     <p className="font-display text-sm font-semibold">{title}</p>
-    <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">{text}</p>
   </div>;
 }
 
@@ -187,7 +186,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
           <h3 className="font-display text-sm font-semibold">Productos de canje</h3>
           {lines.length > 0 && <div className="no-print">{renderExport('kardex-grafico-canje', 'kardex-grafico-productos-canje', canjeChartRows)}</div>}
         </div>
-        {lines.length === 0 ? <Empty title="Sin datos de almacén" text="No hay saldos ni consumos de origen para mostrar con los filtros actuales." /> :
+        {lines.length === 0 ? <Empty title="Sin datos de almacén" /> :
           <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico agrupado de saldo central y consumo de origen para productos de canje">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={canjeProducts} margin={{ top: 8, right: 8, bottom: 22, left: 0 }} barGap={5}>
@@ -207,7 +206,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
           <h3 className="font-display text-sm font-semibold">Panetón · degustación</h3>
           {lines.length > 0 && <div className="no-print">{renderExport('kardex-grafico-degustacion', 'kardex-grafico-paneton', panetonChartRows)}</div>}
         </div>
-        {lines.length === 0 ? <Empty title="Sin datos de almacén" text="No hay saldos ni consumos de origen para mostrar con los filtros actuales." /> :
+        {lines.length === 0 ? <Empty title="Sin datos de almacén" /> :
           <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico agrupado de saldo central y consumo registrado para panetón de 900 y 85 gramos">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={panetonProducts} margin={{ top: 8, right: 8, bottom: 14, left: 0 }} barGap={8}>
@@ -230,7 +229,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Inventario central</p><h3 className="font-display mt-1 text-sm font-semibold">Saldo global por producto</h3></div>
         {globalLines.length > 0 && <div className="no-print">{renderExport('almacen-stock-detalle', 'saldo-global-por-producto', productInventoryRows)}</div>}
       </div>
-      {globalLines.length === 0 ? <div className="p-3"><Empty title="Sin datos de inventario" text="No hay saldos centrales en la fuente de inventario. La actividad comercial se presenta por separado." /></div> :
+      {globalLines.length === 0 ? <div className="p-3"><Empty title="Sin datos de inventario" /></div> :
         <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full">
             <thead className="bg-secondary/60"><tr><th className={th}>Producto</th><th className={thr}>Stock inicial</th><th className={thr}>Consumo de origen</th><th className={thr}>Saldo actual</th></tr></thead>
@@ -252,7 +251,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         </div>
         {marketTastingRows.length > 0 && <div className="no-print">{renderExport('almacen-degustacion-mercados', 'degustacion-por-region-ciudad-mercado', marketTastingExportRows)}</div>}
       </div>
-      {marketTastingRows.length === 0 ? <div className="p-3"><Empty title="Sin consumo de degustación" text="No hay movimientos de panetones utilizados para degustación en la fuente actual." /></div> :
+      {marketTastingRows.length === 0 ? <div className="p-3"><Empty title="Sin consumo de degustación" /></div> :
         <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full">
             <thead className="bg-secondary/60"><tr>
@@ -294,7 +293,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-chart-3">Actividad comercial</p><h3 className="font-display mt-1 text-sm font-semibold">Ventas reales por región y almacén</h3></div>
         {marketActivity.length > 0 && <div className="no-print">{renderExport('almacen-cardex-mercados', 'actividad-real-por-region-almacen', marketExportRows)}</div>}
       </div>
-      {marketActivity.length === 0 ? <div className="p-3"><Empty title="Sin actividad de ventas real" text="No hay ventas registradas para estos filtros. Los saldos centrales anteriores permanecen visibles sin ventas." /></div> :
+      {marketActivity.length === 0 ? <div className="p-3"><Empty title="Sin actividad de ventas real" /></div> :
         <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full">
             <thead className="bg-secondary/60"><tr>
@@ -364,7 +363,7 @@ export function WarehouseSalesHierarchy({ rows, onSelectWarehouse, onSelectMarke
       </div>
       {rows.length > 0 && <div className="no-print">{renderExport('almacen-jerarquia', 'ventas-almacen-mercado-promotor', exportRows)}</div>}
     </div>
-    {rows.length === 0 ? <Empty title="Sin ventas para estos filtros" text="No hay ventas reales con los filtros actuales. Los almacenes sin ventas siguen visibles con su saldo en el kardex central." /> : <>
+    {rows.length === 0 ? <Empty title="Sin ventas para estos filtros" /> : <>
       <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Metric label="Operaciones" value={formatNumber(total.ops)} accent="bg-chart-3/10 text-chart-3" />
         <Metric label="Entregas físicas" value={formatNumber(total.deliv)} accent="bg-chart-1/10 text-chart-1" />
