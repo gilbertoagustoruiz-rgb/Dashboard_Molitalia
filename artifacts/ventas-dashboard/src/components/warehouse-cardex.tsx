@@ -147,7 +147,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
   const productInventoryRows = [...globalProducts].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((product) => ({
     Producto: product.name,
     'Stock inicial': product.saldo + product.consumo,
-    'Consumo de origen': product.consumo,
+    'Unidades utilizadas': product.consumo,
     'Saldo actual': product.saldo,
   }));
   const marketTastingExportRows = [
@@ -171,12 +171,12 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
   const canjeChartRows = canjeProducts.map((product) => ({
     Producto: product.name,
     'Saldo actual (unidades)': product.saldo,
-    'Consumo registrado en origen (unidades)': product.consumo,
+    'Canje Utilizado (unidades)': product.consumo,
   }));
   const panetonChartRows = panetonProducts.map((product) => ({
     Presentación: product.name,
     'Saldo actual (unidades)': product.saldo,
-    'Consumo registrado en origen (unidades)': product.consumo,
+    'Panetones utilizados (unidades)': product.consumo,
   }));
   const chartAxis = { fontSize: 10, fill: 'hsl(var(--muted-foreground))' };
   const tooltipStyle = { backgroundColor: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', borderRadius: 8, color: 'hsl(var(--popover-foreground))', fontSize: 11 };
@@ -191,7 +191,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
 
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
       <Metric label="Saldo central · canje" value={formatNumber(totals.canjeSaldo)} accent="bg-chart-1/10 text-chart-1" />
-      <Metric label="Consumo de origen · canje" value={formatNumber(totals.canjeUse)} accent="bg-chart-3/10 text-chart-3" />
+      <Metric label="Canje Utilizado" value={formatNumber(totals.canjeUse)} accent="bg-chart-3/10 text-chart-3" />
       <Metric label="Saldo panetón · 900 g" value={formatNumber(totals.paneton900Saldo)} accent="bg-chart-2/10 text-chart-2" />
       <Metric label="Saldo panetón · 85 g" value={formatNumber(totals.paneton85Saldo)} accent="bg-chart-2/10 text-chart-2" />
       <Metric label="Contactos" value={formatNumber(contactStats.expected)} accent="bg-chart-4/15 text-chart-4" />
@@ -205,7 +205,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
           {lines.length > 0 && <div className="no-print">{renderExport('kardex-grafico-canje', 'kardex-grafico-productos-canje', canjeChartRows)}</div>}
         </div>
         {lines.length === 0 ? <Empty title="Sin datos de almacén" /> :
-          <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico agrupado de saldo central y consumo de origen para productos de canje">
+          <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico agrupado de saldo central y canje utilizado para productos de canje">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={canjeProducts} margin={{ top: 8, right: 8, bottom: 22, left: 0 }} barGap={5}>
                 <CartesianGrid className="chart-grid" vertical={false} strokeDasharray="3 4" />
@@ -214,7 +214,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
                 <Tooltip contentStyle={tooltipStyle} formatter={(value: number, name: string) => [`${formatNumber(value)} unidades`, name]} labelFormatter={(label) => `Producto: ${label}`} />
                 <Legend wrapperStyle={{ fontSize: 10 }} />
                 <Bar dataKey="saldo" name="Saldo actual central" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} maxBarSize={34} />
-                <Bar dataKey="consumo" name="Consumo registrado en origen" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={34} />
+                <Bar dataKey="consumo" name="Canje Utilizado" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={34} />
               </BarChart>
             </ResponsiveContainer>
           </div>}
@@ -234,7 +234,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
                 <Tooltip contentStyle={tooltipStyle} formatter={(value: number, name: string) => [`${formatNumber(value)} unidades`, name]} labelFormatter={(label) => `Presentación: ${label}`} />
                 <Legend wrapperStyle={{ fontSize: 10 }} />
                 <Bar dataKey="saldo" name="Saldo actual central" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} maxBarSize={52} />
-                <Bar dataKey="consumo" name="Consumo registrado en origen" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={52} />
+                <Bar dataKey="consumo" name="Panetones utilizados" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={52} />
               </BarChart>
             </ResponsiveContainer>
           </div>}
@@ -250,11 +250,11 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       {globalLines.length === 0 ? <div className="p-3"><Empty title="Sin datos de inventario" /></div> :
         <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full">
-            <thead className="bg-secondary/60"><tr><th className={th}>Producto</th><th className={thr}>Stock inicial</th><th className={thr}>Consumo de origen</th><th className={thr}>Saldo actual</th></tr></thead>
+            <thead className="bg-secondary/60"><tr><th className={th}>Producto</th><th className={thr}>Stock inicial</th><th className={thr}>Unidades utilizadas</th><th className={thr}>Saldo actual</th></tr></thead>
             <tbody>{productInventoryRows.map((product) => <tr key={product.Producto} className="border-t border-border/60">
               <td className={td}>{product.Producto}</td>
               <td className={tdr}>{formatNumber(product['Stock inicial'])}</td>
-              <td className={tdr}>{formatNumber(product['Consumo de origen'])}</td>
+              <td className={tdr}>{formatNumber(product['Unidades utilizadas'])}</td>
               <td className={`${tdr} ${product['Saldo actual'] < 0 ? 'text-destructive' : ''}`}>{formatNumber(product['Saldo actual'])}</td>
             </tr>)}</tbody>
           </table>
