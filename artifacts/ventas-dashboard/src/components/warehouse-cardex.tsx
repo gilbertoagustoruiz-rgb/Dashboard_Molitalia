@@ -109,11 +109,11 @@ export function WarehouseCardex({ stockRows, globalStockRows, salesRows, onWareh
     'Saldo actual': product.saldo,
   }));
   const marketExportRows = marketActivity.map((group) => ({
-    Región: group.region, Ciudad: group.city, Mercado: group.market, Almacén: group.warehouse,
-    Ventas: group.rows.length,
-    'Entregas reales registradas': group.rows.some((row) => row.unidadesCanjeEntregadas != null)
+    Ciudad: group.city, Mercado: group.market, Región: group.region, 'Almacén asociado': group.warehouse,
+    'Vtas Totales': group.rows.length,
+    'Vtas con Canje': group.rows.reduce((sum, row) => sum + (Number(row.numeroCanjes) || 0), 0),
+    'Elementos de Canje': group.rows.some((row) => row.unidadesCanjeEntregadas != null)
       ? group.rows.reduce((sum, row) => sum + (Number(row.unidadesCanjeEntregadas) || 0), 0) : '',
-    'Operaciones de canje': group.rows.reduce((sum, row) => sum + (Number(row.numeroCanjes) || 0), 0),
     'Unidades vendidas': group.rows.reduce((sum, row) => sum + (Number(row.unidadesTotales) || 0), 0),
     'Ingresos (S/)': group.rows.reduce((sum, row) => sum + (Number(row.ingresoTotal) || 0), 0),
   }));
@@ -221,15 +221,26 @@ export function WarehouseCardex({ stockRows, globalStockRows, salesRows, onWareh
       {marketActivity.length === 0 ? <div className="p-3"><Empty title="Sin actividad de ventas real" text="No hay ventas registradas para estos filtros. Los saldos centrales anteriores permanecen visibles sin ventas." /></div> :
         <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full">
-            <thead className="bg-secondary/60"><tr><th className={th}>Región</th><th className={th}>Ciudad / provincia</th><th className={th}>Mercado</th><th className={th}>Almacén asociado</th><th className={thr}>Ventas</th><th className={thr}>Entregas reportadas</th><th className={thr}>Operaciones</th><th className={thr}>Unidades vendidas</th><th className={thr}>Ingresos</th></tr></thead>
+            <thead className="bg-secondary/60"><tr>
+              <th className={th}>Ciudad</th>
+              <th className={th}>Mercado</th>
+              <th className={th}>Región</th>
+              <th className={th}><span>Almacén</span><span className="block">asociado</span></th>
+              <th className={thr}><span>Vtas</span><span className="block">Totales</span></th>
+              <th className={thr}><span>Vtas con</span><span className="block">Canje</span></th>
+              <th className={thr}><span>Elementos de</span><span className="block">Canje</span></th>
+              <th className={thr}><span>Unidades</span><span className="block">vendidas</span></th>
+              <th className={thr}>Ingresos</th>
+            </tr></thead>
             <tbody>{marketActivity.map((group) => {
               const hasDeliveries = group.rows.some((row) => row.unidadesCanjeEntregadas != null);
               const delivered = group.rows.reduce((sum, row) => sum + (Number(row.unidadesCanjeEntregadas) || 0), 0);
               return <tr key={`${group.region}-${group.city}-${group.market}-${group.warehouseId}`} className="border-t border-border/60">
-                <td className={td}>{group.region}</td><td className={td}>{group.city}</td><td className={td}>{group.market}</td>
+                <td className={td}>{group.city}</td><td className={td}>{group.market}</td><td className={td}>{group.region}</td>
                 <td className={td}>{group.warehouseId ? <button type="button" onClick={() => onWarehouseSelect(group.warehouseId, group.warehouse)} className="text-primary hover:underline">{group.warehouse}</button> : group.warehouse}</td>
-                <td className={tdr}>{formatNumber(group.rows.length)}</td><td className={tdr} title={hasDeliveries && group.rows.some((row) => row.unidadesCanjeEntregadas == null) ? 'Suma de unidades reportadas; algunas ventas no informan el dato.' : undefined}>{hasDeliveries ? formatNumber(delivered) : '—'}</td>
+                <td className={tdr}>{formatNumber(group.rows.length)}</td>
                 <td className={tdr}>{formatNumber(group.rows.reduce((sum, row) => sum + (Number(row.numeroCanjes) || 0), 0))}</td>
+                <td className={tdr} title={hasDeliveries && group.rows.some((row) => row.unidadesCanjeEntregadas == null) ? 'Suma de unidades reportadas; algunas ventas no informan el dato.' : undefined}>{hasDeliveries ? formatNumber(delivered) : '—'}</td>
                 <td className={tdr}>{formatNumber(group.rows.reduce((sum, row) => sum + (Number(row.unidadesTotales) || 0), 0))}</td>
                 <td className={tdr}>{formatMoney(group.rows.reduce((sum, row) => sum + (Number(row.ingresoTotal) || 0), 0))}</td>
               </tr>;
