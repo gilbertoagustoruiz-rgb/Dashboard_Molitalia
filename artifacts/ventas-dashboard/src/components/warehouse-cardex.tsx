@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { cityDisplayName, tastingContactsForRow, formatMoney, formatNumber, regionDisplayName } from '@/lib/sales';
+import { cityDisplayName, tastingContactsForRow, formatMoney, formatNumber } from '@/lib/sales';
 import type { MarketTastingRow, SalesRow } from '@/lib/sales';
 import { CanjeStockMatrix } from '@/components/canje-stock-matrix';
 import {
@@ -58,8 +58,8 @@ const thr = th.replace('text-left', 'text-right');
 const td = 'px-3 py-2 text-xs';
 const tdr = 'px-3 py-2 text-right text-xs font-data tabular-nums';
 
-export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows, salesRows, onWarehouseSelect, renderExport }: {
-  stockRows: StockRow[]; globalStockRows: StockRow[]; marketTastingRows: MarketTastingRow[]; salesRows: SalesRow[]; onWarehouseSelect: (warehouseId: string, warehouseName: string) => void; renderExport: Export;
+export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows, renderExport }: {
+  stockRows: StockRow[]; globalStockRows: StockRow[]; marketTastingRows: MarketTastingRow[]; renderExport: Export;
 }) {
   const lines = useMemo(() => (stockRows ?? []).map(toLine), [stockRows]);
   const globalLines = useMemo(() => (globalStockRows ?? []).map(toLine), [globalStockRows]);
@@ -142,39 +142,13 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
     canjeUse: canjeProducts.reduce((total, product) => total + product.consumo, 0),
     paneton900Saldo: panetonProducts.find((product) => product.id === 'PANETON_900G')?.saldo ?? 0,
     paneton85Saldo: panetonProducts.find((product) => product.id === 'PANETON_85G')?.saldo ?? 0,
-    sales: (salesRows ?? []).length,
-    delivered: (salesRows ?? []).reduce((total, row) => total + (Number(row.unidadesCanjeEntregadas) || 0), 0),
-  }), [canjeProducts, panetonProducts, salesRows]);
-
-  const marketActivity = useMemo(() => {
-    const groups = new Map<string, { region: string; warehouse: string; warehouseId: string; rows: SalesRow[] }>();
-    (salesRows ?? []).forEach((row) => {
-      const region = regionDisplayName(row) || 'Sin región registrada';
-      const warehouse = row.almacen || 'Sin almacén registrado';
-      const warehouseId = row.almacenId || row.almacen || '';
-      const key = [region, warehouseId].join('\u001f');
-      const group = groups.get(key) ?? { region, warehouse, warehouseId, rows: [] };
-      group.rows.push(row);
-      groups.set(key, group);
-    });
-    return [...groups.values()].sort((a, b) =>
-      a.region.localeCompare(b.region, 'es') || a.warehouse.localeCompare(b.warehouse, 'es'));
-  }, [salesRows]);
+  }), [canjeProducts, panetonProducts]);
 
   const productInventoryRows = [...globalProducts].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((product) => ({
     Producto: product.name,
     'Stock inicial': product.saldo + product.consumo,
     'Consumo de origen': product.consumo,
     'Saldo actual': product.saldo,
-  }));
-  const marketExportRows = marketActivity.map((group) => ({
-    Región: group.region, 'Almacén asociado': group.warehouse,
-    'Vtas Totales': group.rows.length,
-    'Vtas con Canje': group.rows.reduce((sum, row) => sum + (Number(row.numeroCanjes) || 0), 0),
-    'Elementos de Canje': group.rows.some((row) => row.unidadesCanjeEntregadas != null)
-      ? group.rows.reduce((sum, row) => sum + (Number(row.unidadesCanjeEntregadas) || 0), 0) : '',
-    'Unidades vendidas': group.rows.reduce((sum, row) => sum + (Number(row.unidadesTotales) || 0), 0),
-    'Ingresos (S/)': group.rows.reduce((sum, row) => sum + (Number(row.ingresoTotal) || 0), 0),
   }));
   const marketTastingExportRows = [
     ...marketTastingDetails.map((row) => ({
@@ -340,39 +314,6 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       renderExport={renderExport}
     />
 
-    <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-cardex-mercados">
-      <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
-        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-chart-3">Actividad comercial</p><h3 className="font-display mt-1 text-sm font-semibold">Ventas reales por región y almacén</h3></div>
-        {marketActivity.length > 0 && <div className="no-print">{renderExport('almacen-cardex-mercados', 'actividad-real-por-region-almacen', marketExportRows)}</div>}
-      </div>
-      {marketActivity.length === 0 ? <div className="p-3"><Empty title="Sin actividad de ventas real" /></div> :
-        <div className="overflow-x-auto scrollbar-thin">
-          <table className="w-full">
-            <thead className="bg-secondary/60"><tr>
-              <th className={th}>Región</th>
-              <th className={th}><span>Almacén</span><span className="block">asociado</span></th>
-              <th className={thr}><span>Vtas</span><span className="block">Totales</span></th>
-              <th className={thr}><span>Vtas con</span><span className="block">Canje</span></th>
-              <th className={thr}><span>Elementos de</span><span className="block">Canje</span></th>
-              <th className={thr}><span>Unidades</span><span className="block">vendidas</span></th>
-              <th className={thr}>Ingresos</th>
-            </tr></thead>
-            <tbody>{marketActivity.map((group) => {
-              const hasDeliveries = group.rows.some((row) => row.unidadesCanjeEntregadas != null);
-              const delivered = group.rows.reduce((sum, row) => sum + (Number(row.unidadesCanjeEntregadas) || 0), 0);
-              return <tr key={`${group.region}-${group.warehouseId}`} className="border-t border-border/60">
-                <td className={td}>{group.region}</td>
-                <td className={td}>{group.warehouseId ? <button type="button" onClick={() => onWarehouseSelect(group.warehouseId, group.warehouse)} className="text-primary hover:underline">{group.warehouse}</button> : group.warehouse}</td>
-                <td className={tdr}>{formatNumber(group.rows.length)}</td>
-                <td className={tdr}>{formatNumber(group.rows.reduce((sum, row) => sum + (Number(row.numeroCanjes) || 0), 0))}</td>
-                <td className={tdr} title={hasDeliveries && group.rows.some((row) => row.unidadesCanjeEntregadas == null) ? 'Suma de unidades reportadas; algunas ventas no informan el dato.' : undefined}>{hasDeliveries ? formatNumber(delivered) : '—'}</td>
-                <td className={tdr}>{formatNumber(group.rows.reduce((sum, row) => sum + (Number(row.unidadesTotales) || 0), 0))}</td>
-                <td className={tdr}>{formatMoney(group.rows.reduce((sum, row) => sum + (Number(row.ingresoTotal) || 0), 0))}</td>
-              </tr>;
-            })}</tbody>
-          </table>
-        </div>}
-    </article>
   </section>;
 }
 

@@ -644,8 +644,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                {!hasFilteredViewData ? <div className="mt-4"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
                  ? <MarketDetailView dashboard={dashboard} onSelect={(name) => applyChartFilter('mercado', name)} applyChartFilter={applyChartFilter} />
                 : activeView === 'kardex'
-                      ? warehouseModel ? <WarehouseCardex stockRows={stockSourceRows} globalStockRows={stockRows} marketTastingRows={marketTastingRows} salesRows={filteredRows}
-                        onWarehouseSelect={(_id, name) => setFilters((current) => current.almacen === name ? current : ({ ...current, almacen: name, mercado: '', promotor: '' }))}
+                      ? warehouseModel ? <WarehouseCardex stockRows={stockSourceRows} globalStockRows={stockRows} marketTastingRows={marketTastingRows}
                         renderExport={(id, name, data) => <ElementExportActions targetId={id} fileName={name} rows={data} />} />
                       : <KardexView data={dashboard.kardex} degustacionKardex={dashboard.degustacionKardex} rows={stockSourceRows} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
                   : activeView === 'tendencias'
