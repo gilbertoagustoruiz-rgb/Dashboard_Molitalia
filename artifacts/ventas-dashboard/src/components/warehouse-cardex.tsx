@@ -306,7 +306,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       title="Stock de canjes por ciudad y almacén"
       rows={warehouseCanjeRows}
       initialLabel="Stock inicial"
-      usedLabel="Consumo de origen"
+      usedLabel="Canje Utilizado"
       currentLabel="Saldo actual"
       emptyTitle="Sin saldos de canje por almacén"
       targetId="almacen-canje-por-almacen"
