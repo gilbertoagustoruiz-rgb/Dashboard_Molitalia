@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { CONTACTS_PER_PANETON, cityDisplayName, formatMoney, formatNumber, regionDisplayName } from '@/lib/sales';
+import { CONTACTS_PER_PANETON, formatMoney, formatNumber, regionDisplayName } from '@/lib/sales';
 import type { SalesRow } from '@/lib/sales';
 import {
   Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -86,20 +86,18 @@ export function WarehouseCardex({ stockRows, globalStockRows, salesRows, onWareh
   }), [canjeProducts, panetonProducts, salesRows]);
 
   const marketActivity = useMemo(() => {
-    const groups = new Map<string, { region: string; city: string; market: string; warehouse: string; warehouseId: string; rows: SalesRow[] }>();
+    const groups = new Map<string, { region: string; warehouse: string; warehouseId: string; rows: SalesRow[] }>();
     (salesRows ?? []).forEach((row) => {
       const region = regionDisplayName(row) || 'Sin región registrada';
-      const city = cityDisplayName(row) || row.distrito || 'Sin ciudad registrada';
-      const market = row.mercado || 'Sin mercado registrado';
       const warehouse = row.almacen || 'Sin almacén registrado';
       const warehouseId = row.almacenId || row.almacen || '';
-      const key = [region, city, market, warehouseId].join('\u001f');
-      const group = groups.get(key) ?? { region, city, market, warehouse, warehouseId, rows: [] };
+      const key = [region, warehouseId].join('\u001f');
+      const group = groups.get(key) ?? { region, warehouse, warehouseId, rows: [] };
       group.rows.push(row);
       groups.set(key, group);
     });
     return [...groups.values()].sort((a, b) =>
-      a.region.localeCompare(b.region, 'es') || a.city.localeCompare(b.city, 'es') || a.market.localeCompare(b.market, 'es') || a.warehouse.localeCompare(b.warehouse, 'es'));
+      a.region.localeCompare(b.region, 'es') || a.warehouse.localeCompare(b.warehouse, 'es'));
   }, [salesRows]);
 
   const productInventoryRows = [...globalProducts].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((product) => ({
@@ -109,7 +107,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, salesRows, onWareh
     'Saldo actual': product.saldo,
   }));
   const marketExportRows = marketActivity.map((group) => ({
-    Ciudad: group.city, Mercado: group.market, Región: group.region, 'Almacén asociado': group.warehouse,
+    Región: group.region, 'Almacén asociado': group.warehouse,
     'Vtas Totales': group.rows.length,
     'Vtas con Canje': group.rows.reduce((sum, row) => sum + (Number(row.numeroCanjes) || 0), 0),
     'Elementos de Canje': group.rows.some((row) => row.unidadesCanjeEntregadas != null)
@@ -215,15 +213,13 @@ export function WarehouseCardex({ stockRows, globalStockRows, salesRows, onWareh
 
     <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-cardex-mercados">
       <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
-        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-chart-3">Actividad comercial</p><h3 className="font-display mt-1 text-sm font-semibold">Ventas reales por región, ciudad, mercado y almacén</h3><p className="text-[10px] text-muted-foreground">Entregas físicas de venta usan el dato reportado; nunca se mezclan con consumo del almacén.</p></div>
-        {marketActivity.length > 0 && <div className="no-print">{renderExport('almacen-cardex-mercados', 'actividad-real-por-mercado', marketExportRows)}</div>}
+        <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-chart-3">Actividad comercial</p><h3 className="font-display mt-1 text-sm font-semibold">Ventas reales por región y almacén</h3><p className="text-[10px] text-muted-foreground">Entregas físicas de venta usan el dato reportado; nunca se mezclan con consumo del almacén.</p></div>
+        {marketActivity.length > 0 && <div className="no-print">{renderExport('almacen-cardex-mercados', 'actividad-real-por-region-almacen', marketExportRows)}</div>}
       </div>
       {marketActivity.length === 0 ? <div className="p-3"><Empty title="Sin actividad de ventas real" text="No hay ventas registradas para estos filtros. Los saldos centrales anteriores permanecen visibles sin ventas." /></div> :
         <div className="overflow-x-auto scrollbar-thin">
           <table className="w-full">
             <thead className="bg-secondary/60"><tr>
-              <th className={th}>Ciudad</th>
-              <th className={th}>Mercado</th>
               <th className={th}>Región</th>
               <th className={th}><span>Almacén</span><span className="block">asociado</span></th>
               <th className={thr}><span>Vtas</span><span className="block">Totales</span></th>
@@ -235,8 +231,8 @@ export function WarehouseCardex({ stockRows, globalStockRows, salesRows, onWareh
             <tbody>{marketActivity.map((group) => {
               const hasDeliveries = group.rows.some((row) => row.unidadesCanjeEntregadas != null);
               const delivered = group.rows.reduce((sum, row) => sum + (Number(row.unidadesCanjeEntregadas) || 0), 0);
-              return <tr key={`${group.region}-${group.city}-${group.market}-${group.warehouseId}`} className="border-t border-border/60">
-                <td className={td}>{group.city}</td><td className={td}>{group.market}</td><td className={td}>{group.region}</td>
+              return <tr key={`${group.region}-${group.warehouseId}`} className="border-t border-border/60">
+                <td className={td}>{group.region}</td>
                 <td className={td}>{group.warehouseId ? <button type="button" onClick={() => onWarehouseSelect(group.warehouseId, group.warehouse)} className="text-primary hover:underline">{group.warehouse}</button> : group.warehouse}</td>
                 <td className={tdr}>{formatNumber(group.rows.length)}</td>
                 <td className={tdr}>{formatNumber(group.rows.reduce((sum, row) => sum + (Number(row.numeroCanjes) || 0), 0))}</td>
