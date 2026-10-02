@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { CONTACTS_PER_PANETON, formatMoney, formatNumber, regionDisplayName } from '@/lib/sales';
-import type { SalesRow } from '@/lib/sales';
+import type { MarketTastingRow, SalesRow } from '@/lib/sales';
 import {
   Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
@@ -59,11 +59,15 @@ const thr = th.replace('text-left', 'text-right');
 const td = 'px-3 py-2 text-xs';
 const tdr = 'px-3 py-2 text-right text-xs font-data tabular-nums';
 
-export function WarehouseCardex({ stockRows, globalStockRows, salesRows, onWarehouseSelect, renderExport }: {
-  stockRows: StockRow[]; globalStockRows: StockRow[]; salesRows: SalesRow[]; onWarehouseSelect: (warehouseId: string, warehouseName: string) => void; renderExport: Export;
+export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows, salesRows, onWarehouseSelect, renderExport }: {
+  stockRows: StockRow[]; globalStockRows: StockRow[]; marketTastingRows: MarketTastingRow[]; salesRows: SalesRow[]; onWarehouseSelect: (warehouseId: string, warehouseName: string) => void; renderExport: Export;
 }) {
   const lines = useMemo(() => (stockRows ?? []).map(toLine), [stockRows]);
   const globalLines = useMemo(() => (globalStockRows ?? []).map(toLine), [globalStockRows]);
+  const marketTastingTotals = useMemo(() => (marketTastingRows ?? []).reduce((totals, row) => ({
+    contactsRegistered: totals.contactsRegistered + row.contactsRegistered,
+    panetonesUsed: totals.panetonesUsed + row.panetonesUsed,
+  }), { contactsRegistered: 0, panetonesUsed: 0 }), [marketTastingRows]);
 
   const products = useMemo(() => summarizeProducts(lines), [lines]);
   const globalProducts = useMemo(() => summarizeProducts(globalLines), [globalLines]);
@@ -115,6 +119,24 @@ export function WarehouseCardex({ stockRows, globalStockRows, salesRows, onWareh
     'Unidades vendidas': group.rows.reduce((sum, row) => sum + (Number(row.unidadesTotales) || 0), 0),
     'Ingresos (S/)': group.rows.reduce((sum, row) => sum + (Number(row.ingresoTotal) || 0), 0),
   }));
+  const marketTastingExportRows = [
+    ...(marketTastingRows ?? []).map((row) => ({
+      Región: row.region,
+      Ciudad: row.city,
+      Mercado: row.market,
+      'Almacén asociado': row.warehouse,
+      'Contactos registrados': row.contactsRegistered,
+      'Panetones usados': row.panetonesUsed,
+    })),
+    {
+      Región: 'Total general',
+      Ciudad: '',
+      Mercado: '',
+      'Almacén asociado': '',
+      'Contactos registrados': marketTastingTotals.contactsRegistered,
+      'Panetones usados': marketTastingTotals.panetonesUsed,
+    },
+  ];
   const canjeChartRows = canjeProducts.map((product) => ({
     Producto: product.name,
     'Saldo actual (unidades)': product.saldo,
@@ -207,6 +229,45 @@ export function WarehouseCardex({ stockRows, globalStockRows, salesRows, onWareh
               <td className={tdr}>{formatNumber(product['Consumo de origen'])}</td>
               <td className={`${tdr} ${product['Saldo actual'] < 0 ? 'text-destructive' : ''}`}>{formatNumber(product['Saldo actual'])}</td>
             </tr>)}</tbody>
+          </table>
+        </div>}
+    </article>
+
+    <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-degustacion-mercados">
+      <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[.14em] text-chart-2">Degustación · actividad por mercado</p>
+          <h3 className="font-display mt-1 text-sm font-semibold">Detalle por región, ciudad y mercado</h3>
+          <p className="text-[10px] text-muted-foreground">Contactos y panetones usados según cierres. El saldo se registra por almacén y no se reparte entre mercados.</p>
+        </div>
+        {marketTastingRows.length > 0 && <div className="no-print">{renderExport('almacen-degustacion-mercados', 'degustacion-por-region-ciudad-mercado', marketTastingExportRows)}</div>}
+      </div>
+      {marketTastingRows.length === 0 ? <div className="p-3"><Empty title="Sin datos de degustación por mercado" text="No hay mercados ni cierres disponibles en la fuente actual." /></div> :
+        <div className="overflow-x-auto scrollbar-thin">
+          <table className="w-full">
+            <thead className="bg-secondary/60"><tr>
+              <th className={th}>Región</th>
+              <th className={th}>Ciudad</th>
+              <th className={th}>Mercado</th>
+              <th className={th}><span>Almacén</span><span className="block">asociado</span></th>
+              <th className={thr}><span>Contactos</span><span className="block">registrados</span></th>
+              <th className={thr}><span>Panetones</span><span className="block">usados</span></th>
+            </tr></thead>
+            <tbody>{marketTastingRows.map((row) => <tr key={row.marketId || `${row.region}-${row.city}-${row.market}`} className="border-t border-border/60">
+              <td className={td}>{row.region}</td>
+              <td className={td}>{row.city}</td>
+              <td className={td}>{row.market}</td>
+              <td className={td}>{row.warehouse}</td>
+              <td className={tdr}>{formatNumber(row.contactsRegistered)}</td>
+              <td className={tdr}>{formatNumber(row.panetonesUsed)}</td>
+            </tr>)}</tbody>
+            <tfoot className="border-t border-border bg-secondary/40">
+              <tr>
+                <td className="px-3 py-2 text-xs font-semibold" colSpan={4}>Total general</td>
+                <td className={tdr}>{formatNumber(marketTastingTotals.contactsRegistered)}</td>
+                <td className={tdr}>{formatNumber(marketTastingTotals.panetonesUsed)}</td>
+              </tr>
+            </tfoot>
           </table>
         </div>}
     </article>

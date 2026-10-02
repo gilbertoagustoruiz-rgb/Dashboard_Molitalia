@@ -46,6 +46,17 @@ export type SalesRow = {
   fotoCanje?: string;
 };
 
+export type MarketTastingRow = {
+  marketId: string;
+  region: string;
+  city: string;
+  market: string;
+  warehouseId: string;
+  warehouse: string;
+  contactsRegistered: number;
+  panetonesUsed: number;
+};
+
 function normalizeLocationLabel(value: string) {
   return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleUpperCase('es');
 }

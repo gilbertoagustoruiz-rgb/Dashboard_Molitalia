@@ -165,7 +165,11 @@ async function handleDashboardData(request, response) {
 
 function dashboardSignature(payload) {
   // Compare all business fields; generatedAt changes on every poll.
-  return JSON.stringify({ rows: payload.rows || [], stockRows: payload.stockRows || [] });
+  return JSON.stringify({
+    rows: payload.rows || [],
+    stockRows: payload.stockRows || [],
+    marketTastingRows: payload.marketTastingRows || [],
+  });
 }
 
 async function handleDashboardEvents(request, response) {

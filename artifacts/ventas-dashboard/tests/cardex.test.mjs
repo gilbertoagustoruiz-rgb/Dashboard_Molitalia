@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
 import { canjeProductUsage } from '../live-data.mjs';
 import { deriveDashboard, tastingStockUsed, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
-import { buildWarehouseStockRows } from '../warehouse-data.mjs';
+import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
 
 const sale = (overrides = {}) => ({
   codigoVenta: 'test', fecha: '2026-10-02', promotor: 'Test', rolPromotor: '',
@@ -85,6 +85,27 @@ test('warehouses without sales remain visible, and zero balance is not replaced'
   const rows = buildWarehouseStockRows([{ id: 'W2', name: 'Huaraz', stock: { AVENA: 0 } }], [], []);
   assert.equal(rows[0].saldoAlmacen, 0);
   assert.equal(rows[0].almacen, 'Huaraz');
+});
+test('market tasting details show closure contacts and usage without allocating warehouse balances', () => {
+  const rows = buildMarketTastingRows([
+    { id: 'W1', name: 'Trujillo', stock: { PANETON_900G: 100 } },
+  ], [
+    { id: 'M1', name: 'La Hermelinda', region: 'Norte', province: 'Trujillo', data: { warehouseId: 'W1' } },
+    { id: 'M2', name: 'Palermo', region: 'Norte', province: 'Trujillo', warehouseId: 'W1' },
+  ], new Map([
+    ['M1', { units: 2, contacts: 80 }],
+    ['MISSING', { units: 1, contacts: 0 }],
+  ]));
+  const hermelinda = rows.find((row) => row.marketId === 'M1');
+  const palermo = rows.find((row) => row.marketId === 'M2');
+  const missingMarket = rows.find((row) => row.marketId === 'MISSING');
+  assert.equal(hermelinda.warehouse, 'Trujillo');
+  assert.equal(hermelinda.contactsRegistered, 80);
+  assert.equal(hermelinda.panetonesUsed, 2);
+  assert.equal(palermo.contactsRegistered, 0);
+  assert.equal(palermo.panetonesUsed, 0);
+  assert.equal(missingMarket.market, 'Mercado no registrado');
+  assert.ok(rows.every((row) => !('stockAssigned' in row)));
 });
 test('warehouse filter combines with the market stored in each sale', () => {
   const rows = [sale({ almacen: 'TRUJILLO', mercado: 'LA HERMELINDA' }), sale({ almacen: 'TRUJILLO', mercado: 'PALERMO' }), sale({ almacen: 'FIORI', mercado: 'FIORI' })];

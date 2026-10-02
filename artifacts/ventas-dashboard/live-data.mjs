@@ -1,8 +1,7 @@
 import pg from 'pg';
-import { buildWarehouseStockRows, sourceRecord } from './warehouse-data.mjs';
+import { buildMarketTastingRows, buildWarehouseStockRows, sourceRecord } from './warehouse-data.mjs';
 
 const { Pool } = pg;
-const DEGUSTATION_CONTACTS_PER_UNIT = 80;
 const EXCLUDED_PROMOTER_NAME = 'PROMOTOR PRUEBA';
 const EXCLUDED_PROMOTER_DNI = '12345678';
 const BELOW_TRADE_APP_URL = String(process.env.BELOW_TRADE_APP_URL || 'https://below-trade-panetones.replit.app').replace(/\/+$/, '');
@@ -302,10 +301,12 @@ async function loadBelowTradeDashboardDataFromApi() {
     current.contacts += usedUnits > 0 ? contacts : 0;
     tastingActivityByMarket.set(marketId, current);
   });
+  const marketTastingRows = buildMarketTastingRows([...warehouses.values()], [...markets.values()], tastingActivityByMarket);
 
   return {
     rows,
     stockRows: buildWarehouseStockRows(snapshot.warehouses, snapshot.warehouseMovements || snapshot.warehouse_movements || [], [...markets.values()], tastingActivityByMarket, blankSalesRow),
+    marketTastingRows,
     stockModel: 'warehouse',
     source: 'Below Trade Panetones · API en vivo',
     generatedAt: new Date().toISOString(),
@@ -366,7 +367,9 @@ async function loadBelowTradeDashboardDataFromDatabase() {
         COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id) AS promoter_id,
         COALESCE(NULLIF(sc.data->>'marketId', ''), NULLIF(sc.market_id, ''), a.market_ids[1]) AS market_id,
         SUM(COALESCE(NULLIF(sc.data->>'tastingUsed', '')::numeric, sc.tasting_used, 0)) AS tasting_used,
-        SUM(CASE WHEN COALESCE(NULLIF(sc.data->>'tastingUsed', '')::numeric, sc.tasting_used, 0) > 0 THEN COALESCE(NULLIF(sc.data->>'leads', '')::numeric, sc.leads, 0) ELSE 0 END) AS contacts
+         SUM(CASE WHEN COALESCE(NULLIF(sc.data->>'tastingUsed', '')::numeric, sc.tasting_used, 0) > 0
+           THEN COALESCE(NULLIF(sc.data->>'leads', '')::numeric, NULLIF(sc.data->>'contacts', '')::numeric, sc.leads, 0)
+           ELSE 0 END) AS contacts
       FROM public.session_closures sc
       LEFT JOIN public.assignments a ON a.promoter_id = COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id)
       LEFT JOIN public.users u ON u.id = COALESCE(NULLIF(sc.data->>'promoterId', ''), sc.promoter_id)
@@ -458,7 +461,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
   closuresResult.rows.forEach((row) => {
     const activity = {
       units: numberValue(row.tasting_used),
-      contacts: numberValue(row.contacts, numberValue(row.tasting_used) * DEGUSTATION_CONTACTS_PER_UNIT),
+      contacts: numberValue(row.contacts),
     };
     const marketActivity = tastingActivityByMarket.get(row.market_id) || { units: 0, contacts: 0 };
     marketActivity.units += activity.units;
@@ -469,6 +472,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
   return {
     rows,
     stockRows: buildWarehouseStockRows(warehousesResult.rows, warehouseMovementsResult.rows, marketsResult.rows, tastingActivityByMarket, blankSalesRow),
+    marketTastingRows: buildMarketTastingRows(warehousesResult.rows, marketsResult.rows, tastingActivityByMarket),
     stockModel: 'warehouse',
     source: 'Below Trade Panetones',
     generatedAt: new Date().toISOString(),

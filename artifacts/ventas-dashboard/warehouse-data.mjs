@@ -41,3 +41,50 @@ export function buildWarehouseStockRows(warehouseRows, movementRows, marketRows,
     });
   });
 }
+
+export function buildMarketTastingRows(warehouseRows, marketRows, activityByMarket = new Map()) {
+  const warehouses = new Map(warehouseRows.map(sourceRecord).map((warehouse) => [String(warehouse.id || ''), warehouse]));
+  const markets = marketRows.map(sourceRecord);
+  const knownMarketIds = new Set();
+  const rows = markets.map((market) => {
+    const id = String(market.id || '');
+    knownMarketIds.add(id);
+    const warehouseId = String(market.warehouseId || market.warehouse_id || '');
+    const warehouse = warehouses.get(warehouseId) || {};
+    const activity = activityByMarket.get(id) || {};
+    return {
+      marketId: id,
+      region: String(market.region || '') || 'Sin dato',
+      city: String(market.province || market.district || market.city || '') || 'Sin dato',
+      market: String(market.name || id || '') || 'Sin mercado registrado',
+      warehouseId,
+      warehouse: String(warehouse.name || warehouseId || '') || 'Sin almacén asociado',
+      contactsRegistered: number(activity.contacts),
+      panetonesUsed: number(activity.units),
+    };
+  });
+
+  for (const [rawMarketId, activity] of activityByMarket) {
+    const marketId = String(rawMarketId || '');
+    if (knownMarketIds.has(marketId)) continue;
+    const contactsRegistered = number(activity?.contacts);
+    const panetonesUsed = number(activity?.units);
+    if (!contactsRegistered && !panetonesUsed) continue;
+    rows.push({
+      marketId: marketId || '__sin_mercado__',
+      region: 'Sin dato',
+      city: 'Sin dato',
+      market: marketId ? 'Mercado no registrado' : 'Sin mercado registrado',
+      warehouseId: '',
+      warehouse: 'Sin almacén asociado',
+      contactsRegistered,
+      panetonesUsed,
+    });
+  }
+
+  return rows.sort((left, right) =>
+    left.region.localeCompare(right.region, 'es')
+      || left.city.localeCompare(right.city, 'es')
+      || left.market.localeCompare(right.market, 'es')
+      || left.warehouse.localeCompare(right.warehouse, 'es'));
+}

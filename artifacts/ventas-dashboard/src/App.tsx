@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { CONTACTS_PER_PANETON, tastingStockUsed, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { CONTACTS_PER_PANETON, tastingStockUsed, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -393,6 +393,7 @@ function EmptyFiltered({ onClear }: { onClear: () => void }) {
 function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }) {
   const [rows, setRows] = useState<SalesRow[]>([]);
   const [stockRows, setStockRows] = useState<SalesRow[]>([]);
+  const [marketTastingRows, setMarketTastingRows] = useState<MarketTastingRow[]>([]);
   const [warehouseModel, setWarehouseModel] = useState(false);
   const [fileName, setFileName] = useState('ventas-base.xlsx');
   const [loading, setLoading] = useState(true);
@@ -413,6 +414,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       if (!parsed.length) throw new Error('La hoja no contiene unidades vendidas después de sus encabezados.');
       setRows(parsed.filter((row) => !isExcludedPromoterRow(row)));
       setStockRows([]);
+      setMarketTastingRows([]);
       setWarehouseModel(false);
       setFileName(name);
       setFilters(emptyFilters);
@@ -438,6 +440,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
         if (!cancelled && initialLoadVersion === loadVersion.current) {
           setRows(parsed.filter((row) => !isExcludedPromoterRow(row)));
           setStockRows([]);
+          setMarketTastingRows([]);
           setWarehouseModel(false);
           setFileName('ventas-base.xlsx');
           setFilters(emptyFilters);
@@ -457,12 +460,13 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       try {
         const response = await fetch(dashboardDataApi, { cache: 'no-store' });
         if (!response.ok) throw new Error('La base conectada no está disponible.');
-        const payload = await response.json() as { rows?: SalesRow[]; stockRows?: SalesRow[]; source?: string; stockModel?: string };
-        if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows)) throw new Error('La base conectada devolvió un formato inválido.');
+        const payload = await response.json() as { rows?: SalesRow[]; stockRows?: SalesRow[]; marketTastingRows?: MarketTastingRow[]; source?: string; stockModel?: string };
+        if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows) || !Array.isArray(payload.marketTastingRows)) throw new Error('La base conectada devolvió un formato inválido.');
         if (cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return true;
         setError('');
         setRows(payload.rows.filter((row) => !isExcludedPromoterRow(row)));
         setStockRows(payload.stockRows.filter((row) => !isExcludedPromoterRow(row)));
+        setMarketTastingRows(payload.marketTastingRows);
         setWarehouseModel(payload.stockModel === 'warehouse');
         setFileName(payload.source || 'Below Trade Panetones');
         if (initial) {
@@ -486,11 +490,12 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       };
       eventSource.onmessage = (event) => {
         try {
-          const payload = JSON.parse(event.data) as { rows?: SalesRow[]; stockRows?: SalesRow[]; source?: string; stockModel?: string };
-          if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows) || cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return;
+          const payload = JSON.parse(event.data) as { rows?: SalesRow[]; stockRows?: SalesRow[]; marketTastingRows?: MarketTastingRow[]; source?: string; stockModel?: string };
+          if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows) || !Array.isArray(payload.marketTastingRows) || cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return;
           setError('');
           setRows(payload.rows.filter((row) => !isExcludedPromoterRow(row)));
           setStockRows(payload.stockRows.filter((row) => !isExcludedPromoterRow(row)));
+          setMarketTastingRows(payload.marketTastingRows);
           setWarehouseModel(payload.stockModel === 'warehouse');
           setFileName(payload.source || 'Below Trade Panetones · SSE en vivo');
         } catch {
@@ -638,7 +643,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                {!hasFilteredViewData ? <div className="mt-4"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
                  ? <MarketDetailView dashboard={dashboard} onSelect={(name) => applyChartFilter('mercado', name)} applyChartFilter={applyChartFilter} />
                 : activeView === 'kardex'
-                      ? warehouseModel ? <WarehouseCardex stockRows={stockSourceRows} globalStockRows={stockRows} salesRows={filteredRows}
+                      ? warehouseModel ? <WarehouseCardex stockRows={stockSourceRows} globalStockRows={stockRows} marketTastingRows={marketTastingRows} salesRows={filteredRows}
                         onWarehouseSelect={(_id, name) => setFilters((current) => current.almacen === name ? current : ({ ...current, almacen: name, mercado: '', promotor: '' }))}
                         renderExport={(id, name, data) => <ElementExportActions targetId={id} fileName={name} rows={data} />} />
                       : <KardexView data={dashboard.kardex} degustacionKardex={dashboard.degustacionKardex} rows={stockSourceRows} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
