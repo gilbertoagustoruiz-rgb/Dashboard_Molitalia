@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { tastingContactsForRow, formatMoney, formatNumber, regionDisplayName } from '@/lib/sales';
+import { cityDisplayName, tastingContactsForRow, formatMoney, formatNumber, regionDisplayName } from '@/lib/sales';
 import type { MarketTastingRow, SalesRow } from '@/lib/sales';
+import { CanjeStockMatrix } from '@/components/canje-stock-matrix';
 import {
   Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
@@ -62,6 +63,17 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
 }) {
   const lines = useMemo(() => (stockRows ?? []).map(toLine), [stockRows]);
   const globalLines = useMemo(() => (globalStockRows ?? []).map(toLine), [globalStockRows]);
+  const warehouseCanjeRows = useMemo(() => (stockRows ?? [])
+    .filter((row) => row.tipo === 'ALMACEN_CANJE')
+    .map((row) => ({
+      city: cityDisplayName(row) || 'Sin dato',
+      warehouseId: row.almacenId || row.almacen || '',
+      warehouse: row.almacen || row.almacenId || '',
+      product: row.producto,
+      initial: (row.saldoAlmacen ?? 0) + (row.consumoCanjeAlmacen ?? 0),
+      used: row.consumoCanjeAlmacen ?? 0,
+      current: row.saldoAlmacen ?? 0,
+    })), [stockRows]);
   const marketTastingDetails = useMemo(() => {
     const marketGroups = new Map<string, {
       region: string; marketId: string; market: string; warehouseId: string; warehouse: string;
@@ -315,6 +327,18 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
     </article>
 
     </div>
+
+    <CanjeStockMatrix
+      title="Stock de canjes por ciudad y almacén"
+      rows={warehouseCanjeRows}
+      initialLabel="Stock inicial"
+      usedLabel="Consumo de origen"
+      currentLabel="Saldo actual"
+      emptyTitle="Sin saldos de canje por almacén"
+      targetId="almacen-canje-por-almacen"
+      fileName="kardex-promocional-por-almacen"
+      renderExport={renderExport}
+    />
 
     <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-cardex-mercados">
       <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">

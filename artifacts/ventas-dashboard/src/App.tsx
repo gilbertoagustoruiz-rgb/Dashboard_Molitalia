@@ -13,6 +13,7 @@ import NotFound from '@/pages/not-found';
 import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 import belowTradeLogo from '@assets/image_1789345811585.png';
 import { WarehouseCardex } from '@/components/warehouse-cardex';
+import { CanjeStockMatrix } from '@/components/canje-stock-matrix';
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -868,6 +869,17 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
     || (canjeProduct === 'Avena Clásica' ? /avena/i : canjeProduct === 'Spaguetti' ? /spag/i : new RegExp(canjeProduct, 'i')).test(row.producto);
   const territorialCanjeRows = rows.filter(productMatches);
   const uncovered = territorialCanjeRows.reduce((total, row) => total + Math.max(0, row.canjesRealizados - row.canjesEntregados), 0);
+  const warehouseAssignmentRows = territorialCanjeRows
+    .filter((row) => row.tipo === 'ASIGNACION_CANJE')
+    .map((row) => ({
+      city: cityDisplayName(row) || 'Sin dato',
+      warehouseId: row.almacenId || row.almacen || '',
+      warehouse: row.almacen || row.almacenId || '',
+      product: row.producto,
+      initial: row.canjesEntregados,
+      used: row.canjesRealizados,
+      current: row.stockCanjesRestante,
+    }));
   return <section className="mt-4">
       {canjeProduct && <button type="button" onClick={() => setCanjeProduct('')} className="mb-3 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-primary">Quitar filtro de canje: {canjeProduct}</button>}
       {uncovered > 0 && <p role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">Hay {formatNumber(uncovered)} unidades de canje utilizadas sin cobertura en la asignación personal registrada. Los saldos de esos promotores se muestran en cero; revisa sus asignaciones en el aplicativo fuente.</p>}
@@ -896,6 +908,17 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
     <div className="mt-3">
       <RegionalStockByKindTable rows={territorialCanjeRows} kind="canjes" />
     </div>
+    {warehouseAssignmentRows.length > 0 && <CanjeStockMatrix
+      title="Stock de canjes por ciudad y almacén"
+      rows={warehouseAssignmentRows}
+      initialLabel="Stock asignado"
+      usedLabel="Unidades utilizadas"
+      currentLabel="Stock actual"
+      emptyTitle="Sin asignaciones de canje por almacén"
+      targetId="kardex-canjes-almacenes"
+      fileName="kardex-canjes-por-almacen"
+      renderExport={(id, fileName, exportRows) => <ElementExportActions targetId={id} fileName={fileName} rows={exportRows} />}
+    />}
   </section>;
 }
 
