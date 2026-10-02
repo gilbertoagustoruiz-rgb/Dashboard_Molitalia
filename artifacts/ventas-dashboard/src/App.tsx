@@ -59,7 +59,10 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
   worksheet.columns = [
     { key: 'fecha', width: 14 },
     { key: 'semana', width: 19 },
-    { key: 'canjes', width: 11 },
+    { key: 'numeroCanjes', width: 14 },
+    { key: 'canjesEntregados', width: 17 },
+    { key: 'canjesRealizados', width: 17 },
+    { key: 'stockCanjesRestante', width: 18 },
     { key: 'fotoBoleta', width: 54 },
     { key: 'fotoCanje', width: 54 },
     { key: 'region', width: 16 },
@@ -71,9 +74,9 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
   ];
 
   worksheet.mergeCells('A1:C2');
-  worksheet.mergeCells('D1:K2');
-  worksheet.mergeCells('A3:K3');
-  worksheet.mergeCells('A4:K4');
+  worksheet.mergeCells('D1:N2');
+  worksheet.mergeCells('A3:N3');
+  worksheet.mergeCells('A4:N4');
   worksheet.getRow(1).height = 25;
   worksheet.getRow(2).height = 25;
   worksheet.getRow(3).height = 20;
@@ -82,7 +85,7 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
   worksheet.getCell('D1').font = { name: 'Arial', size: 18, bold: true, color: { argb: 'FFFFFFFF' } };
   worksheet.getCell('D1').alignment = { vertical: 'middle', horizontal: 'left' };
   worksheet.getCell('D1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF183C4E' } };
-  worksheet.getCell('A3').value = 'Una fila por venta con canje, sus fotos y el comentario de venta';
+  worksheet.getCell('A3').value = 'Una fila por venta con canjes registrados, entregados, realizados y saldo';
   worksheet.getCell('A3').font = { name: 'Arial', size: 10, italic: true, color: { argb: 'FF64748B' } };
   worksheet.getCell('A3').alignment = { vertical: 'middle' };
   worksheet.getCell('A4').value = `Generado: ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date())}`;
@@ -93,7 +96,7 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
   worksheet.addImage(logoId, { tl: { col: 0.12, row: 0.12 }, ext: { width: 170, height: 48 } });
 
   const headerRow = worksheet.getRow(5);
-  headerRow.values = ['Fecha', 'Semana', 'Canjes', 'URL foto boleta', 'URL foto canje', 'Región', 'Ciudad', 'Mercado', 'Cliente', 'Comentario de\nventa', 'Promotor'];
+  headerRow.values = ['Fecha', 'Semana', 'N.º de canjes', 'Canjes entregados', 'Canjes realizados', 'Stock canjes restante', 'URL foto boleta', 'URL foto canje', 'Región', 'Ciudad', 'Mercado', 'Cliente', 'Comentario de\nventa', 'Promotor'];
   headerRow.height = 30;
   headerRow.eachCell((cell) => {
     cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -109,7 +112,10 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
     const row = worksheet.addRow({
       fecha: item.fecha,
       semana: item.semana,
-      canjes: item.totalCanjes,
+      numeroCanjes: item.detalleVenta.numeroCanjes,
+      canjesEntregados: item.detalleVenta.canjesEntregados,
+      canjesRealizados: item.detalleVenta.canjesRealizados,
+      stockCanjesRestante: item.detalleVenta.stockCanjesRestante,
       fotoBoleta: boletaUrl ? { text: resolvePhotoUrl(boletaUrl), hyperlink: resolvePhotoUrl(boletaUrl) } : 'Sin foto',
       fotoCanje: canjeUrl ? { text: resolvePhotoUrl(canjeUrl), hyperlink: resolvePhotoUrl(canjeUrl) } : 'Sin foto',
       region: item.region,
@@ -122,16 +128,42 @@ async function downloadTrendComparisonExcel(rows: TrendTableRow[]) {
     row.height = Math.min(90, Math.max(30, Math.ceil(item.comentario.length / 50) * 15));
     row.eachCell((cell, columnNumber) => {
       cell.font = { name: 'Arial', size: 9, color: { argb: 'FF233142' } };
-      cell.alignment = { vertical: 'middle', horizontal: columnNumber === 3 ? 'right' : 'left', wrapText: true };
+      cell.alignment = { vertical: 'middle', horizontal: [3, 4, 5, 6].includes(columnNumber) ? 'right' : 'left', wrapText: true };
       cell.border = { bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } } };
       if (index % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4FAF9' } };
     });
-    [4, 5].forEach((columnNumber) => {
+    [7, 8].forEach((columnNumber) => {
       const cell = row.getCell(columnNumber);
       if (cell.hyperlink) cell.font = { name: 'Arial', size: 9, underline: true, color: { argb: 'FF147D78' } };
     });
-    row.getCell(3).font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF147D78' } };
+    row.getCell(5).font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF147D78' } };
   });
+
+  const completeRows = salesExportRows(rows.map((item) => item.detalleVenta));
+  if (completeRows.length) {
+    const detailsWorksheet = workbook.addWorksheet('Detalle completo', { views: [{ state: 'frozen', ySplit: 1 }] });
+    const detailHeaders = Object.keys(completeRows[0]);
+    detailsWorksheet.columns = detailHeaders.map((header) => ({
+      header,
+      key: header,
+      width: /foto|url/i.test(header) ? 42 : /comentario|detalle stock/i.test(header) ? 38 : /producto|unidades por marca|mecánica/i.test(header) ? 26 : 19,
+    }));
+    detailsWorksheet.getRow(1).height = 34;
+    detailsWorksheet.getRow(1).eachCell((cell) => {
+      cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF183C4E' } };
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    });
+    completeRows.forEach((record, index) => {
+      const row = detailsWorksheet.addRow(record);
+      row.height = 32;
+      row.eachCell((cell) => {
+        cell.font = { name: 'Arial', size: 9, color: { argb: 'FF233142' } };
+        cell.alignment = { vertical: 'middle', wrapText: true };
+        if (index % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4FAF9' } };
+      });
+    });
+  }
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -236,6 +268,7 @@ function salesExportRows(rows: SalesRow[]): ExportRow[] {
     Promotor: row.promotor,
     'Rol del promotor': row.rolPromotor,
     Cliente: row.cliente,
+    'Categoría del cliente': row.categoriaCliente,
     Mercado: row.mercado,
     Región: regionDisplayName(row),
     Departamento: row.departamento,
@@ -1047,16 +1080,89 @@ function TrendSelect({ label, value, options, allLabel, onChange }: { label: str
 }
 
 function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
+  const [expandedRow, setExpandedRow] = useState<string | null>(null);
+  const detailFields = (sale: SalesRow, weekLabel: string): [string, string][] => [
+    ['Código de venta', sale.codigoVenta],
+    ['Fecha', sale.fecha],
+    ['Semana', weekLabel],
+    ['Cliente', sale.cliente],
+    ['Categoría de cliente', sale.categoriaCliente],
+    ['Mercado', sale.mercado],
+    ['Región', regionDisplayName(sale)],
+    ['Departamento', sale.departamento],
+    ['Ciudad', cityDisplayName(sale)],
+    ['Distrito', sale.distrito],
+    ['Promotor', sale.promotor],
+    ['Rol del promotor', sale.rolPromotor],
+    ['Tipo', sale.tipo],
+    ['Mecánica', getMechanicName(sale) || sale.bonificacion],
+    ['Producto', sale.producto],
+    ['Unidades por marca', sale.unidadesPorMarca],
+    ['Monto unitario', formatMoney(sale.montoUnitario)],
+    ['Unidades totales', formatNumber(sale.unidadesTotales)],
+    ['Peso (kg)', formatNumber(sale.peso)],
+    ['Ingreso total', formatMoney(sale.ingresoTotal)],
+    ['Bonificación', sale.bonificacion],
+    ['Número de canjes', formatNumber(sale.numeroCanjes)],
+    ['Canjes entregados', formatNumber(sale.canjesEntregados)],
+    ['Canjes realizados', formatNumber(sale.canjesRealizados)],
+    ['Stock de canjes restante', formatNumber(sale.stockCanjesRestante)],
+    ['Detalle del stock restante', sale.detalleStockCanjesRestante],
+    ['Stock de degustación entregado', formatNumber(sale.stockDegustacionEntregado)],
+    ['Degustación utilizada / contactos', formatNumber(sale.degustacionUtilizada)],
+    ['Stock de degustación restante', formatNumber(sale.stockDegustacionRestante)],
+    ['Estado', sale.estado],
+    ['Comentario de venta', sale.comentario],
+  ];
+  const displayValue = (value: string) => value?.trim() || '—';
+
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="tendencias-comparativo">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Comparativo semanal de canjes</h3>
-        <p className="mt-1 text-[11px] text-muted-foreground">Una fila por venta con canje, sus fotos y el comentario de venta</p></div>
+        <p className="mt-1 text-[11px] text-muted-foreground">Revisa los canjes registrados, entregados y realizados; abre cada fila para ver todos los datos de la venta.</p></div>
        <ElementExportActions targetId="tendencias-comparativo" fileName="comparativo-semanal-canjes" rows={[]} onExcel={() => downloadTrendComparisonExcel(data)} />
     </div>
     <div className="scrollbar-thin overflow-x-auto">
-        <table className="min-w-[1280px] text-left text-[11px]">
-          <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Fecha</th><th className="px-4 py-2.5">Semana</th><th className="px-4 py-2.5 text-right">Canjes</th><th className="px-4 py-2.5 text-center">Fotos</th><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5">Cliente</th><th className="w-[360px] min-w-[360px] max-w-[360px] px-4 py-2.5 leading-tight"><span className="block">Comentario</span><span className="block">de venta</span></th><th className="px-4 py-2.5">Promotor</th></tr></thead>
-          <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.codigoVenta}-${item.fecha}`} className="transition-colors hover:bg-primary/[0.035]"><td className="whitespace-nowrap px-4 py-2.5 font-semibold">{item.fecha}</td><td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatNumber(item.totalCanjes)}</td><td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td><td className="px-4 py-2.5">{item.region}</td><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5">{item.mercado}</td><td className="px-4 py-2.5" title={item.cliente}>{item.cliente}</td><td className="w-[360px] min-w-[360px] max-w-[360px] whitespace-normal break-words align-top px-4 py-2.5" title={item.comentario}>{item.comentario || '—'}</td><td className="px-4 py-2.5" title={item.promotor}>{item.promotor}</td></tr>)}</tbody>
+        <table className="min-w-[1500px] text-left text-[11px]">
+          <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Fecha</th><th className="px-4 py-2.5">Semana</th><th className="px-4 py-2.5">Canjes y stock</th><th className="px-4 py-2.5 text-center">Fotos</th><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5">Cliente</th><th className="w-[360px] min-w-[360px] max-w-[360px] px-4 py-2.5 leading-tight"><span className="block">Comentario</span><span className="block">de venta</span></th><th className="px-4 py-2.5">Promotor</th><th className="px-4 py-2.5">Detalle</th></tr></thead>
+          <tbody className="divide-y divide-border/40">{data.map((item, index) => {
+            const sale = item.detalleVenta;
+            const rowKey = `${item.codigoVenta}-${item.fecha}-${index}`;
+            const isExpanded = expandedRow === rowKey;
+            return <Fragment key={rowKey}>
+              <tr className="transition-colors hover:bg-primary/[0.035]">
+                <td className="whitespace-nowrap px-4 py-2.5 font-semibold">{item.fecha}</td>
+                <td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td>
+                <td className="whitespace-nowrap px-4 py-2.5 text-[10px] font-data">
+                  <div>Registrados: <span className="font-semibold">{formatNumber(sale.numeroCanjes)}</span></div>
+                  <div>Entregados: <span className="font-semibold">{formatNumber(sale.canjesEntregados)}</span></div>
+                  <div>Realizados: <span className="font-semibold text-primary">{formatNumber(sale.canjesRealizados)}</span></div>
+                  <div>Saldo: <span className="font-semibold">{formatNumber(sale.stockCanjesRestante)}</span></div>
+                </td>
+                <td className="px-4 py-2.5"><CanjePhotoCell photos={item.fotos} /></td>
+                <td className="px-4 py-2.5">{item.region}</td>
+                <td className="px-4 py-2.5">{item.ciudad}</td>
+                <td className="px-4 py-2.5">{item.mercado}</td>
+                <td className="px-4 py-2.5" title={item.cliente}>{item.cliente}</td>
+                <td className="w-[360px] min-w-[360px] max-w-[360px] whitespace-normal break-words align-top px-4 py-2.5" title={item.comentario}>{item.comentario || '—'}</td>
+                <td className="px-4 py-2.5" title={item.promotor}>{item.promotor}</td>
+                <td className="px-4 py-2.5"><button type="button" aria-expanded={isExpanded} onClick={() => setExpandedRow(isExpanded ? null : rowKey)} className="whitespace-nowrap rounded-md border border-border px-2.5 py-1.5 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/5">{isExpanded ? 'Ocultar' : 'Ver todo'}</button></td>
+              </tr>
+              {isExpanded && <tr className="bg-secondary/20">
+                <td colSpan={11} className="px-4 py-4">
+                  <div className="rounded-lg border border-border/70 bg-background p-4">
+                    <h4 className="mb-3 font-display text-sm font-bold">Detalle completo de venta · {displayValue(sale.codigoVenta)}</h4>
+                    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                      {detailFields(sale, item.semana).map(([label, value]) => <div key={label} className="min-w-0 border-b border-border/40 pb-2">
+                        <dt className="text-[9px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{label}</dt>
+                        <dd className="mt-1 break-words text-[11px] font-medium">{displayValue(value)}</dd>
+                      </div>)}
+                    </dl>
+                  </div>
+                </td>
+              </tr>}
+            </Fragment>;
+          })}</tbody>
       </table>
     </div>
   </article>;
