@@ -156,7 +156,7 @@ export type TrendTableRow = {
   promotor: string;
   cliente: string;
   comentario: string;
-  totalCanjes: number;
+  detalleVenta: SalesRow;
   fotos: TrendPhoto[];
 };
 
@@ -662,7 +662,6 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
       const region = regionDisplayName(row) || 'Sin dato';
       const ciudad = cityDisplayName(row) || 'Sin dato';
       const mercado = row.mercado || 'Sin dato';
-      const totalCanjes = row.canjesRealizados || row.numeroCanjes;
       const fotos = [
         row.fotoBoleta?.trim() ? { url: row.fotoBoleta.trim(), label: 'Boleta' as const } : null,
         row.fotoCanje?.trim() ? { url: row.fotoCanje.trim(), label: 'Canje' as const } : null,
@@ -678,7 +677,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
         promotor: row.promotor || 'Sin dato',
         cliente: row.cliente || 'Sin dato',
         comentario: row.comentario || '',
-        totalCanjes,
+        detalleVenta: row,
         fotos,
         week,
       };
