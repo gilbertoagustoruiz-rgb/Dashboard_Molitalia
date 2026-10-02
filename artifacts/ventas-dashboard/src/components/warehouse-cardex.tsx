@@ -229,6 +229,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       </article>
     </div>
 
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
     <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-stock-detalle">
       <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
         <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Inventario central</p><h3 className="font-display mt-1 text-sm font-semibold">Saldo global por producto</h3><p className="text-[10px] text-muted-foreground">Totales de todos los almacenes, independientes de los filtros. Stock inicial del reporte = saldo actual + consumo de origen.</p></div>
@@ -268,7 +269,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
               <th className={th}>Presentación</th>
               <th className={thr}><span>Stock inicial</span><span className="block">del almacén</span></th>
               <th className={thr}><span>Panetones</span><span className="block">usados</span></th>
-              <th className={thr}><span>Contactos</span><span className="block">estimados</span></th>
+              <th className={thr}>Contactos</th>
             </tr></thead>
             <tbody>{marketTastingDetails.map((row) => <tr key={`${row.warehouseId}-${row.marketId}-${row.productId}`} className="border-t border-border/60">
               <td className={td}>{row.region}</td>
@@ -291,6 +292,8 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
           </table>
         </div>}
     </article>
+
+    </div>
 
     <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-cardex-mercados">
       <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
