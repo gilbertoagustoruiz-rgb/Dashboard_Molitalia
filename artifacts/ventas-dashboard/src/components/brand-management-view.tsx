@@ -1,4 +1,5 @@
 import { ArrowUpRight, Building2, Layers3, MapPin, ReceiptText, Sparkles } from 'lucide-react';
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import type { BrandManagementData } from '@/lib/sales';
 
 type BrandManagementViewProps = BrandManagementData & {
@@ -64,6 +65,61 @@ function StatTile({ label, value, note, icon: Icon, testId }: {
           <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
       </div>
+    </article>
+  );
+}
+
+function BrandDonutChart({
+  kind,
+  title,
+  data,
+  total,
+  onSelectBrand,
+}: {
+  kind: 'soles' | 'unidades';
+  title: string;
+  data: Array<{ name: string; value: number }>;
+  total: number;
+  onSelectBrand: (brand: string) => void;
+}) {
+  const chartData = data.filter((item) => Number.isFinite(item.value) && item.value > 0);
+  const formatValue = (value: unknown) => kind === 'soles' ? money.format(Number(value)) : number.format(Number(value));
+
+  return (
+    <article
+      className="min-w-0 rounded-lg border border-border/70 bg-background/70 px-2.5 py-2"
+      data-testid={`donut-brand-${kind}`}
+      data-total={total}
+      role="group"
+      aria-label={`Distribución de ${title.toLowerCase()} por marca`}
+    >
+      <h4 className="text-center text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{title}</h4>
+      <div className="h-[112px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={chartData}
+              dataKey="value"
+              nameKey="name"
+              innerRadius="54%"
+              outerRadius="78%"
+              paddingAngle={2}
+              stroke="hsl(var(--card))"
+              strokeWidth={2}
+              isAnimationActive={false}
+              onClick={(item: any) => item?.name && onSelectBrand(item.name)}
+            >
+              {chartData.map((item) => (
+                <Cell key={item.name} fill={BRAND_COLORS[item.name] ?? '#8c8c8c'} cursor="pointer" />
+              ))}
+            </Pie>
+            <Tooltip formatter={(value) => formatValue(value)} />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+      <p className="text-center font-data text-[11px] font-semibold text-foreground" data-testid={`donut-total-${kind}`}>
+        {formatValue(total)}
+      </p>
     </article>
   );
 }
@@ -137,8 +193,9 @@ export default function BrandManagementView({
             </p>
           </div>
         ) : (
-          <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
+          <div className="flex flex-wrap items-start gap-3 px-3 pb-3 sm:px-4">
+            <div className="scrollbar-thin min-w-0 flex-[1_1_660px] overflow-x-auto">
+              <table className="w-full min-w-[660px] text-left text-sm">
               <thead className="bg-secondary/55 text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 sm:px-5">Marca</th>
@@ -163,6 +220,7 @@ export default function BrandManagementView({
                         <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[10px] font-bold ${index === 0 ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'}`}>
                           {String(index + 1).padStart(2, '0')}
                         </span>
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: BRAND_COLORS[brand.name] ?? '#8c8c8c' }} aria-hidden="true" />
                         <span className="text-sm font-semibold text-foreground group-hover:text-primary">{brand.name}</span>
                       </button>
                     </td>
@@ -181,7 +239,27 @@ export default function BrandManagementView({
                   </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
+            </div>
+            <div className="min-w-[140px] flex-[1_1_140px] px-1 pt-2" data-testid="brand-share-donuts">
+              <p className="mb-2 text-center text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Participación por marca</p>
+              <div className="flex flex-wrap justify-center gap-2">
+                <BrandDonutChart
+                  kind="soles"
+                  title="Soles asignados"
+                  data={brands.map((brand) => ({ name: brand.name, value: brand.ingresoAsignado }))}
+                  total={brands.reduce((sum, brand) => sum + brand.ingresoAsignado, 0)}
+                  onSelectBrand={onSelectBrand}
+                />
+                <BrandDonutChart
+                  kind="unidades"
+                  title="Unidades"
+                  data={brands.map((brand) => ({ name: brand.name, value: brand.unidades }))}
+                  total={brands.reduce((sum, brand) => sum + brand.unidades, 0)}
+                  onSelectBrand={onSelectBrand}
+                />
+              </div>
+            </div>
           </div>
         )}
       </section>

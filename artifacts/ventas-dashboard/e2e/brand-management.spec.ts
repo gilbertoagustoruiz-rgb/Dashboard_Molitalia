@@ -113,6 +113,10 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
   await expect(page.getByTestId("row-brand-pasqualino")).toBeVisible();
   await expect(page.getByTestId("row-brand-costa")).toBeVisible();
   await expect(page.getByTestId("row-brand-avena-clasica")).toHaveCount(0);
+  const solesDonut = page.getByTestId("donut-brand-soles");
+  const unitsDonut = page.getByTestId("donut-brand-unidades");
+  await expect(solesDonut).toHaveAttribute("data-total", "240");
+  await expect(unitsDonut).toHaveAttribute("data-total", "20");
   const performanceLayout = page.getByTestId("brand-management-performance-layout");
   const gridColumns = await performanceLayout.evaluate((element) => getComputedStyle(element).gridTemplateColumns);
   expect(gridColumns.trim().split(/\s+/)).toHaveLength(2);
@@ -127,6 +131,8 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
   await expect(page.getByTestId("row-brand-pasqualino")).toBeVisible();
   await expect(page.getByTestId("row-brand-todinno")).toHaveCount(0);
   await expect(page.getByTestId("row-brand-costa")).toHaveCount(0);
+  await expect(solesDonut).toHaveAttribute("data-total", "40");
+  await expect(unitsDonut).toHaveAttribute("data-total", "4");
   await expect(costaPalermoBar).toHaveCount(0);
   await page.getByTestId("button-select-brand-pasqualino").click();
   await expect(page.getByTestId("row-brand-todinno")).toBeVisible();
