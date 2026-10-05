@@ -87,7 +87,7 @@ function BrandDonutChart({
 
   return (
     <article
-      className="min-w-0 rounded-lg border border-border/70 bg-background/70 px-2.5 py-2"
+      className="min-w-0 w-full max-w-[260px] flex-[1_1_160px] rounded-lg border border-border/70 bg-background/70 px-2.5 py-2"
       data-testid={`donut-brand-${kind}`}
       data-total={total}
       role="group"
