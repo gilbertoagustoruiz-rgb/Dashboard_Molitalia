@@ -2,8 +2,8 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent, type 
 import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, warehouseDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, Tags, TrendingUp, Upload, Users, X } from 'lucide-react';
+import { contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveBrandManagement, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, warehouseDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -14,6 +14,7 @@ import { Link, Route, Switch, useLocation, Router as WouterRouter } from 'wouter
 import belowTradeLogo from '@assets/image_1789345811585.png';
 import { WarehouseCardex } from '@/components/warehouse-cardex';
 import { CanjeStockMatrix } from '@/components/canje-stock-matrix';
+import BrandManagementView from '@/components/brand-management-view';
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -325,7 +326,7 @@ function ElementExportActions({ targetId, fileName, rows, onExcel }: { targetId:
 }
 
 type ChartTooltipProps = { active?: boolean; payload?: Array<{ name?: string; value?: number; color?: string; dataKey?: string }>; label?: string; money?: boolean; decimals?: number };
-type DashboardView = 'resumen' | 'mercado' | 'kardex' | 'tendencias' | 'promotoria';
+type DashboardView = 'resumen' | 'mercado' | 'marcas' | 'kardex' | 'tendencias' | 'promotoria';
 
 function ChartTooltip({ active, payload, label, money = false, decimals = 0 }: ChartTooltipProps) {
   if (!active || !payload?.length) return null;
@@ -541,6 +542,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   }), [stockRows, rows, filters, warehouseModel]);
   const stockSourceRows = useMemo(() => warehouseModel || stockRows.length ? filteredStockRows : deriveStockSnapshots(filteredRows), [warehouseModel, stockRows.length, filteredRows, filteredStockRows]);
   const dashboard = useMemo(() => deriveDashboard(filteredRows, stockSourceRows), [filteredRows, stockSourceRows]);
+  const brandManagement = useMemo(() => deriveBrandManagement(filteredRows), [filteredRows]);
   const totalUnits = useMemo(() => rows.reduce((total, row) => total + row.unidadesTotales, 0), [rows]);
   const optionRows = useMemo(() => warehouseModel ? rows : stockRows.length ? [...rows, ...stockRows] : rows, [rows, stockRows, warehouseModel]);
   const options = useMemo(() => ({
@@ -605,6 +607,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
             <button onClick={() => navigateToView('tendencias')} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[11px] font-semibold transition-colors ${activeView === 'tendencias' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><TrendingUp className={`h-3.5 w-3.5 shrink-0 ${activeView === 'tendencias' ? 'text-sidebar-primary' : ''}`} /> Tendencias por Métricas</button>
             <button onClick={() => navigateToView('kardex')} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[11px] font-semibold transition-colors ${activeView === 'kardex' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><PackageCheck className={`h-3.5 w-3.5 shrink-0 ${activeView === 'kardex' ? 'text-sidebar-primary' : ''}`} /> Kardex promocional</button>
             <button onClick={() => navigateToView('promotoria')} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[11px] font-semibold transition-colors ${activeView === 'promotoria' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><Users className={`h-3.5 w-3.5 shrink-0 ${activeView === 'promotoria' ? 'text-sidebar-primary' : ''}`} /> Promotoría</button>
+            <button type="button" data-testid="button-nav-brand-management" aria-current={activeView === 'marcas' ? 'page' : undefined} onClick={() => navigateToView('marcas')} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[11px] font-semibold transition-colors ${activeView === 'marcas' ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'}`}><Tags className={`h-3.5 w-3.5 shrink-0 ${activeView === 'marcas' ? 'text-sidebar-primary' : ''}`} /> Gestión por Marcas</button>
           </nav>
           <div className="mt-auto rounded-xl border border-sidebar-border bg-sidebar-accent/70 p-3.5">
             <p className="text-[9px] font-bold uppercase tracking-[0.17em] text-sidebar-primary">Fuente activa</p>
@@ -637,12 +640,14 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                 <SheetWatermark />
                 <div className="flex flex-col gap-4">
                   <div className="flex flex-col justify-between gap-4">
-                     <div><h2 className="font-display text-2xl font-bold tracking-[-0.04em] sm:text-[32px] sm:leading-[1.1]">{activeView === 'mercado' ? 'Detalle de Acciones x Mercado' : activeView === 'kardex' ? 'Kardex promocional' : activeView === 'tendencias' ? 'Tendencias por Métricas' : 'Promotoría'}</h2></div>
+                      <div><h2 className="font-display text-2xl font-bold tracking-[-0.04em] sm:text-[32px] sm:leading-[1.1]">{activeView === 'mercado' ? 'Detalle de Acciones x Mercado' : activeView === 'marcas' ? 'Gestión por Marcas' : activeView === 'kardex' ? 'Kardex promocional' : activeView === 'tendencias' ? 'Tendencias por Métricas' : 'Promotoría'}</h2></div>
                   </div>
                    <FilterBar filters={filters} options={options} dateBounds={dateBounds} updateFilter={updateFilter} clearFilters={clearFilters} hasFilters={hasFilters} visibleUnits={dashboard.metrics.unidades} totalUnits={totalUnits} isOpen={filterPanelOpen} onToggle={() => setFilterPanelOpen((current) => !current)} />
                 </div>
               </section>}
-               {!hasFilteredViewData ? <div className="mt-4"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'mercado'
+                {!hasFilteredViewData ? <div className="mt-4"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'marcas'
+                  ? <BrandManagementView {...brandManagement} onSelectBrand={(name) => applyChartFilter('marca', name)} onSelectMarket={(name) => applyChartFilter('mercado', name)} />
+                  : activeView === 'mercado'
                  ? <MarketDetailView dashboard={dashboard} onSelect={(name) => applyChartFilter('mercado', name)} applyChartFilter={applyChartFilter} />
                 : activeView === 'kardex'
                       ? warehouseModel ? <WarehouseCardex stockRows={stockSourceRows} globalStockRows={stockRows} marketTastingRows={marketTastingRows}

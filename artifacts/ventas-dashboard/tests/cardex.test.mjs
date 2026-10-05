@@ -60,6 +60,24 @@ test('brand management does not treat generic sale labels as brands', () => {
   assert.equal(result.unattributed.registros, 1);
 });
 
+test('brand management keeps generic units and revenue unattributed in a mixed record', () => {
+  const result = deriveBrandManagement([sale({
+    codigoVenta: 'partially-attributed-sale',
+    producto: 'AVENA | Venta registrada',
+    unidadesPorMarca: 'AVENA: 6 · Venta registrada: 4',
+    unidadesTotales: 10,
+    ingresoTotal: 100,
+  })]);
+
+  assert.deepEqual(result.brands.map(({ name, unidades, ingresoAsignado }) => ({ name, unidades, ingresoAsignado })), [
+    { name: 'AVENA', unidades: 6, ingresoAsignado: 60 },
+  ]);
+  assert.equal(result.totals.registros, 1);
+  assert.equal(result.unattributed.unidades, 4);
+  assert.equal(result.unattributed.ingreso, 40);
+  assert.equal(result.unattributed.registros, 1);
+});
+
 test('explicit redemption totals are not multiplied by the operation count', () => {
   assert.equal(canjeProductUsage(null, '1 UN AVENA', 2, { AVENA: 2 }).AVENA, 2);
 });
