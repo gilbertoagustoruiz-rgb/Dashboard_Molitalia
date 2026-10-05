@@ -649,7 +649,10 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                 </div>
               </section>}
                 {!hasFilteredViewData ? <div className="mt-4"><EmptyFiltered onClear={clearFilters} /></div> : activeView === 'marcas'
-                  ? <BrandManagementView {...brandManagement} onSelectBrand={(name) => applyChartFilter('marca', name)} onSelectMarket={(name) => applyChartFilter('mercado', name)} />
+                  ? <>
+                      <BrandManagementView {...brandManagement} onSelectBrand={(name) => applyChartFilter('marca', name)} onSelectMarket={(name) => applyChartFilter('mercado', name)} />
+                      <PresentationUnitsPanel data={dashboard.presentations} />
+                    </>
                   : activeView === 'mercado'
                  ? <MarketDetailView dashboard={dashboard} onSelect={(name) => applyChartFilter('mercado', name)} applyChartFilter={applyChartFilter} />
                 : activeView === 'kardex'
@@ -772,7 +775,6 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
        <SummaryPanel title="Canjes por ciudad" subtitle="Canjes entregados por ciudad" data={locationData('provincia', 'canjesRealizados')} metric="unidades" categoryRows={dashboard.rows.length ? dashboard.rows : dashboard.stockRows} categoryKey="provincia" categoryMetric="canjesRealizados" unattributed={!dashboard.rows.length} onSelect={(name) => applyChartFilter('provincia', name)} valueLabel="Canjes" horizontalBars />
       <SummaryPanel title="Ventas por mercado" subtitle="Soles y unidades por mercado" data={dashboard.markets} metric="ingreso" categoryRows={dashboard.rows} categoryKey="mercado" categoryMetric="ingresoTotal" onSelect={(name) => applyChartFilter('mercado', name)} money horizontalBars />
       <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
-       <PresentationUnitsPanel data={dashboard.presentations} />
       <SummaryPanel title="Contactos por región" subtitle={`Panetones usados: ${TASTING_CONTACTS_FORMULA}`} data={locationData('region', 'expectedContacts')} metric="unidades" categoryRows={[]} categoryKey="region" categoryMetric="canjesRealizados" unattributed onSelect={(name) => applyChartFilter('region', name)} valueLabel="Contactos" />
        <CitySalesMetricPanel rows={dashboard.rows} onSelect={(name) => applyChartFilter('provincia', name)} />
     </div>

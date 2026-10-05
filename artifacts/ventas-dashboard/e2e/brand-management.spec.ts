@@ -97,13 +97,14 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
   }));
 
   await page.goto("/dashboard");
-  await expect(page.getByTestId("presentation-units-chart")).toBeVisible();
-  await expect(page.getByTestId("presentation-value-bolsa")).toContainText("2");
+  await expect(page.getByTestId("presentation-units-chart")).toHaveCount(0);
   const navButton = page.getByTestId("button-nav-brand-management");
   await expect(navButton).toBeVisible();
   await navButton.click();
 
   await expect(page.getByTestId("brand-management-view")).toBeVisible();
+  await expect(page.getByTestId("presentation-units-chart")).toBeVisible();
+  await expect(page.getByTestId("presentation-value-bolsa")).toContainText("2");
   await expect(page.getByRole("heading", { name: "Rendimiento comercial de las marcas" })).toBeVisible();
   await expect(page.getByTestId("row-brand-todinno")).toBeVisible();
   await expect(page.getByTestId("row-brand-pasqualino")).toBeVisible();
@@ -119,4 +120,5 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
   await expect(page.getByTestId("row-brand-todinno")).toHaveCount(0);
   await expect(page.getByTestId("row-brand-costa")).toBeVisible();
   await expect(page.getByTestId("row-brand-market-costa-palermo")).toBeVisible();
+  await expect(page.getByTestId("presentation-value-bolsa")).toContainText("0");
 });
