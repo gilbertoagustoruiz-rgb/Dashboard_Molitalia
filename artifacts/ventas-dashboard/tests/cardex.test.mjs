@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
 import { canjeProductUsage, dateOnly } from '../live-data.mjs';
-import { deriveDashboard, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
+import { deriveBrandManagement, deriveDashboard, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
 import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
 
 const sale = (overrides = {}) => ({
@@ -22,6 +22,42 @@ test('live timestamps resolve to the America/Lima calendar date', () => {
   assert.equal(dateOnly(new Date('2026-10-05T03:14:00.000Z')), '2026-10-04');
   assert.equal(dateOnly('2026-10-04'), '2026-10-04');
   assert.equal(dateOnly('2026-10-04T23:14:00'), '2026-10-04');
+});
+
+test('brand management allocates mixed-sale revenue by each brand unit share', () => {
+  const result = deriveBrandManagement([sale({
+    codigoVenta: 'mixed-brand-sale',
+    producto: 'AVENA | SPAGUETTI',
+    unidadesPorMarca: 'AVENA: 6 · SPAGUETTI: 4',
+    unidadesTotales: 10,
+    ingresoTotal: 100,
+    mercado: 'La Hermelinda',
+  })]);
+
+  assert.deepEqual(result.brands.map(({ name, unidades, ingresoAsignado }) => ({ name, unidades, ingresoAsignado })), [
+    { name: 'AVENA', unidades: 6, ingresoAsignado: 60 },
+    { name: 'SPAGUETTI', unidades: 4, ingresoAsignado: 40 },
+  ]);
+  assert.equal(result.totals.registros, 1);
+  assert.equal(result.totals.marketCount, 1);
+  assert.equal(result.totals.unidades, 10);
+  assert.equal(result.totals.ingresoAsignado, 100);
+  assert.equal(result.markets.length, 2);
+});
+
+test('brand management does not treat generic sale labels as brands', () => {
+  const result = deriveBrandManagement([sale({
+    codigoVenta: 'unattributed-sale',
+    producto: 'Venta registrada',
+    unidadesPorMarca: '',
+    unidadesTotales: 8,
+    ingresoTotal: 200,
+  })]);
+
+  assert.deepEqual(result.brands, []);
+  assert.equal(result.unattributed.unidades, 8);
+  assert.equal(result.unattributed.ingreso, 200);
+  assert.equal(result.unattributed.registros, 1);
 });
 
 test('explicit redemption totals are not multiplied by the operation count', () => {

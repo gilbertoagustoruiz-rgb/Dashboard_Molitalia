@@ -133,6 +133,40 @@ export type MarketDetailSummary = CommercialSummary & {
   weeklyTrend: { week: string; units: number }[];
 };
 
+export type BrandManagementBrand = {
+  name: string;
+  ingresoAsignado: number;
+  unidades: number;
+  registros: number;
+  mercados: number;
+  participacionUnidades: number;
+};
+
+export type BrandManagementMarket = {
+  marca: string;
+  mercado: string;
+  ingresoAsignado: number;
+  unidades: number;
+  registros: number;
+};
+
+export type BrandManagementData = {
+  brands: BrandManagementBrand[];
+  markets: BrandManagementMarket[];
+  totals: {
+    brandCount: number;
+    marketCount: number;
+    ingresoAsignado: number;
+    unidades: number;
+    registros: number;
+  };
+  unattributed: {
+    ingreso: number;
+    unidades: number;
+    registros: number;
+  };
+};
+
 export type MechanicsSummary = CommercialSummary & {
   canjes: number;
   canjesRealizados: number;
@@ -554,6 +588,116 @@ function parseBrandUnits(row: SalesRow) {
 
 export function rowHasBrand(row: SalesRow, brand: string) {
   return parseBrandUnits(row).some((item) => item.name === brand);
+}
+
+function isIdentifiedBrand(name: string) {
+  const key = normalizePromoterName(name);
+  return key !== '' && !['ventaregistrada', 'sindato', 'sinmarca', 'sinproducto', 'unknown', 'na'].includes(key);
+}
+
+export function deriveBrandManagement(rows: SalesRow[]): BrandManagementData {
+  const brandTotals = new Map<string, {
+    ingresoAsignado: number;
+    unidades: number;
+    registros: number;
+    mercados: Set<string>;
+  }>();
+  const marketTotals = new Map<string, {
+    marca: string;
+    mercado: string;
+    ingresoAsignado: number;
+    unidades: number;
+    registros: number;
+  }>();
+  const marketNames = new Set<string>();
+  const brandedSaleIds = new Set<string>();
+  const unattributed = { ingreso: 0, unidades: 0, registros: 0 };
+
+  rows.forEach((row, index) => {
+    const unitsByBrand = new Map<string, number>();
+    parseBrandUnits(row).forEach(({ name, units }) => {
+      const normalizedName = name.trim();
+      const positiveUnits = Math.max(0, units);
+      if (normalizedName && positiveUnits > 0) {
+        unitsByBrand.set(normalizedName, (unitsByBrand.get(normalizedName) ?? 0) + positiveUnits);
+      }
+    });
+    const mixUnits = [...unitsByBrand.values()].reduce((total, units) => total + units, 0);
+    const identifiedBrands = [...unitsByBrand.entries()].filter(([name]) => isIdentifiedBrand(name));
+    const identifiedUnits = identifiedBrands.reduce((total, [, units]) => total + units, 0);
+    const rowKey = row.codigoVenta || `${row.fecha}|${row.promotor}|${index}`;
+
+    if (!identifiedBrands.length || mixUnits <= 0) {
+      unattributed.ingreso += row.ingresoTotal;
+      unattributed.unidades += Math.max(0, row.unidadesTotales);
+      unattributed.registros += 1;
+      return;
+    }
+
+    brandedSaleIds.add(rowKey);
+    const market = row.mercado.trim() || 'Sin mercado';
+    const hasMarket = market !== 'Sin mercado';
+    const allocatedRevenue = identifiedBrands.reduce((total, [, units]) => total + row.ingresoTotal * (units / mixUnits), 0);
+    unattributed.ingreso += row.ingresoTotal - allocatedRevenue;
+    unattributed.unidades += Math.max(0, row.unidadesTotales - identifiedUnits);
+    if (identifiedUnits < mixUnits) unattributed.registros += 1;
+
+    identifiedBrands.forEach(([brand, units]) => {
+      const revenue = row.ingresoTotal * (units / mixUnits);
+      const brandSummary = brandTotals.get(brand) ?? {
+        ingresoAsignado: 0,
+        unidades: 0,
+        registros: 0,
+        mercados: new Set<string>(),
+      };
+      brandSummary.ingresoAsignado += revenue;
+      brandSummary.unidades += units;
+      brandSummary.registros += 1;
+      if (hasMarket) {
+        brandSummary.mercados.add(market);
+        marketNames.add(market);
+      }
+      brandTotals.set(brand, brandSummary);
+
+      const marketKey = JSON.stringify([brand, market]);
+      const marketSummary = marketTotals.get(marketKey) ?? {
+        marca: brand,
+        mercado: market,
+        ingresoAsignado: 0,
+        unidades: 0,
+        registros: 0,
+      };
+      marketSummary.ingresoAsignado += revenue;
+      marketSummary.unidades += units;
+      marketSummary.registros += 1;
+      marketTotals.set(marketKey, marketSummary);
+    });
+  });
+
+  const totalUnits = [...brandTotals.values()].reduce((total, brand) => total + brand.unidades, 0);
+  const brands = [...brandTotals.entries()].map(([name, summary]) => ({
+    name,
+    ingresoAsignado: summary.ingresoAsignado,
+    unidades: summary.unidades,
+    registros: summary.registros,
+    mercados: summary.mercados.size,
+    participacionUnidades: totalUnits ? (summary.unidades / totalUnits) * 100 : 0,
+  })).sort((left, right) => right.unidades - left.unidades || left.name.localeCompare(right.name, 'es'));
+  const markets = [...marketTotals.values()]
+    .sort((left, right) => right.ingresoAsignado - left.ingresoAsignado || left.mercado.localeCompare(right.mercado, 'es'));
+
+  return {
+    brands,
+    markets,
+    totals: {
+      brandCount: brands.length,
+      marketCount: marketNames.size,
+      ingresoAsignado: brands.reduce((total, brand) => total + brand.ingresoAsignado, 0),
+      unidades: totalUnits,
+      registros: brandedSaleIds.size,
+    },
+    unattributed,
+  };
 }
 
 function summarizeMechanics(rows: SalesRow[]): MechanicsSummary[] {
