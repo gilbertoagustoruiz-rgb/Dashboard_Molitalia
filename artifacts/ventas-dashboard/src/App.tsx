@@ -546,7 +546,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   }), [stockRows, rows, filters, warehouseModel]);
   const stockSourceRows = useMemo(() => warehouseModel || stockRows.length ? filteredStockRows : deriveStockSnapshots(filteredRows), [warehouseModel, stockRows.length, filteredRows, filteredStockRows]);
   const dashboard = useMemo(() => deriveDashboard(filteredRows, stockSourceRows), [filteredRows, stockSourceRows]);
-  const brandManagement = useMemo(() => deriveBrandManagement(filteredRows), [filteredRows]);
+  const brandManagement = useMemo(() => deriveBrandManagement(filteredRows, filters.marca), [filteredRows, filters.marca]);
   const totalUnits = useMemo(() => rows.reduce((total, row) => total + row.unidadesTotales, 0), [rows]);
   const optionRows = useMemo(() => warehouseModel ? rows : stockRows.length ? [...rows, ...stockRows] : rows, [rows, stockRows, warehouseModel]);
   const options = useMemo(() => ({

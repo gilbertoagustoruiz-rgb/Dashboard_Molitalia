@@ -761,7 +761,7 @@ function isIdentifiedBrand(name: string) {
   return key !== '' && !['ventaregistrada', 'sindato', 'sinmarca', 'sinproducto', 'unknown', 'na'].includes(key);
 }
 
-export function deriveBrandManagement(rows: SalesRow[]): BrandManagementData {
+export function deriveBrandManagement(rows: SalesRow[], selectedBrand = ''): BrandManagementData {
   const brandTotals = new Map<string, {
     ingresoAsignado: number;
     unidades: number;
@@ -789,7 +789,7 @@ export function deriveBrandManagement(rows: SalesRow[]): BrandManagementData {
       }
     });
     const mixUnits = [...unitsByBrand.values()].reduce((total, units) => total + units, 0);
-    const identifiedBrands = [...unitsByBrand.entries()].filter(([name]) => isIdentifiedBrand(name));
+    const identifiedBrands = [...unitsByBrand.entries()].filter(([name]) => isIdentifiedBrand(name) && (!selectedBrand || name === selectedBrand));
     const identifiedUnits = identifiedBrands.reduce((total, [, units]) => total + units, 0);
     const fullProductMixUnits = parseProductUnits(row).reduce((total, item) => total + Math.max(0, item.units), 0);
     const allocationUnits = Math.max(mixUnits, fullProductMixUnits);

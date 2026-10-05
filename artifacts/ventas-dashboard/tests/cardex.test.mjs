@@ -52,6 +52,27 @@ test('brand management maps product mix to official brands and allocates revenue
   assert.equal(result.markets.length, 2);
 });
 
+test('brand filter only shows the selected brand from a mixed sale', () => {
+  const rows = applyProductBrandCatalog([sale({
+    codigoVenta: 'mixed-pasqualino-costa-sale',
+    producto: 'SPAGUETTI | BATEA',
+    unidadesPorMarca: 'SPAGUETTI: 6 · BATEA: 4',
+    unidadesTotales: 10,
+    ingresoTotal: 100,
+    mercado: 'Palermo',
+  })], productBrandCatalog);
+  const filteredRows = filterRows(rows, { ...emptyFilters, marca: 'PASQUALINO' });
+  const result = deriveBrandManagement(filteredRows, 'PASQUALINO');
+
+  assert.deepEqual(result.brands.map(({ name, unidades, ingresoAsignado }) => ({ name, unidades, ingresoAsignado })), [
+    { name: 'PASQUALINO', unidades: 6, ingresoAsignado: 60 },
+  ]);
+  assert.deepEqual(result.markets.map(({ marca, mercado, unidades }) => ({ marca, mercado, unidades })), [
+    { marca: 'PASQUALINO', mercado: 'Palermo', unidades: 6 },
+  ]);
+  assert.equal(result.totals.unidades, 6);
+});
+
 test('product labels are not treated as brands when the catalog has no match', () => {
   const rows = applyProductBrandCatalog([sale({
     codigoVenta: 'unknown-product-brand',

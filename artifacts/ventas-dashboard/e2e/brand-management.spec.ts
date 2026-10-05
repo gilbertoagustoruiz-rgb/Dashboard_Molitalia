@@ -123,6 +123,15 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
   const costaBarWidth = await costaPalermoBar.evaluate((element) => element.getBoundingClientRect().width);
   expect(costaBarWidth).toBeGreaterThan(0);
 
+  await page.getByTestId("button-select-brand-pasqualino").click();
+  await expect(page.getByTestId("row-brand-pasqualino")).toBeVisible();
+  await expect(page.getByTestId("row-brand-todinno")).toHaveCount(0);
+  await expect(page.getByTestId("row-brand-costa")).toHaveCount(0);
+  await expect(costaPalermoBar).toHaveCount(0);
+  await page.getByTestId("button-select-brand-pasqualino").click();
+  await expect(page.getByTestId("row-brand-todinno")).toBeVisible();
+  await expect(page.getByTestId("row-brand-costa")).toBeVisible();
+
   await page.getByTestId("button-select-brand-todinno").click();
   await expect(page.getByTestId("row-brand-costa")).toHaveCount(0);
   await page.getByTestId("button-select-brand-todinno").click();
