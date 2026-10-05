@@ -138,27 +138,6 @@ export default function BrandManagementView({
 
   return (
     <div className="space-y-4 pb-6" data-testid="brand-management-view">
-      <header className="relative overflow-hidden rounded-xl border border-border bg-card px-5 py-5 sm:px-7 sm:py-6">
-        <div className="pointer-events-none absolute -right-8 -top-12 h-44 w-44 rounded-full border-[28px] border-primary/[0.06]" />
-        <div className="pointer-events-none absolute right-20 top-8 h-20 w-20 rounded-full border border-accent/20" />
-        <div className="relative flex flex-col justify-between gap-5 md:flex-row md:items-end">
-          <div className="max-w-2xl">
-            <div className="mb-3 flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-primary">Below Trade · inteligencia comercial</p>
-            </div>
-            <h2 className="font-display text-[30px] font-bold leading-none tracking-[-0.055em] sm:text-[38px]">Rendimiento comercial de las marcas</h2>
-            <p className="mt-3 max-w-xl text-[12px] leading-relaxed text-muted-foreground sm:text-[13px]">
-              Compara la mezcla de marca en cada mercado. Selecciona una marca o mercado para llevarla al análisis del reporte.
-            </p>
-          </div>
-          <div className="inline-flex w-fit items-center gap-2 rounded-md border border-border bg-background/70 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-            Vista de solo lectura
-          </div>
-        </div>
-      </header>
-
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen de ventas por marca">
         <StatTile label="Ingreso asignado" value={money.format(totals.ingresoAsignado)} note="Estimación distribuida por participación de unidades" icon={Layers3} testId="stat-brand-allocated-revenue" />
         <StatTile label="Unidades identificadas" value={number.format(totals.unidades)} note="Unidades asociadas a una marca reconocida" icon={ArrowUpRight} testId="stat-brand-units" />

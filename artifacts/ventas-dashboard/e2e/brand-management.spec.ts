@@ -108,7 +108,8 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
   await expect(page.getByTestId("presentation-value-bolsa")).toContainText("2");
   await expect(page.getByTestId("notice-brand-revenue-estimate")).toHaveCount(0);
   await expect(page.getByTestId("summary-unattributed-sales")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Rendimiento comercial de las marcas" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Rendimiento comercial de las marcas" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Rendimiento por marca" })).toBeVisible();
   await expect(page.getByTestId("row-brand-todinno")).toBeVisible();
   await expect(page.getByTestId("row-brand-pasqualino")).toBeVisible();
   await expect(page.getByTestId("row-brand-costa")).toBeVisible();
