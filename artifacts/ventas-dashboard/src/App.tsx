@@ -772,6 +772,7 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
        <SummaryPanel title="Canjes por ciudad" subtitle="Canjes entregados por ciudad" data={locationData('provincia', 'canjesRealizados')} metric="unidades" categoryRows={dashboard.rows.length ? dashboard.rows : dashboard.stockRows} categoryKey="provincia" categoryMetric="canjesRealizados" unattributed={!dashboard.rows.length} onSelect={(name) => applyChartFilter('provincia', name)} valueLabel="Canjes" horizontalBars />
       <SummaryPanel title="Ventas por mercado" subtitle="Soles y unidades por mercado" data={dashboard.markets} metric="ingreso" categoryRows={dashboard.rows} categoryKey="mercado" categoryMetric="ingresoTotal" onSelect={(name) => applyChartFilter('mercado', name)} money horizontalBars />
       <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
+       <PresentationUnitsPanel data={dashboard.presentations} />
       <SummaryPanel title="Contactos por región" subtitle={`Panetones usados: ${TASTING_CONTACTS_FORMULA}`} data={locationData('region', 'expectedContacts')} metric="unidades" categoryRows={[]} categoryKey="region" categoryMetric="canjesRealizados" unattributed onSelect={(name) => applyChartFilter('region', name)} valueLabel="Contactos" />
        <CitySalesMetricPanel rows={dashboard.rows} onSelect={(name) => applyChartFilter('provincia', name)} />
     </div>
@@ -1405,6 +1406,42 @@ function BrandPiePanel({ data, onSelect }: { data: CommercialSummary[]; onSelect
         <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Marca</th><th className="px-4 py-2.5 text-right">Soles</th><th className="px-4 py-2.5 text-right">%Soles</th><th className="px-4 py-2.5 text-right">Unidades</th><th className="px-4 py-2.5 text-right">% Und</th></tr></thead>
         <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name}><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ingreso)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(totalIngreso ? item.ingreso / totalIngreso * 100 : 0, 1)}%</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(totalUnidades ? item.unidades / totalUnidades * 100 : 0, 1)}%</td></tr>)}</tbody>
       </table>
+    </div>
+  </article>;
+}
+
+function PresentationUnitsPanel({ data }: { data: ReturnType<typeof deriveDashboard>['presentations'] }) {
+  const exportRows = data.map(({ name, unidades, registros }) => ({
+    Presentación: name,
+    'Unidades identificables': unidades,
+    'Ventas identificables': registros,
+  }));
+
+  return <article className="panel overflow-hidden rounded-xl" data-export-id="resumen-presentaciones" data-chart-title="Unidades por presentación" data-chart-data-count={data.length} data-testid="presentation-units-chart">
+    <div className="p-3 pb-0 sm:p-4 sm:pb-0">
+      <div className="flex items-start justify-between gap-3">
+        <div><h3 className="font-display font-bold">Unidades por presentación</h3><p className="mt-1 text-[11px] text-muted-foreground">Solo ventas con CAJA, BOLSA o LATA explícita</p></div>
+        <ElementExportActions targetId="resumen-presentaciones" fileName="unidades-por-presentacion" rows={exportRows} />
+      </div>
+      <div className="h-[200px] w-full pt-2">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 18, right: 10, left: -12, bottom: 0 }}>
+            <CartesianGrid className="chart-grid" vertical={false} />
+            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
+            <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} tickFormatter={(value) => formatNumber(Number(value))} />
+            <Tooltip content={<ChartTooltip />} />
+            <Bar dataKey="unidades" name="Unidades vendidas" fill="hsl(var(--chart-1))" radius={[5, 5, 0, 0]} maxBarSize={50} isAnimationActive={false}>
+              <LabelList dataKey="unidades" position="top" formatter={(value: unknown) => formatNumber(Number(value))} style={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+    <div className="grid grid-cols-3 divide-x divide-border border-t border-border">
+      {data.map((item) => <div key={item.name} data-testid={`presentation-value-${item.name.toLowerCase()}`} className="px-2 py-2 text-center">
+        <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{item.name}</p>
+        <p className="mt-1 font-data text-sm font-bold">{formatNumber(item.unidades)} <span className="text-[9px] font-medium text-muted-foreground">unid.</span></p>
+      </div>)}
     </div>
   </article>;
 }

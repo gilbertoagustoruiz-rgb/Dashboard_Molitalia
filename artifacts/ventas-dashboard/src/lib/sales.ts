@@ -131,6 +131,12 @@ export type CommercialSummary = {
   registros: number;
 };
 
+export type PresentationSummary = {
+  name: 'CAJA' | 'BOLSA' | 'LATA';
+  unidades: number;
+  registros: number;
+};
+
 export type MarketDetailSummary = CommercialSummary & {
   region: string;
   ciudad: string;
@@ -304,6 +310,7 @@ export type DashboardData = {
   };
   timeline: { date: string; label: string; ingreso: number; unidades: number; registros: number }[];
   brands: CommercialSummary[];
+  presentations: PresentationSummary[];
   regions: CommercialSummary[];
   markets: CommercialSummary[];
   marketDetails: MarketDetailSummary[];
@@ -596,6 +603,51 @@ function parseProductUnits(row: SalesRow) {
   }));
 }
 
+const PRESENTATION_NAMES: PresentationSummary['name'][] = ['CAJA', 'BOLSA', 'LATA'];
+
+function identifyPresentation(value: string): PresentationSummary['name'] | '' {
+  const words = (String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .match(/[A-Z]+/g) ?? []);
+  const matches = PRESENTATION_NAMES.filter((name) => words.includes(name) || words.includes(`${name}S`));
+  return matches.length === 1 ? matches[0] : '';
+}
+
+export function derivePresentationSummary(rows: SalesRow[]): PresentationSummary[] {
+  const totals: Record<PresentationSummary['name'], { unidades: number; sales: Set<string> }> = {
+    CAJA: { unidades: 0, sales: new Set() },
+    BOLSA: { unidades: 0, sales: new Set() },
+    LATA: { unidades: 0, sales: new Set() },
+  };
+
+  rows.forEach((row, index) => {
+    const saleKey = row.codigoVenta || `${row.fecha}|${row.promotor}|${index}`;
+    let hasIdentifiedProductUnits = false;
+    parseProductUnits(row).forEach(({ name, units }) => {
+      const presentation = identifyPresentation(name);
+      if (!presentation || units <= 0) return;
+      hasIdentifiedProductUnits = true;
+      totals[presentation].unidades += units;
+      totals[presentation].sales.add(saleKey);
+    });
+
+    if (hasIdentifiedProductUnits) return;
+    const presentation = identifyPresentation(row.producto);
+    const units = Math.max(0, Number(row.unidadesTotales) || 0);
+    if (!presentation || units <= 0) return;
+    totals[presentation].unidades += units;
+    totals[presentation].sales.add(saleKey);
+  });
+
+  return PRESENTATION_NAMES.map((name) => ({
+    name,
+    unidades: totals[name].unidades,
+    registros: totals[name].sales.size,
+  }));
+}
+
 function normalizeCatalogKey(value: string) {
   return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
@@ -883,6 +935,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     });
   });
   const brands = [...brandMap.values()].sort((a, b) => b.unidades - a.unidades);
+  const presentations = derivePresentationSummary(rows);
   const marketDetails = [...groupBy(rows, 'mercado').entries()].map(([name, items]) => {
     const weeklyUnits = new Map<string, number>();
     items.forEach((item) => {
@@ -1100,6 +1153,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     },
     timeline,
     brands,
+    presentations,
     regions: aggregate('region'),
     markets: aggregate('mercado'),
     marketDetails,
