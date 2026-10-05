@@ -194,7 +194,7 @@ export default function BrandManagementView({
           </div>
         ) : (
           <>
-            <div className="border-b border-border/70 px-3 pt-2 sm:px-4" data-testid="brand-share-donuts">
+            <div className="w-full border-b border-border/70 px-3 pt-2 sm:px-4" data-testid="brand-share-donuts">
               <div className="grid grid-cols-2 gap-2 sm:gap-3">
                 <BrandDonutChart
                   kind="soles"
@@ -220,16 +220,16 @@ export default function BrandManagementView({
                 ))}
               </div>
             </div>
-            <div className="scrollbar-thin overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-sm" data-testid="table-brand-performance">
+            <div className="block w-full overflow-x-auto scrollbar-thin">
+              <table className="w-full min-w-[720px] table-fixed text-left text-sm" data-testid="table-brand-performance">
               <thead className="bg-secondary/55 text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3 sm:px-5">Marca</th>
-                  <th className="px-3 py-3 text-right">Ingreso asignado</th>
-                  <th className="px-3 py-3 text-right">Unidades</th>
-                  <th className="px-3 py-3 text-right">Mix unidades</th>
-                  <th className="px-3 py-3 text-right">Mercados</th>
-                  <th className="px-4 py-3 text-right sm:px-5">Registros</th>
+                  <th className="w-[26%] px-4 py-3 sm:px-5">Marca</th>
+                  <th className="w-[17%] px-3 py-3 text-right">Ingreso asignado</th>
+                  <th className="w-[12%] px-3 py-3 text-right">Unidades</th>
+                  <th className="w-[19%] px-3 py-3 text-right">Mix unidades</th>
+                  <th className="w-[12%] px-3 py-3 text-right">Mercados</th>
+                  <th className="w-[14%] px-4 py-3 text-right sm:px-5">Registros</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/70">
