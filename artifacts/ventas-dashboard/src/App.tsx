@@ -1556,7 +1556,7 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
       <MarketRegionBarChart rows={dashboard.rows} metric="canjes" onSelect={(name) => applyChartFilter('region', name)} />
     </div>
     <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
-       <MarketRankingChart title="Top 10 de ventas por Ciudad" data={[...data].sort((a, b) => b.ingreso - a.ingreso).slice(0, 10)} rows={dashboard.rows} metric="ingreso" onSelect={onSelect} />
+       <MarketRankingChart title="Top 10 de Ventas por Mercado" data={[...data].sort((a, b) => b.ingreso - a.ingreso).slice(0, 10)} rows={dashboard.rows} metric="ingreso" onSelect={onSelect} />
       <MarketRankingChart title="Top 10 de canjes por mercado" data={[...data].sort((a, b) => b.canjes - a.canjes).slice(0, 10)} rows={dashboard.rows} metric="canjes" onSelect={onSelect} />
     </div>
     <div>
