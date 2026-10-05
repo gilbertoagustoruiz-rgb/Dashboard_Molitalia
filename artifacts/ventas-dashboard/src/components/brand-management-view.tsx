@@ -87,14 +87,14 @@ function BrandDonutChart({
 
   return (
     <article
-      className="min-w-0 w-full max-w-[260px] flex-[1_1_160px] rounded-lg border border-border/70 bg-background/70 px-2.5 py-2"
+      className="min-w-0 px-2 py-2"
       data-testid={`donut-brand-${kind}`}
       data-total={total}
       role="group"
       aria-label={`Distribución de ${title.toLowerCase()} por marca`}
     >
       <h4 className="text-center text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{title}</h4>
-      <div className="h-[112px] w-full">
+      <div className="h-[142px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -117,7 +117,7 @@ function BrandDonutChart({
           </PieChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-center font-data text-[11px] font-semibold text-foreground" data-testid={`donut-total-${kind}`}>
+      <p className="sr-only" data-testid={`donut-total-${kind}`}>
         {formatValue(total)}
       </p>
     </article>
@@ -193,9 +193,35 @@ export default function BrandManagementView({
             </p>
           </div>
         ) : (
-          <div className="flex flex-wrap items-start gap-3 px-3 pb-3 sm:px-4">
-            <div className="scrollbar-thin min-w-0 flex-[1_1_660px] overflow-x-auto">
-              <table className="w-full min-w-[660px] text-left text-sm">
+          <>
+            <div className="border-b border-border/70 px-3 pt-2 sm:px-4" data-testid="brand-share-donuts">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                <BrandDonutChart
+                  kind="soles"
+                  title="Soles asignados"
+                  data={brands.map((brand) => ({ name: brand.name, value: brand.ingresoAsignado }))}
+                  total={brands.reduce((sum, brand) => sum + brand.ingresoAsignado, 0)}
+                  onSelectBrand={onSelectBrand}
+                />
+                <BrandDonutChart
+                  kind="unidades"
+                  title="Unidades"
+                  data={brands.map((brand) => ({ name: brand.name, value: brand.unidades }))}
+                  total={brands.reduce((sum, brand) => sum + brand.unidades, 0)}
+                  onSelectBrand={onSelectBrand}
+                />
+              </div>
+              <div className="flex flex-wrap justify-center gap-x-5 gap-y-1 border-t border-border/70 py-2.5">
+                {brands.map((brand) => (
+                  <span key={brand.name} className="inline-flex items-center gap-2 text-[10px] font-medium text-muted-foreground">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: BRAND_COLORS[brand.name] ?? '#8c8c8c' }} aria-hidden="true" />
+                    {brand.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="scrollbar-thin overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-sm" data-testid="table-brand-performance">
               <thead className="bg-secondary/55 text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 sm:px-5">Marca</th>
@@ -241,26 +267,7 @@ export default function BrandManagementView({
               </tbody>
               </table>
             </div>
-            <div className="min-w-[140px] flex-[1_1_140px] px-1 pt-2" data-testid="brand-share-donuts">
-              <p className="mb-2 text-center text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Participación por marca</p>
-              <div className="flex flex-wrap justify-center gap-2">
-                <BrandDonutChart
-                  kind="soles"
-                  title="Soles asignados"
-                  data={brands.map((brand) => ({ name: brand.name, value: brand.ingresoAsignado }))}
-                  total={brands.reduce((sum, brand) => sum + brand.ingresoAsignado, 0)}
-                  onSelectBrand={onSelectBrand}
-                />
-                <BrandDonutChart
-                  kind="unidades"
-                  title="Unidades"
-                  data={brands.map((brand) => ({ name: brand.name, value: brand.unidades }))}
-                  total={brands.reduce((sum, brand) => sum + brand.unidades, 0)}
-                  onSelectBrand={onSelectBrand}
-                />
-              </div>
-            </div>
-          </div>
+          </>
         )}
       </section>
 

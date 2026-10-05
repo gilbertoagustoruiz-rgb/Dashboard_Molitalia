@@ -117,6 +117,13 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
   const unitsDonut = page.getByTestId("donut-brand-unidades");
   await expect(solesDonut).toHaveAttribute("data-total", "240");
   await expect(unitsDonut).toHaveAttribute("data-total", "20");
+  const donutRowBox = await page.getByTestId("brand-share-donuts").boundingBox();
+  const tableBox = await page.getByTestId("table-brand-performance").boundingBox();
+  const solesDonutBox = await solesDonut.boundingBox();
+  const unitsDonutBox = await unitsDonut.boundingBox();
+  expect(donutRowBox && tableBox && solesDonutBox && unitsDonutBox).toBeTruthy();
+  expect(donutRowBox!.y).toBeLessThan(tableBox!.y);
+  expect(Math.abs(solesDonutBox!.y - unitsDonutBox!.y)).toBeLessThan(1);
   const performanceLayout = page.getByTestId("brand-management-performance-layout");
   const gridColumns = await performanceLayout.evaluate((element) => getComputedStyle(element).gridTemplateColumns);
   expect(gridColumns.trim().split(/\s+/)).toHaveLength(2);
