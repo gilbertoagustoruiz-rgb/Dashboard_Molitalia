@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
 import { canjeProductUsage, dateOnly } from '../live-data.mjs';
-import { deriveBrandManagement, deriveDashboard, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
+import { applyProductBrandCatalog, deriveBrandManagement, deriveDashboard, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
 import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
 
 const sale = (overrides = {}) => ({
@@ -24,25 +24,74 @@ test('live timestamps resolve to the America/Lima calendar date', () => {
   assert.equal(dateOnly('2026-10-04T23:14:00'), '2026-10-04');
 });
 
-test('brand management allocates mixed-sale revenue by each brand unit share', () => {
-  const result = deriveBrandManagement([sale({
+const productBrandCatalog = [
+  { sku: 'SKU-AVENA', product: 'AVENA CLÁSICA', brand: 'TODINNO' },
+  { sku: 'SKU-SPAGUETTI', product: 'SPAGUETTI', brand: 'PASQUALINO' },
+  { sku: 'SKU-BATEA', product: 'BATEA', brand: 'COSTA' },
+];
+
+test('brand management maps product mix to official brands and allocates revenue by units', () => {
+  const rows = applyProductBrandCatalog([sale({
     codigoVenta: 'mixed-brand-sale',
-    producto: 'AVENA | SPAGUETTI',
-    unidadesPorMarca: 'AVENA: 6 · SPAGUETTI: 4',
+    producto: 'AVENA CLÁSICA | SPAGUETTI',
+    unidadesPorMarca: 'AVENA CLÁSICA: 6 · SPAGUETTI: 4',
     unidadesTotales: 10,
     ingresoTotal: 100,
     mercado: 'La Hermelinda',
-  })]);
+  })], productBrandCatalog);
+  const result = deriveBrandManagement(rows);
 
   assert.deepEqual(result.brands.map(({ name, unidades, ingresoAsignado }) => ({ name, unidades, ingresoAsignado })), [
-    { name: 'AVENA', unidades: 6, ingresoAsignado: 60 },
-    { name: 'SPAGUETTI', unidades: 4, ingresoAsignado: 40 },
+    { name: 'TODINNO', unidades: 6, ingresoAsignado: 60 },
+    { name: 'PASQUALINO', unidades: 4, ingresoAsignado: 40 },
   ]);
   assert.equal(result.totals.registros, 1);
   assert.equal(result.totals.marketCount, 1);
   assert.equal(result.totals.unidades, 10);
   assert.equal(result.totals.ingresoAsignado, 100);
   assert.equal(result.markets.length, 2);
+});
+
+test('product labels are not treated as brands when the catalog has no match', () => {
+  const rows = applyProductBrandCatalog([sale({
+    codigoVenta: 'unknown-product-brand',
+    producto: 'AVENA CLÁSICA',
+    unidadesPorMarca: 'AVENA CLÁSICA: 5',
+    unidadesTotales: 5,
+    ingresoTotal: 75,
+  })], []);
+  const result = deriveBrandManagement(rows);
+
+  assert.deepEqual(result.brands, []);
+  assert.equal(result.unattributed.unidades, 5);
+  assert.equal(result.unattributed.ingreso, 75);
+});
+
+test('product bundles with catalog naming variations still resolve to their catalog brand', () => {
+  const rows = applyProductBrandCatalog([sale({
+    producto: 'TODINNO BOLSA 900 + TODINNITO B 85',
+    unidadesPorMarca: 'TODINNO BOLSA 900 + TODINNITO B 85: 3',
+    unidadesTotales: 3,
+  })], [
+    { sku: '801203', product: 'PANETON TODINNO 900 GR BOLSA + TODINNITO', brand: 'TODINNO' },
+    { sku: '801201', product: 'TODINNITO 85GR', brand: 'TODINNO' },
+    { sku: '800891', product: 'PANETÓN TODINNO + TODINNITO', brand: 'TODINNO' },
+  ]);
+
+  assert.deepEqual(rows[0].brandUnits, { TODINNO: 3 });
+});
+
+test('brand chart and filter use catalog brands while product labels remain separate', () => {
+  const rows = applyProductBrandCatalog([sale({
+    producto: 'AVENA CLÁSICA | SPAGUETTI',
+    unidadesPorMarca: 'AVENA CLÁSICA: 6 · SPAGUETTI: 4',
+    unidadesTotales: 10,
+    ingresoTotal: 100,
+  })], productBrandCatalog);
+
+  assert.deepEqual(deriveDashboard(rows).brands.map(({ name }) => name), ['TODINNO', 'PASQUALINO']);
+  assert.equal(filterRows(rows, { ...emptyFilters, marca: 'TODINNO' }).length, 1);
+  assert.equal(filterRows(rows, { ...emptyFilters, marca: 'AVENA CLÁSICA' }).length, 0);
 });
 
 test('brand management does not treat generic sale labels as brands', () => {
@@ -61,16 +110,17 @@ test('brand management does not treat generic sale labels as brands', () => {
 });
 
 test('brand management keeps generic units and revenue unattributed in a mixed record', () => {
-  const result = deriveBrandManagement([sale({
+  const rows = applyProductBrandCatalog([sale({
     codigoVenta: 'partially-attributed-sale',
-    producto: 'AVENA | Venta registrada',
-    unidadesPorMarca: 'AVENA: 6 · Venta registrada: 4',
+    producto: 'AVENA CLÁSICA | Producto sin catálogo',
+    unidadesPorMarca: 'AVENA CLÁSICA: 6 · Producto sin catálogo: 4',
     unidadesTotales: 10,
     ingresoTotal: 100,
-  })]);
+  })], productBrandCatalog);
+  const result = deriveBrandManagement(rows);
 
   assert.deepEqual(result.brands.map(({ name, unidades, ingresoAsignado }) => ({ name, unidades, ingresoAsignado })), [
-    { name: 'AVENA', unidades: 6, ingresoAsignado: 60 },
+    { name: 'TODINNO', unidades: 6, ingresoAsignado: 60 },
   ]);
   assert.equal(result.totals.registros, 1);
   assert.equal(result.unattributed.unidades, 4);

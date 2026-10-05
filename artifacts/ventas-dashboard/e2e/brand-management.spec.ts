@@ -14,8 +14,8 @@ const salesRows = [
     provincia: "Trujillo",
     distrito: "Trujillo",
     tipo: "VENTA",
-    producto: "AVENA | SPAGUETTI",
-    unidadesPorMarca: "AVENA: 6 · SPAGUETTI: 4",
+    producto: "AVENA CLÁSICA | SPAGUETTI",
+    unidadesPorMarca: "AVENA CLÁSICA: 6 · SPAGUETTI: 4",
     montoUnitario: 10,
     unidadesTotales: 10,
     peso: 0,
@@ -72,6 +72,11 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
       rows: salesRows,
       stockRows: [],
       marketTastingRows: [],
+      productBrandCatalog: [
+        { sku: "SKU-AVENA", product: "AVENA CLÁSICA", brand: "TODINNO" },
+        { sku: "SKU-SPAGUETTI", product: "SPAGUETTI", brand: "PASQUALINO" },
+        { sku: "SKU-BATEA", product: "BATEA", brand: "COSTA" },
+      ],
       source: "Datos de prueba",
     },
   }));
@@ -88,17 +93,18 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
 
   await expect(page.getByTestId("brand-management-view")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Rendimiento comercial de las marcas" })).toBeVisible();
-  await expect(page.getByTestId("row-brand-avena")).toBeVisible();
-  await expect(page.getByTestId("row-brand-spaguetti")).toBeVisible();
-  await expect(page.getByTestId("row-brand-batea")).toBeVisible();
+  await expect(page.getByTestId("row-brand-todinno")).toBeVisible();
+  await expect(page.getByTestId("row-brand-pasqualino")).toBeVisible();
+  await expect(page.getByTestId("row-brand-costa")).toBeVisible();
+  await expect(page.getByTestId("row-brand-avena-clasica")).toHaveCount(0);
 
-  await page.getByTestId("button-select-brand-avena").click();
-  await expect(page.getByTestId("row-brand-batea")).toHaveCount(0);
-  await page.getByTestId("button-select-brand-avena").click();
-  await expect(page.getByTestId("row-brand-batea")).toBeVisible();
+  await page.getByTestId("button-select-brand-todinno").click();
+  await expect(page.getByTestId("row-brand-costa")).toHaveCount(0);
+  await page.getByTestId("button-select-brand-todinno").click();
+  await expect(page.getByTestId("row-brand-costa")).toBeVisible();
 
-  await page.getByTestId("button-select-market-palermo-batea").click();
-  await expect(page.getByTestId("row-brand-avena")).toHaveCount(0);
-  await expect(page.getByTestId("row-brand-batea")).toBeVisible();
-  await expect(page.getByTestId("row-brand-market-batea-palermo")).toBeVisible();
+  await page.getByTestId("button-select-market-palermo-costa").click();
+  await expect(page.getByTestId("row-brand-todinno")).toHaveCount(0);
+  await expect(page.getByTestId("row-brand-costa")).toBeVisible();
+  await expect(page.getByTestId("row-brand-market-costa-palermo")).toBeVisible();
 });

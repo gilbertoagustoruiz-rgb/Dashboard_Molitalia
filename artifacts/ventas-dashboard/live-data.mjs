@@ -66,6 +66,27 @@ function getPool() {
   return pool;
 }
 
+function normalizeProductBrandCatalog(rows = []) {
+  return rows.map((row) => {
+    const data = row.data && typeof row.data === 'object' ? row.data : {};
+    return {
+      sku: String(row.sku ?? row.SKU ?? data.sku ?? ''),
+      product: String(row.product ?? row.PRODUCT ?? data.product ?? ''),
+      brand: String(row.brand ?? row.BRAND ?? data.brand ?? ''),
+    };
+  }).filter((row) => row.sku || row.product);
+}
+
+async function loadProductBrandCatalog(database = getPool()) {
+  const result = await database.query(`
+    SELECT sku, product, data->>'brand' AS brand
+    FROM public.product_prices
+    WHERE NULLIF(BTRIM(data->>'brand'), '') IS NOT NULL
+    ORDER BY product, sku
+  `);
+  return normalizeProductBrandCatalog(result.rows);
+}
+
 function saleCanjeValues(row) {
   const data = row.data && typeof row.data === 'object' ? row.data : {};
   const mode = String(row.mode || '').toUpperCase();
@@ -225,6 +246,17 @@ async function loadBelowTradeSnapshot() {
 
 async function loadBelowTradeDashboardDataFromApi() {
   const snapshot = await loadBelowTradeSnapshot();
+  const snapshotCatalog = snapshot.productPrices || snapshot.product_prices;
+  let productBrandCatalog = Array.isArray(snapshotCatalog)
+    ? normalizeProductBrandCatalog(snapshotCatalog)
+    : [];
+  if (!productBrandCatalog.length) {
+    try {
+      productBrandCatalog = await loadProductBrandCatalog();
+    } catch (error) {
+      console.warn('No se pudo cargar el catálogo de marcas desde product_prices.', error instanceof Error ? error.message : '');
+    }
+  }
   const markets = new Map((snapshot.markets || []).map(sourceRecord).map((row) => [String(row.id), row]));
   if (!Array.isArray(snapshot.warehouses)) throw new Error('BELOW_TRADE_WAREHOUSES_INVALID');
   const warehouses = new Map(snapshot.warehouses.map(sourceRecord).map((row) => [String(row.id), row]));
@@ -304,6 +336,7 @@ async function loadBelowTradeDashboardDataFromApi() {
 
   return {
     rows,
+    productBrandCatalog,
     stockRows: buildWarehouseStockRows(snapshot.warehouses, snapshot.warehouseMovements || snapshot.warehouse_movements || [], [...markets.values()], new Map(), blankSalesRow),
     marketTastingRows,
     stockModel: 'warehouse',
@@ -314,7 +347,7 @@ async function loadBelowTradeDashboardDataFromApi() {
 
 async function loadBelowTradeDashboardDataFromDatabase() {
   const database = getPool();
-  const [salesResult, warehousesResult, warehouseMovementsResult, marketsResult] = await Promise.all([
+  const [salesResult, warehousesResult, warehouseMovementsResult, marketsResult, productBrandCatalog] = await Promise.all([
     database.query(`
       SELECT
         s.*,
@@ -364,6 +397,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
     database.query('SELECT * FROM public.warehouses ORDER BY name, id'),
     database.query('SELECT * FROM public.warehouse_movements ORDER BY movement_date, id'),
     database.query('SELECT * FROM public.markets ORDER BY name, id'),
+    loadProductBrandCatalog(database),
   ]);
 
   const rows = salesResult.rows.filter((row) => {
@@ -430,6 +464,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
 
   return {
     rows,
+    productBrandCatalog,
     stockRows: buildWarehouseStockRows(warehousesResult.rows, warehouseMovementsResult.rows, marketsResult.rows, new Map(), blankSalesRow),
     marketTastingRows: buildMarketTastingRows(warehousesResult.rows, marketsResult.rows, warehouseMovementsResult.rows),
     stockModel: 'warehouse',

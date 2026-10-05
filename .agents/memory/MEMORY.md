@@ -2,7 +2,7 @@
 - [Entrega de fotos firmadas](signed-photo-delivery.md) — las fotos remotas deben pasar por una ruta interna del dashboard para cargarse en el navegador.
 - [Prioridad de fuente de ventas](sales-source-identity.md) — con conexión disponible, el aplicativo es la única fuente; Excel queda como respaldo.
 - [Fecha de ventas en Lima](sales-date-timezone.md) — los timestamps se agrupan por el día calendario de America/Lima; las fechas sin zona se conservan.
-- [Desglose de marcas en ventas](sales-brand-mix.md) — PostgreSQL aporta unidades por marca, no ingresos exactos; cualquier reparto monetario debe figurar como estimación.
+- [Desglose de marcas en ventas](sales-brand-mix.md) — solo TODINNO, PASQUALINO y COSTA; mapear productos por SKU/nombre desde el catálogo y conservar los no identificados sin atribuir.
 - [TLS de DigitalOcean](digitalocean-postgres-tls.md) — las conexiones con `sslmode=require` necesitan TLS sin validar una CA pública para evitar el fallback al API anterior.
 - [Actualización de íconos PWA](pwa-icon-cache.md) — cada cambio de marca debe usar rutas nuevas y versionar manifiesto/service worker para vencer la caché del dispositivo.
 - [Exportación Excel enriquecida](rich-excel-export.md) — los reportes que necesitan imágenes embebidas, estilos y enlaces deben generarse con ExcelJS, no con XLSX básico.

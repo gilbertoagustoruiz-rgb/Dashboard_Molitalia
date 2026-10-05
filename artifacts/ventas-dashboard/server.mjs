@@ -167,6 +167,7 @@ function dashboardSignature(payload) {
   // Compare all business fields; generatedAt changes on every poll.
   return JSON.stringify({
     rows: payload.rows || [],
+    productBrandCatalog: payload.productBrandCatalog || [],
     stockRows: payload.stockRows || [],
     marketTastingRows: payload.marketTastingRows || [],
   });

@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, Tags, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveBrandManagement, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, warehouseDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { applyProductBrandCatalog, contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveBrandManagement, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, warehouseDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type ProductBrandCatalogEntry, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -275,7 +275,8 @@ function salesExportRows(rows: SalesRow[]): ExportRow[] {
     Distrito: row.distrito,
     Tipo: row.tipo,
     Producto: row.producto,
-    'Unidades por marca': row.unidadesPorMarca,
+    'Unidades por producto': row.unidadesPorMarca,
+    'Unidades por marca': Object.entries(row.brandUnits ?? {}).map(([brand, units]) => `${brand}: ${units}`).join(' · '),
     'Monto unitario (S/)': row.montoUnitario,
     Unidades: row.unidadesTotales,
     'Peso (kg)': row.peso,
@@ -395,6 +396,7 @@ function EmptyFiltered({ onClear }: { onClear: () => void }) {
 function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }) {
   const [rows, setRows] = useState<SalesRow[]>([]);
   const [stockRows, setStockRows] = useState<SalesRow[]>([]);
+  const [productBrandCatalog, setProductBrandCatalog] = useState<ProductBrandCatalogEntry[]>([]);
   const [marketTastingRows, setMarketTastingRows] = useState<MarketTastingRow[]>([]);
   const [warehouseModel, setWarehouseModel] = useState(false);
   const [fileName, setFileName] = useState('ventas-base.xlsx');
@@ -414,7 +416,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
     try {
       const parsed = parseWorkbook(buffer);
       if (!parsed.length) throw new Error('La hoja no contiene unidades vendidas después de sus encabezados.');
-      setRows(parsed.filter((row) => !isExcludedPromoterRow(row)));
+      setRows(applyProductBrandCatalog(parsed.filter((row) => !isExcludedPromoterRow(row)), productBrandCatalog));
       setStockRows([]);
       setMarketTastingRows([]);
       setWarehouseModel(false);
@@ -440,7 +442,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
         const parsed = parseWorkbook(buffer);
         if (!parsed.length) throw new Error('La hoja no contiene unidades vendidas después de sus encabezados.');
         if (!cancelled && initialLoadVersion === loadVersion.current) {
-          setRows(parsed.filter((row) => !isExcludedPromoterRow(row)));
+          setRows(applyProductBrandCatalog(parsed.filter((row) => !isExcludedPromoterRow(row)), productBrandCatalog));
           setStockRows([]);
           setMarketTastingRows([]);
           setWarehouseModel(false);
@@ -462,12 +464,13 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       try {
         const response = await fetch(dashboardDataApi, { cache: 'no-store' });
         if (!response.ok) throw new Error('La base conectada no está disponible.');
-        const payload = await response.json() as { rows?: SalesRow[]; stockRows?: SalesRow[]; marketTastingRows?: MarketTastingRow[]; source?: string; stockModel?: string };
-        if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows) || !Array.isArray(payload.marketTastingRows)) throw new Error('La base conectada devolvió un formato inválido.');
+        const payload = await response.json() as { rows?: SalesRow[]; stockRows?: SalesRow[]; marketTastingRows?: MarketTastingRow[]; productBrandCatalog?: ProductBrandCatalogEntry[]; source?: string; stockModel?: string };
+        if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows) || !Array.isArray(payload.marketTastingRows) || !Array.isArray(payload.productBrandCatalog)) throw new Error('La base conectada devolvió un formato inválido.');
         if (cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return true;
         setError('');
-        setRows(payload.rows.filter((row) => !isExcludedPromoterRow(row)));
-        setStockRows(payload.stockRows.filter((row) => !isExcludedPromoterRow(row)));
+        setProductBrandCatalog(payload.productBrandCatalog);
+        setRows(applyProductBrandCatalog(payload.rows.filter((row) => !isExcludedPromoterRow(row)), payload.productBrandCatalog));
+        setStockRows(applyProductBrandCatalog(payload.stockRows.filter((row) => !isExcludedPromoterRow(row)), payload.productBrandCatalog));
         setMarketTastingRows(payload.marketTastingRows);
         setWarehouseModel(payload.stockModel === 'warehouse');
         setFileName(payload.source || 'Below Trade Panetones');
@@ -492,11 +495,12 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       };
       eventSource.onmessage = (event) => {
         try {
-          const payload = JSON.parse(event.data) as { rows?: SalesRow[]; stockRows?: SalesRow[]; marketTastingRows?: MarketTastingRow[]; source?: string; stockModel?: string };
-          if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows) || !Array.isArray(payload.marketTastingRows) || cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return;
+          const payload = JSON.parse(event.data) as { rows?: SalesRow[]; stockRows?: SalesRow[]; marketTastingRows?: MarketTastingRow[]; productBrandCatalog?: ProductBrandCatalogEntry[]; source?: string; stockModel?: string };
+          if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows) || !Array.isArray(payload.marketTastingRows) || !Array.isArray(payload.productBrandCatalog) || cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return;
           setError('');
-          setRows(payload.rows.filter((row) => !isExcludedPromoterRow(row)));
-          setStockRows(payload.stockRows.filter((row) => !isExcludedPromoterRow(row)));
+          setProductBrandCatalog(payload.productBrandCatalog);
+          setRows(applyProductBrandCatalog(payload.rows.filter((row) => !isExcludedPromoterRow(row)), payload.productBrandCatalog));
+          setStockRows(applyProductBrandCatalog(payload.stockRows.filter((row) => !isExcludedPromoterRow(row)), payload.productBrandCatalog));
           setMarketTastingRows(payload.marketTastingRows);
           setWarehouseModel(payload.stockModel === 'warehouse');
           setFileName(payload.source || 'Below Trade Panetones · SSE en vivo');
@@ -553,10 +557,9 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
     mercado: [...new Set(optionRows.map((row) => row.mercado).filter(Boolean))].sort(),
     promotor: [...new Set(optionRows.map((row) => row.promotor).filter(Boolean))].sort(),
     tipo: [...new Set(optionRows.map((row) => row.tipo).filter(Boolean))].sort(),
-    marca: [...new Set(optionRows.flatMap((row) => {
-      const product = row.producto.trim();
-      return (product.includes('|') ? product.split('|') : [product.split('·')[0] || product]).map((brand) => brand.trim()).filter(Boolean);
-    }))].sort(),
+    marca: [...new Set(optionRows.flatMap((row) => Object.entries(row.brandUnits ?? {})
+      .filter(([, units]) => units > 0)
+      .map(([brand]) => brand)))].sort(),
     producto: [...new Set(optionRows.map((row) => row.producto).filter(Boolean))].sort(),
   }), [optionRows, rows, stockRows]);
   const dateBounds = useMemo(() => {

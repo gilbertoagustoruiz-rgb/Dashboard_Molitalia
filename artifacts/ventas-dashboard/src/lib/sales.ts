@@ -46,6 +46,13 @@ export type SalesRow = {
   estado: string;
   fotoBoleta?: string;
   fotoCanje?: string;
+  brandUnits?: Record<string, number>;
+};
+
+export type ProductBrandCatalogEntry = {
+  sku: string;
+  product: string;
+  brand: string;
 };
 
 export type MarketTastingRow = {
@@ -372,6 +379,7 @@ const headerAliases: Record<keyof SalesRow, string[]> = {
   unidadesCanjeEntregadas: ['unidades de productos entregadas en canje'],
   detalleCanjesRealizados: ['detalle de productos entregados en canje'],
   faltanteCanjes: ['faltante de stock de canjes'],
+  brandUnits: [],
 };
 
 function cleanKey(value: unknown) {
@@ -568,22 +576,111 @@ export function getMechanicName(row: SalesRow) {
   return MECHANIC_CATALOG.find((item) => item.avena === avena && item.spaguetti === spaguetti && item.mandil === mandil)?.name ?? '';
 }
 
-function parseBrandUnits(row: SalesRow) {
-  const product = row.producto.trim();
-  const rawBrands = product.includes('|')
-    ? product.split('|')
-    : [product.split('·')[0] || product];
-  const brands = rawBrands.map((brand) => brand.trim()).filter(Boolean);
+function parseProductUnits(row: SalesRow) {
   const unitParts = row.unidadesPorMarca.split(/[|·;]/).map((part) => {
     const [label, value] = part.split(':');
     return { label: label?.trim() || '', value: asNumber(value ?? part) };
   }).filter((part) => part.label || part.value);
-  const unitsByBrand = new Map(unitParts.map((part) => [part.label.toUpperCase(), part.value]));
-  const fallbackUnits = brands.length === 1 ? asNumber(row.unidadesPorMarca) || row.unidadesTotales : 0;
-  return brands.map((name, index) => ({
+  const labeledUnits = unitParts.filter((part) => part.label);
+  if (labeledUnits.length) return labeledUnits.map(({ label, value }) => ({ name: label, units: value }));
+
+  const product = row.producto.trim();
+  const rawProducts = product.includes('|')
+    ? product.split('|')
+    : [product.split('·')[0] || product];
+  const products = rawProducts.map((name) => name.trim()).filter(Boolean);
+  const fallbackUnits = products.length === 1 ? asNumber(row.unidadesPorMarca) || row.unidadesTotales : 0;
+  return products.map((name, index) => ({
     name,
-    units: unitsByBrand.get(name.toUpperCase()) ?? unitParts[index]?.value ?? (index === 0 ? fallbackUnits : 0),
+    units: unitParts[index]?.value ?? (index === 0 ? fallbackUnits : 0),
   }));
+}
+
+function normalizeCatalogKey(value: string) {
+  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function canonicalBrand(value: string) {
+  const key = normalizeCatalogKey(value);
+  if (key === 'TODINNO') return 'TODINNO';
+  if (key === 'PASQUALINO') return 'PASQUALINO';
+  if (key === 'COSTA') return 'COSTA';
+  return '';
+}
+
+function catalogTokens(value: string) {
+  return (String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .match(/[A-Z]+|\d+/g) ?? [])
+    .filter((token) => !['PANETON', 'B', 'G', 'GR', 'GRS', 'KG', 'GRAMO', 'GRAMOS'].includes(token));
+}
+
+export function applyProductBrandCatalog(rows: SalesRow[], catalog: ProductBrandCatalogEntry[]) {
+  const catalogBrands = new Map<string, Set<string>>();
+  const catalogProducts: { tokens: Set<string>; brand: string }[] = [];
+  const addCatalogValue = (value: string, brand: string) => {
+    const key = normalizeCatalogKey(value);
+    if (!key || !brand) return;
+    const existing = catalogBrands.get(key) ?? new Set<string>();
+    existing.add(brand);
+    catalogBrands.set(key, existing);
+  };
+
+  catalog.forEach((entry) => {
+    const brand = canonicalBrand(entry.brand);
+    if (!brand) return;
+    addCatalogValue(entry.sku, brand);
+    addCatalogValue(entry.product, brand);
+    const tokens = catalogTokens(entry.product);
+    if (tokens.length) catalogProducts.push({ tokens: new Set(tokens), brand });
+  });
+
+  const fuzzyBrand = (product: string) => {
+    const tokens = new Set(catalogTokens(product));
+    if (!tokens.size) return '';
+    const scores = catalogProducts.map((entry) => ({
+      brand: entry.brand,
+      score: [...tokens].filter((token) => entry.tokens.has(token)).length / tokens.size,
+    }));
+    const bestScore = Math.max(0, ...scores.map((item) => item.score));
+    const minimumScore = tokens.size === 1 ? 1 : 0.75;
+    if (bestScore < minimumScore) return '';
+    const brands = new Set(scores.filter((item) => item.score === bestScore).map((item) => item.brand));
+    return brands.size === 1 ? [...brands][0] : '';
+  };
+
+  const resolveBrand = (product: string): string => {
+    const directBrand = canonicalBrand(product);
+    if (directBrand) return directBrand;
+    const exactBrands = catalogBrands.get(normalizeCatalogKey(product));
+    if (exactBrands?.size === 1) return [...exactBrands][0];
+    const approximateBrand = fuzzyBrand(product);
+    if (approximateBrand) return approximateBrand;
+    if (product.includes('+')) {
+      const componentBrands = product.split('+').map((part) => resolveBrand(part.trim()));
+      if (componentBrands.length && componentBrands.every((brand) => brand && brand === componentBrands[0])) {
+        return componentBrands[0];
+      }
+    }
+    return '';
+  };
+
+  return rows.map((row) => {
+    const brandUnits: Record<string, number> = {};
+    parseProductUnits(row).forEach(({ name, units }) => {
+      const brand = resolveBrand(name);
+      if (brand && units > 0) brandUnits[brand] = (brandUnits[brand] ?? 0) + units;
+    });
+    return { ...row, brandUnits };
+  });
+}
+
+function parseBrandUnits(row: SalesRow) {
+  return Object.entries(row.brandUnits ?? {})
+    .filter(([, units]) => Number.isFinite(units) && units > 0)
+    .map(([name, units]) => ({ name, units }));
 }
 
 export function rowHasBrand(row: SalesRow, brand: string) {
@@ -625,9 +722,11 @@ export function deriveBrandManagement(rows: SalesRow[]): BrandManagementData {
     const mixUnits = [...unitsByBrand.values()].reduce((total, units) => total + units, 0);
     const identifiedBrands = [...unitsByBrand.entries()].filter(([name]) => isIdentifiedBrand(name));
     const identifiedUnits = identifiedBrands.reduce((total, [, units]) => total + units, 0);
+    const fullProductMixUnits = parseProductUnits(row).reduce((total, item) => total + Math.max(0, item.units), 0);
+    const allocationUnits = Math.max(mixUnits, fullProductMixUnits);
     const rowKey = row.codigoVenta || `${row.fecha}|${row.promotor}|${index}`;
 
-    if (!identifiedBrands.length || mixUnits <= 0) {
+    if (!identifiedBrands.length || allocationUnits <= 0) {
       unattributed.ingreso += row.ingresoTotal;
       unattributed.unidades += Math.max(0, row.unidadesTotales);
       unattributed.registros += 1;
@@ -637,13 +736,13 @@ export function deriveBrandManagement(rows: SalesRow[]): BrandManagementData {
     brandedSaleIds.add(rowKey);
     const market = row.mercado.trim() || 'Sin mercado';
     const hasMarket = market !== 'Sin mercado';
-    const allocatedRevenue = identifiedBrands.reduce((total, [, units]) => total + row.ingresoTotal * (units / mixUnits), 0);
+    const allocatedRevenue = identifiedBrands.reduce((total, [, units]) => total + row.ingresoTotal * (units / allocationUnits), 0);
     unattributed.ingreso += row.ingresoTotal - allocatedRevenue;
     unattributed.unidades += Math.max(0, row.unidadesTotales - identifiedUnits);
-    if (identifiedUnits < mixUnits) unattributed.registros += 1;
+    if (identifiedUnits < allocationUnits) unattributed.registros += 1;
 
     identifiedBrands.forEach(([brand, units]) => {
-      const revenue = row.ingresoTotal * (units / mixUnits);
+      const revenue = row.ingresoTotal * (units / allocationUnits);
       const brandSummary = brandTotals.get(brand) ?? {
         ingresoAsignado: 0,
         unidades: 0,
@@ -773,10 +872,12 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
   rows.forEach((row) => {
     const allocations = parseBrandUnits(row);
     const allocatedUnits = allocations.reduce((total, item) => total + item.units, 0);
+    const mixUnits = parseProductUnits(row).reduce((total, item) => total + Math.max(0, item.units), 0);
+    const allocationUnits = Math.max(allocatedUnits, mixUnits);
     allocations.forEach(({ name, units }) => {
       const current = brandMap.get(name) ?? { name, ingreso: 0, unidades: 0, registros: 0 };
       current.unidades += units;
-      current.ingreso += allocatedUnits ? row.ingresoTotal * (units / allocatedUnits) : 0;
+      current.ingreso += allocationUnits ? row.ingresoTotal * (units / allocationUnits) : 0;
       current.registros += 1;
       brandMap.set(name, current);
     });
