@@ -547,6 +547,13 @@ body:not([data-print-target='element']) .panel table td {
   text-overflow: clip !important;
 }
 
+body:not([data-print-target='element']) .panel table.brand-performance-table {
+  width: 100% !important;
+  min-width: 720px !important;
+  max-width: 100% !important;
+  table-layout: fixed !important;
+}
+
 body:not([data-print-target='element']) .panel table.detail-sales-table {
   width: 100% !important;
   min-width: 100% !important;
