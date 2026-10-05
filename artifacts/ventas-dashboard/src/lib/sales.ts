@@ -626,7 +626,7 @@ function identifyPresentation(value: string): PresentationSummary['name'] | '' {
 
 function identifyBrandDefaultPresentation(value: string): PresentationSummary['name'] | '' {
   if (presentationMatches(value).length > 0) return '';
-  const words = (String(value ?? '')
+  const words: string[] = (String(value ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()

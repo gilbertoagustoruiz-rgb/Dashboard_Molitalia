@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, BadgeInfo, Building2, CircleHelp, Layers3, MapPin, ReceiptText, Sparkles } from 'lucide-react';
+import { ArrowUpRight, BadgeInfo, Building2, Layers3, MapPin, ReceiptText, Sparkles } from 'lucide-react';
 import type { BrandManagementData } from '@/lib/sales';
 
 type BrandManagementViewProps = BrandManagementData & {
@@ -82,36 +82,6 @@ export default function BrandManagementView({
         <StatTile label="Marcas identificadas" value={number.format(totals.brandCount)} note="Marcas presentes en las ventas cargadas" icon={Sparkles} testId="stat-brand-count" />
         <StatTile label="Mercados activos" value={number.format(totals.marketCount)} note={`${number.format(totals.registros)} registros con marca`} icon={MapPin} testId="stat-brand-market-count" />
       </section>
-
-      <aside className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.72fr)]" aria-label="Notas de atribución">
-        <div className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/[0.055] p-4 sm:p-5" data-testid="notice-brand-revenue-estimate">
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <BadgeInfo className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-[12px] font-bold text-foreground">Ingreso asignado: una estimación, no una venta exacta por marca</p>
-            <p className="mt-1.5 max-w-3xl text-[11px] leading-relaxed text-muted-foreground">
-              En ventas con mezcla, el ingreso total se distribuye según la proporción de unidades de cada marca. La fuente no almacena el ingreso exacto por marca; interpreta estos importes como asignados.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-accent/25 bg-accent/[0.06] px-4 py-3.5 sm:px-5" data-testid="summary-unattributed-sales">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <CircleHelp className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
-              <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-muted-foreground">Sin atribución a marca</p>
-            </div>
-            <p className="mt-2 font-display text-[21px] font-bold leading-none tracking-[-0.04em] text-foreground" data-testid="value-unattributed-revenue">{money.format(unattributed.ingreso)}</p>
-            <p className="mt-1.5 text-[10px] leading-relaxed text-muted-foreground">
-              {number.format(unattributed.unidades)} unidades · {number.format(unattributed.registros)} registros sin atribución completa
-            </p>
-          </div>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent">
-            <ArrowDownRight className="h-4 w-4" aria-hidden="true" />
-          </span>
-        </div>
-      </aside>
 
       <section className="panel overflow-hidden rounded-xl" data-testid="section-brand-performance">
         <div className="flex flex-col gap-2 border-b border-border px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-5">
