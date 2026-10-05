@@ -604,15 +604,36 @@ function parseProductUnits(row: SalesRow) {
 }
 
 const PRESENTATION_NAMES: PresentationSummary['name'][] = ['CAJA', 'BOLSA', 'LATA'];
+const BRAND_DEFAULT_PRESENTATION: Record<'TODINNO' | 'COSTA' | 'PASQUALINO', PresentationSummary['name']> = {
+  TODINNO: 'CAJA',
+  COSTA: 'BOLSA',
+  PASQUALINO: 'BOLSA',
+};
 
-function identifyPresentation(value: string): PresentationSummary['name'] | '' {
+function presentationMatches(value: string): PresentationSummary['name'][] {
   const words: string[] = (String(value ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
     .match(/[A-Z]+/g) ?? []);
-  const matches = PRESENTATION_NAMES.filter((name) => words.includes(name) || words.includes(`${name}S`));
+  return PRESENTATION_NAMES.filter((name) => words.includes(name) || words.includes(`${name}S`));
+}
+
+function identifyPresentation(value: string): PresentationSummary['name'] | '' {
+  const matches = presentationMatches(value);
   return matches.length === 1 ? matches[0] : '';
+}
+
+function identifyBrandDefaultPresentation(value: string): PresentationSummary['name'] | '' {
+  if (presentationMatches(value).length > 0) return '';
+  const words = (String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .match(/[A-Z]+/g) ?? []);
+  const matches = (Object.keys(BRAND_DEFAULT_PRESENTATION) as (keyof typeof BRAND_DEFAULT_PRESENTATION)[])
+    .filter((brand) => words.includes(brand));
+  return matches.length === 1 ? BRAND_DEFAULT_PRESENTATION[matches[0]] : '';
 }
 
 export function derivePresentationSummary(rows: SalesRow[]): PresentationSummary[] {
@@ -624,21 +645,17 @@ export function derivePresentationSummary(rows: SalesRow[]): PresentationSummary
 
   rows.forEach((row, index) => {
     const saleKey = row.codigoVenta || `${row.fecha}|${row.promotor}|${index}`;
-    let hasIdentifiedProductUnits = false;
-    parseProductUnits(row).forEach(({ name, units }) => {
-      const presentation = identifyPresentation(name);
-      if (!presentation || units <= 0) return;
-      hasIdentifiedProductUnits = true;
+    const productEntries = parseProductUnits(row);
+    const rowPresentation = productEntries.length === 1 ? identifyPresentation(row.producto) : '';
+    productEntries.forEach(({ name, units }) => {
+      if (units <= 0) return;
+      const explicitMatches = presentationMatches(name);
+      if (explicitMatches.length > 1) return;
+      const presentation = explicitMatches[0] || rowPresentation || identifyBrandDefaultPresentation(name);
+      if (!presentation) return;
       totals[presentation].unidades += units;
       totals[presentation].sales.add(saleKey);
     });
-
-    if (hasIdentifiedProductUnits) return;
-    const presentation = identifyPresentation(row.producto);
-    const units = Math.max(0, Number(row.unidadesTotales) || 0);
-    if (!presentation || units <= 0) return;
-    totals[presentation].unidades += units;
-    totals[presentation].sales.add(saleKey);
   });
 
   return PRESENTATION_NAMES.map((name) => ({

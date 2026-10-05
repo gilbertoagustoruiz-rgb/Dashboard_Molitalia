@@ -1422,7 +1422,7 @@ function PresentationUnitsPanel({ data }: { data: ReturnType<typeof deriveDashbo
   return <article className="panel overflow-hidden rounded-xl" data-export-id="resumen-presentaciones" data-chart-title="Unidades por presentación" data-chart-data-count={data.length} data-testid="presentation-units-chart">
     <div className="p-3 pb-0 sm:p-4 sm:pb-0">
       <div className="flex items-start justify-between gap-3">
-        <div><h3 className="font-display font-bold">Unidades por presentación</h3><p className="mt-1 text-[11px] text-muted-foreground">Solo ventas con CAJA, BOLSA o LATA explícita</p></div>
+        <div><h3 className="font-display font-bold">Unidades por presentación</h3><p className="mt-1 text-[11px] text-muted-foreground">Empaque explícito; si falta: TODINNO → CAJA · COSTA/PASQUALINO → BOLSA</p></div>
         <ElementExportActions targetId="resumen-presentaciones" fileName="unidades-por-presentacion" rows={exportRows} />
       </div>
       <div className="h-[200px] w-full pt-2">

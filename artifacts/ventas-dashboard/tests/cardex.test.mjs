@@ -94,7 +94,7 @@ test('brand chart and filter use catalog brands while product labels remain sepa
   assert.equal(filterRows(rows, { ...emptyFilters, marca: 'AVENA CLÁSICA' }).length, 0);
 });
 
-test('presentation chart counts only units with one explicit packaging type', () => {
+test('presentation chart prefers explicit packaging and applies the requested brand defaults only when named', () => {
   const rows = [
     sale({
       codigoVenta: 'presentation-box',
@@ -121,22 +121,53 @@ test('presentation chart counts only units with one explicit packaging type', ()
       unidadesTotales: 2,
     }),
     sale({
-      codigoVenta: 'presentation-unknown',
+      codigoVenta: 'presentation-brand-todinno',
       producto: 'TODINNO',
-      unidadesPorMarca: 'TODINNO: 9',
-      unidadesTotales: 9,
+      unidadesPorMarca: 'TODINNO: 2',
+      unidadesTotales: 2,
     }),
     sale({
-      codigoVenta: 'presentation-ambiguous',
-      producto: 'CAJA COSTA + LATA COSTA',
-      unidadesPorMarca: 'CAJA COSTA + LATA COSTA: 4',
+      codigoVenta: 'presentation-brand-costa',
+      producto: 'COSTA',
+      unidadesPorMarca: 'COSTA: 6',
+      unidadesTotales: 6,
+    }),
+    sale({
+      codigoVenta: 'presentation-brand-pasqualino',
+      producto: 'PASQUALINO',
+      unidadesPorMarca: 'PASQUALINO: 3',
+      unidadesTotales: 3,
+    }),
+    sale({
+      codigoVenta: 'presentation-todinno-combo',
+      producto: 'PANETON TODINNO + TODINNITO',
+      unidadesPorMarca: 'PANETON TODINNO + TODINNITO: 6',
+      unidadesTotales: 6,
+    }),
+    sale({
+      codigoVenta: 'presentation-product-from-catalog',
+      producto: 'AVENA CLASICA',
+      unidadesPorMarca: 'AVENA CLASICA: 9',
+      unidadesTotales: 9,
+      brandUnits: { TODINNO: 9 },
+    }),
+    sale({
+      codigoVenta: 'presentation-ambiguous-package',
+      producto: 'TODINNO CAJA + BOLSA',
+      unidadesPorMarca: 'TODINNO CAJA + BOLSA: 4',
       unidadesTotales: 4,
+    }),
+    sale({
+      codigoVenta: 'presentation-ambiguous-brand',
+      producto: 'TODINNO + COSTA',
+      unidadesPorMarca: 'TODINNO + COSTA: 8',
+      unidadesTotales: 8,
     }),
   ];
 
   assert.deepEqual(deriveDashboard(rows).presentations, [
-    { name: 'CAJA', unidades: 5, registros: 1 },
-    { name: 'BOLSA', unidades: 9, registros: 2 },
+    { name: 'CAJA', unidades: 13, registros: 3 },
+    { name: 'BOLSA', unidades: 18, registros: 4 },
     { name: 'LATA', unidades: 3, registros: 1 },
   ]);
 });
