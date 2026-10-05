@@ -94,6 +94,53 @@ test('brand chart and filter use catalog brands while product labels remain sepa
   assert.equal(filterRows(rows, { ...emptyFilters, marca: 'AVENA CLÁSICA' }).length, 0);
 });
 
+test('presentation chart counts only units with one explicit packaging type', () => {
+  const rows = [
+    sale({
+      codigoVenta: 'presentation-box',
+      producto: 'TODINNO CAJA 900',
+      unidadesPorMarca: 'TODINNO CAJA 900: 5',
+      unidadesTotales: 5,
+    }),
+    sale({
+      codigoVenta: 'presentation-bag',
+      producto: 'TODINNO BOLSA 900',
+      unidadesPorMarca: 'TODINNO BOLSA 900: 7',
+      unidadesTotales: 7,
+    }),
+    sale({
+      codigoVenta: 'presentation-tin',
+      producto: 'TODINNO LATA 900',
+      unidadesPorMarca: 'TODINNO LATA 900: 3',
+      unidadesTotales: 3,
+    }),
+    sale({
+      codigoVenta: 'presentation-row-label',
+      producto: 'PANETON BOLSA 900',
+      unidadesPorMarca: 'TODINNO: 2',
+      unidadesTotales: 2,
+    }),
+    sale({
+      codigoVenta: 'presentation-unknown',
+      producto: 'TODINNO',
+      unidadesPorMarca: 'TODINNO: 9',
+      unidadesTotales: 9,
+    }),
+    sale({
+      codigoVenta: 'presentation-ambiguous',
+      producto: 'CAJA COSTA + LATA COSTA',
+      unidadesPorMarca: 'CAJA COSTA + LATA COSTA: 4',
+      unidadesTotales: 4,
+    }),
+  ];
+
+  assert.deepEqual(deriveDashboard(rows).presentations, [
+    { name: 'CAJA', unidades: 5, registros: 1 },
+    { name: 'BOLSA', unidades: 9, registros: 2 },
+    { name: 'LATA', unidades: 3, registros: 1 },
+  ]);
+});
+
 test('brand management does not treat generic sale labels as brands', () => {
   const result = deriveBrandManagement([sale({
     codigoVenta: 'unattributed-sale',

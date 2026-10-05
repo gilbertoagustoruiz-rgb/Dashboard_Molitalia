@@ -65,6 +65,15 @@ const salesRows = [
   },
 ];
 
+salesRows.push({
+  ...salesRows[0],
+  codigoVenta: "presentation-sale",
+  producto: "TODINNO BOLSA 900",
+  unidadesPorMarca: "TODINNO BOLSA 900: 2",
+  unidadesTotales: 2,
+  ingresoTotal: 20,
+});
+
 test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async ({ page }) => {
   await page.route("**/api/analyst/session", (route) => route.fulfill({ json: { authenticated: false } }));
   await page.route("**/api/dashboard/data", (route) => route.fulfill({
@@ -76,6 +85,7 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
         { sku: "SKU-AVENA", product: "AVENA CLÁSICA", brand: "TODINNO" },
         { sku: "SKU-SPAGUETTI", product: "SPAGUETTI", brand: "PASQUALINO" },
         { sku: "SKU-BATEA", product: "BATEA", brand: "COSTA" },
+        { sku: "SKU-TODINNO-BOLSA", product: "TODINNO BOLSA 900", brand: "TODINNO" },
       ],
       source: "Datos de prueba",
     },
@@ -87,6 +97,8 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
   }));
 
   await page.goto("/dashboard");
+  await expect(page.getByTestId("presentation-units-chart")).toBeVisible();
+  await expect(page.getByTestId("presentation-value-bolsa")).toContainText("2");
   const navButton = page.getByTestId("button-nav-brand-management");
   await expect(navButton).toBeVisible();
   await navButton.click();

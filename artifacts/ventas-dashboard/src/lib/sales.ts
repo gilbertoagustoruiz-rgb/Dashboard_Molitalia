@@ -606,7 +606,7 @@ function parseProductUnits(row: SalesRow) {
 const PRESENTATION_NAMES: PresentationSummary['name'][] = ['CAJA', 'BOLSA', 'LATA'];
 
 function identifyPresentation(value: string): PresentationSummary['name'] | '' {
-  const words = (String(value ?? '')
+  const words: string[] = (String(value ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
