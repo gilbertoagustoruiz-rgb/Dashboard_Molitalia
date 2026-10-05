@@ -1000,8 +1000,8 @@ function TrendsView({ rows, onSelectPeriod }: { rows: SalesRow[]; onSelectPeriod
     const pointsByDate = new Map(chartData.map((point) => [point.key, point]));
     const firstDate = chartData[0].key;
     const lastDate = chartData[chartData.length - 1].key;
-    const date = new Date(`${firstDate}T00:00:00Z`);
-    const dateFormatter = new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short', timeZone: 'UTC' });
+    const date = new Date(`${firstDate}T12:00:00Z`);
+    const dateFormatter = new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short', timeZone: 'America/Lima' });
     const result: TrendChartPoint[] = [];
     while (date.toISOString().slice(0, 10) <= lastDate) {
       const key = date.toISOString().slice(0, 10);

@@ -5,6 +5,12 @@ const { Pool } = pg;
 const EXCLUDED_PROMOTER_NAME = 'PROMOTOR PRUEBA';
 const EXCLUDED_PROMOTER_DNI = '12345678';
 const BELOW_TRADE_APP_URL = String(process.env.BELOW_TRADE_APP_URL || 'https://below-trade-panetones.replit.app').replace(/\/+$/, '');
+const limaDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Lima',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 let pool;
 
 function numberValue(value, fallback = 0) {
@@ -28,10 +34,17 @@ function firstText(data, keys, fallback = '') {
   return fallback;
 }
 
-function dateOnly(value) {
+export function dateOnly(value) {
   if (!value) return '';
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? String(value).slice(0, 10) : parsed.toISOString().slice(0, 10);
+  const raw = value instanceof Date ? '' : String(value).trim();
+  const hasExplicitTimeZone = /(?:Z|[+-]\d{2}:?\d{2}|UTC|GMT)$/i.test(raw);
+  const calendarDate = raw.match(/^(\d{4}-\d{2}-\d{2})(?=$|T|\s)/);
+  if (calendarDate && !hasExplicitTimeZone) return calendarDate[1];
+
+  const parsed = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(parsed.getTime())) return raw.slice(0, 10);
+  const parts = Object.fromEntries(limaDateFormatter.formatToParts(parsed).map(({ type, value: part }) => [type, part]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
 function getPool() {

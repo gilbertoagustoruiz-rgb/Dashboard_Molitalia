@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
-import { canjeProductUsage } from '../live-data.mjs';
+import { canjeProductUsage, dateOnly } from '../live-data.mjs';
 import { deriveDashboard, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
 import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
 
@@ -14,6 +14,14 @@ const sale = (overrides = {}) => ({
   degustacionUtilizada: 240, stockDegustacionRestante: 47, canjesEntregados: 0,
   canjesRealizados: 0, stockCanjesRestante: 0, detalleStockCanjesRestante: '', estado: '',
   ...overrides,
+});
+
+test('live timestamps resolve to the America/Lima calendar date', () => {
+  assert.equal(dateOnly('2026-10-05T03:14:00.000Z'), '2026-10-04');
+  assert.equal(dateOnly('2026-10-04T03:14:00.000Z'), '2026-10-03');
+  assert.equal(dateOnly(new Date('2026-10-05T03:14:00.000Z')), '2026-10-04');
+  assert.equal(dateOnly('2026-10-04'), '2026-10-04');
+  assert.equal(dateOnly('2026-10-04T23:14:00'), '2026-10-04');
 });
 
 test('explicit redemption totals are not multiplied by the operation count', () => {
@@ -58,6 +66,10 @@ test('historical Excel without client category is kept unattributed', () => {
   delete record.categoriaCliente;
   const [row] = parseWorkbook(workbookBuffer(record));
   assert.equal(row.categoriaCliente, 'Sin categoría');
+});
+test('Excel ISO timestamps with a timezone resolve to the America/Lima calendar date', () => {
+  const [row] = parseWorkbook(workbookBuffer(sale({ fecha: '2026-10-05T03:14:00.000Z' })));
+  assert.equal(row.fecha, '2026-10-04');
 });
 test('warehouse balances are authoritative: corrections and sales are not deducted again', () => {
   const rows = buildWarehouseStockRows([

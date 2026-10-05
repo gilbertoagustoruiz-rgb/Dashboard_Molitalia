@@ -359,6 +359,18 @@ function asNumber(value: unknown) {
   return Number.isFinite(number) ? number : 0;
 }
 
+const limaDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Lima',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function formatDateInLima(date: Date) {
+  const parts = Object.fromEntries(limaDateFormatter.formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 function asDate(value: unknown) {
   if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString().slice(0, 10);
   if (typeof value === 'number') {
@@ -381,8 +393,12 @@ function asDate(value: unknown) {
     const date = new Date(Date.UTC(year, Number(monthText) - 1, Number(dayText), hour, Number(minuteText ?? 0)));
     return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
   }
+  const calendarDate = localized.match(/^(\d{4}-\d{2}-\d{2})(?=$|T|\s)/);
+  const hasExplicitTimeZone = /(?:Z|[+-]\d{2}:?\d{2}|UTC|GMT)$/i.test(localized);
+  if (calendarDate && !hasExplicitTimeZone) return calendarDate[1];
   const date = new Date(localized);
-  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
+  if (Number.isNaN(date.getTime())) return '';
+  return hasExplicitTimeZone ? formatDateInLima(date) : date.toISOString().slice(0, 10);
 }
 
 export function parseWorkbook(data: ArrayBuffer): SalesRow[] {
@@ -482,14 +498,15 @@ function monthKey(value: string) {
 }
 
 function periodLabel(key: string, granularity: 'daily' | 'weekly' | 'monthly') {
-  if (granularity === 'monthly') return new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric' }).format(new Date(`${key}-01T12:00:00`));
+  if (granularity === 'monthly') return new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'America/Lima' }).format(new Date(`${key}-01T12:00:00Z`));
   if (granularity === 'weekly') {
-    const start = new Date(`${key}T12:00:00`);
+    const start = new Date(`${key}T12:00:00Z`);
     const end = new Date(start);
-    end.setDate(end.getDate() + 6);
-    return `${new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short' }).format(start)} – ${new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short' }).format(end)}`;
+    end.setUTCDate(end.getUTCDate() + 6);
+    const formatter = new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short', timeZone: 'America/Lima' });
+    return `${formatter.format(start)} – ${formatter.format(end)}`;
   }
-  return new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short' }).format(new Date(`${key}T12:00:00`));
+  return new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short', timeZone: 'America/Lima' }).format(new Date(`${key}T12:00:00Z`));
 }
 
 function addDays(value: string, days: number) {
@@ -809,7 +826,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
   const dailyDates = recentDates.map((date) => ({
     date,
     day: date.slice(8),
-    weekday: new Intl.DateTimeFormat('es-PE', { weekday: 'short' }).format(new Date(`${date}T12:00:00`)).replace('.', ''),
+    weekday: new Intl.DateTimeFormat('es-PE', { weekday: 'short', timeZone: 'America/Lima' }).format(new Date(`${date}T12:00:00Z`)).replace('.', ''),
   }));
   const promoterDaily = [...dailyPromoterMap.values()].sort((left, right) => left.ciudad.localeCompare(right.ciudad) || left.categoria.localeCompare(right.categoria) || left.promotor.localeCompare(right.promotor));
   const topPromoters = promoterNames.map((promotor) => ({
