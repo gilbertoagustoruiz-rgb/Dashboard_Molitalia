@@ -1,4 +1,4 @@
-import { ArrowUpRight, BadgeInfo, Building2, Layers3, MapPin, ReceiptText, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Building2, Layers3, MapPin, ReceiptText, Sparkles } from 'lucide-react';
 import type { BrandManagementData } from '@/lib/sales';
 
 type BrandManagementViewProps = BrandManagementData & {
@@ -15,9 +15,34 @@ const money = new Intl.NumberFormat('es-PE', {
 
 const number = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 0 });
 const percent = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const BRAND_COLORS: Record<string, string> = {
+  TODINNO: '#6fcfc2',
+  PASQUALINO: '#4968a0',
+  COSTA: '#ee8062',
+};
 
 function slug(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sin-nombre';
+}
+
+type MarketDistributionGroup = {
+  mercado: string;
+  unidades: number;
+  marcas: Map<string, { unidades: number; registros: number }>;
+};
+
+function groupMarketsByName(markets: BrandManagementData['markets']): MarketDistributionGroup[] {
+  const grouped = new Map<string, MarketDistributionGroup>();
+  markets.forEach((item) => {
+    const group = grouped.get(item.mercado) ?? { mercado: item.mercado, unidades: 0, marcas: new Map() };
+    const brand = group.marcas.get(item.marca) ?? { unidades: 0, registros: 0 };
+    brand.unidades += item.unidades;
+    brand.registros += item.registros;
+    group.unidades += item.unidades;
+    group.marcas.set(item.marca, brand);
+    grouped.set(item.mercado, group);
+  });
+  return [...grouped.values()].sort((left, right) => right.unidades - left.unidades || left.mercado.localeCompare(right.mercado, 'es'));
 }
 
 function StatTile({ label, value, note, icon: Icon, testId }: {
@@ -52,6 +77,8 @@ export default function BrandManagementView({
   onSelectMarket,
 }: BrandManagementViewProps) {
   const hasBrands = brands.length > 0;
+  const marketDistribution = groupMarketsByName(markets);
+  const maxMarketUnits = Math.max(1, ...marketDistribution.map((item) => item.unidades));
 
   return (
     <div className="space-y-4 pb-6" data-testid="brand-management-view">
@@ -83,6 +110,7 @@ export default function BrandManagementView({
         <StatTile label="Mercados activos" value={number.format(totals.marketCount)} note={`${number.format(totals.registros)} registros con marca`} icon={MapPin} testId="stat-brand-market-count" />
       </section>
 
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(320px,1fr)]" data-testid="brand-management-performance-layout">
       <section className="panel overflow-hidden rounded-xl" data-testid="section-brand-performance">
         <div className="flex flex-col gap-2 border-b border-border px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-5">
           <div>
@@ -163,60 +191,74 @@ export default function BrandManagementView({
           <div>
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h3 className="font-display text-[16px] font-bold tracking-[-0.025em]">Marca × mercado</h3>
+              <h3 className="font-display text-[16px] font-bold tracking-[-0.025em]">Distribución de marca por mercado</h3>
             </div>
-            <p className="mt-1 text-[11px] text-muted-foreground">Desglose de resultados para comparar presencia y volumen</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Barras horizontales por unidades; el color identifica la marca</p>
           </div>
-          <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{number.format(markets.length)} combinaciones</span>
+          <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{number.format(marketDistribution.length)} mercados · {number.format(markets.length)} combinaciones</span>
         </div>
 
-        {markets.length === 0 ? (
+        {marketDistribution.length === 0 ? (
           <div className="flex items-center gap-3 px-5 py-8" data-testid="empty-brand-market-data">
             <ReceiptText className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <p className="text-[11px] leading-relaxed text-muted-foreground">No hay combinaciones marca–mercado para mostrar. Las ventas sin marca permanecen contabilizadas arriba.</p>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">No hay combinaciones de marca y mercado para mostrar con los filtros actuales.</p>
           </div>
         ) : (
-          <div className="scrollbar-thin overflow-x-auto">
-            <table className="w-full min-w-[620px] text-left text-sm">
-              <thead className="bg-secondary/55 text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 sm:px-5">Marca</th>
-                  <th className="px-3 py-3">Mercado</th>
-                  <th className="px-3 py-3 text-right">Ingreso asignado</th>
-                  <th className="px-3 py-3 text-right">Unidades</th>
-                  <th className="px-4 py-3 text-right sm:px-5">Registros</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/70">
-                {markets.map((item) => (
-                  <tr key={`${item.marca}::${item.mercado}`} className="group transition-colors hover:bg-secondary/35" data-testid={`row-brand-market-${slug(item.marca)}-${slug(item.mercado)}`}>
-                    <td className="px-4 py-3 text-sm font-semibold text-foreground sm:px-5" data-testid={`text-market-brand-${slug(item.marca)}-${slug(item.mercado)}`}>{item.marca}</td>
-                    <td className="px-3 py-3">
-                      <button
-                        type="button"
-                        onClick={() => onSelectMarket(item.mercado)}
-                        className="flex items-center gap-1.5 rounded text-left text-muted-foreground outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-primary"
-                        data-testid={`button-select-market-${slug(item.mercado)}-${slug(item.marca)}`}
-                        aria-label={`Filtrar reporte por mercado ${item.mercado}`}
-                      >
-                        <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span className="text-sm">{item.mercado}</span>
-                      </button>
-                    </td>
-                    <td className="px-3 py-3 text-right font-data text-sm text-foreground" data-testid={`value-market-revenue-${slug(item.marca)}-${slug(item.mercado)}`}>{money.format(item.ingresoAsignado)}</td>
-                    <td className="px-3 py-3 text-right font-data text-sm font-semibold text-foreground" data-testid={`value-market-units-${slug(item.marca)}-${slug(item.mercado)}`}>{number.format(item.unidades)}</td>
-                    <td className="px-4 py-3 text-right font-data text-sm text-muted-foreground sm:px-5" data-testid={`value-market-records-${slug(item.marca)}-${slug(item.mercado)}`}>{number.format(item.registros)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="px-3 py-3 sm:px-4">
+            <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1.5" aria-label="Leyenda de marcas">
+              {brands.map((brand) => <span key={brand.name} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: BRAND_COLORS[brand.name] ?? '#94a3b8' }} aria-hidden="true" />
+                {brand.name}
+              </span>)}
+            </div>
+            <div className="max-h-[500px] overflow-y-auto scrollbar-thin pr-1" role="list" aria-label="Distribución de unidades por mercado">
+              <div className="mb-1 grid grid-cols-[minmax(0,104px)_minmax(0,1fr)_38px] items-center gap-2 px-1 text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+                <span>Mercado</span>
+                <span className="flex justify-between"><span>0</span><span>{number.format(maxMarketUnits)} unid.</span></span>
+                <span className="text-right">Total</span>
+              </div>
+              {marketDistribution.map((item) => (
+                <div key={item.mercado} className="grid grid-cols-[minmax(0,104px)_minmax(0,1fr)_38px] items-center gap-2 border-t border-border/60 px-1 py-2" role="listitem" data-testid={`row-market-distribution-${slug(item.mercado)}`}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectMarket(item.mercado)}
+                    className="flex min-w-0 items-center gap-1 rounded text-left text-[10px] font-semibold text-foreground outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-primary"
+                    data-testid={`button-select-market-chart-${slug(item.mercado)}`}
+                    aria-label={`Filtrar reporte por mercado ${item.mercado}`}
+                  >
+                    <MapPin className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="truncate">{item.mercado}</span>
+                  </button>
+                  <div
+                    className="relative h-5 overflow-hidden rounded bg-secondary"
+                    role="img"
+                    aria-label={`${item.mercado}: ${number.format(item.unidades)} unidades`}
+                    style={{ backgroundImage: 'linear-gradient(to right, hsl(var(--border)) 1px, transparent 1px)', backgroundSize: '25% 100%' }}
+                  >
+                    <div className="absolute inset-y-0 left-0 flex overflow-hidden rounded">
+                      {brands.map((brand) => {
+                        const split = item.marcas.get(brand.name);
+                        if (!split || split.unidades <= 0) return null;
+                        const share = (split.unidades / maxMarketUnits) * 100;
+                        return <span
+                          key={brand.name}
+                          className="h-full min-w-0"
+                          style={{ width: `${share}%`, backgroundColor: BRAND_COLORS[brand.name] ?? '#94a3b8' }}
+                          title={`${brand.name}: ${number.format(split.unidades)} unidades · ${number.format(split.registros)} registros`}
+                          data-testid={`bar-brand-market-${slug(brand.name)}-${slug(item.mercado)}`}
+                          data-units={split.unidades}
+                        />;
+                      })}
+                    </div>
+                  </div>
+                  <span className="text-right font-data text-[10px] font-bold text-foreground">{number.format(item.unidades)}</span>
+                </div>
+              ))}
+            </div>
           </div>
         )}
-        <div className="flex items-start gap-2 border-t border-border/70 px-4 py-3 sm:px-5" data-testid="note-market-revenue-estimate">
-          <BadgeInfo className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <p className="text-[10px] leading-relaxed text-muted-foreground">El ingreso de cada combinación mercado–marca también es asignado proporcionalmente por unidades; no representa una cifra exacta almacenada por marca.</p>
-        </div>
       </section>
+      </div>
     </div>
   );
 }

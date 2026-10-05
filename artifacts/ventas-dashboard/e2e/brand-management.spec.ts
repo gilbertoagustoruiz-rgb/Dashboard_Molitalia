@@ -96,6 +96,7 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
     body: ": connected\n\n",
   }));
 
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/dashboard");
   await expect(page.getByTestId("presentation-units-chart")).toHaveCount(0);
   const navButton = page.getByTestId("button-nav-brand-management");
@@ -112,15 +113,20 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
   await expect(page.getByTestId("row-brand-pasqualino")).toBeVisible();
   await expect(page.getByTestId("row-brand-costa")).toBeVisible();
   await expect(page.getByTestId("row-brand-avena-clasica")).toHaveCount(0);
+  const performanceLayout = page.getByTestId("brand-management-performance-layout");
+  const gridColumns = await performanceLayout.evaluate((element) => getComputedStyle(element).gridTemplateColumns);
+  expect(gridColumns.trim().split(/\s+/)).toHaveLength(2);
+  await expect(page.getByTestId("section-brand-market-performance")).toBeVisible();
+  await expect(page.getByTestId("bar-brand-market-costa-palermo")).toHaveAttribute("data-units", "8");
 
   await page.getByTestId("button-select-brand-todinno").click();
   await expect(page.getByTestId("row-brand-costa")).toHaveCount(0);
   await page.getByTestId("button-select-brand-todinno").click();
   await expect(page.getByTestId("row-brand-costa")).toBeVisible();
 
-  await page.getByTestId("button-select-market-palermo-costa").click();
+  await page.getByTestId("button-select-market-chart-palermo").click();
   await expect(page.getByTestId("row-brand-todinno")).toHaveCount(0);
   await expect(page.getByTestId("row-brand-costa")).toBeVisible();
-  await expect(page.getByTestId("row-brand-market-costa-palermo")).toBeVisible();
+  await expect(page.getByTestId("bar-brand-market-costa-palermo")).toHaveAttribute("data-units", "8");
   await expect(page.getByTestId("presentation-value-bolsa")).toContainText("0");
 });
