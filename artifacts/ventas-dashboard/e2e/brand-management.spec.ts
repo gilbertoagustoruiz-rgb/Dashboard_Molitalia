@@ -127,6 +127,7 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
   expect(donutRowBox && tableBox && performanceBox && solesDonutBox && unitsDonutBox).toBeTruthy();
   expect(donutRowBox!.y).toBeLessThan(tableBox!.y);
   expect(Math.abs(solesDonutBox!.y - unitsDonutBox!.y)).toBeLessThan(1);
+  expect(performanceBox!.width).toBeLessThanOrEqual(840);
   expect(tableBox!.width).toBeGreaterThanOrEqual(performanceBox!.width - 4);
   expect(tableBox!.width).toBeGreaterThanOrEqual(tableViewportWidth - 1);
   const performanceLayout = page.getByTestId("brand-management-performance-layout");

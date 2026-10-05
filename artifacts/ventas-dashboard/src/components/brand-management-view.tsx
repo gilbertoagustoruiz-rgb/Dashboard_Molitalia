@@ -167,7 +167,7 @@ export default function BrandManagementView({
       </section>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(320px,1fr)]" data-testid="brand-management-performance-layout">
-      <section className="panel overflow-hidden rounded-xl" data-testid="section-brand-performance">
+      <section className="panel mx-auto w-full max-w-[840px] overflow-hidden rounded-xl" data-testid="section-brand-performance">
         <div className="flex flex-col gap-2 border-b border-border px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-5">
           <div>
             <div className="flex items-center gap-2">
@@ -233,9 +233,9 @@ export default function BrandManagementView({
               <thead className="bg-secondary/55 text-[9px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 sm:px-5">Marca</th>
-                  <th className="px-3 py-3 text-right">Ingreso asignado</th>
+                  <th className="px-3 py-3 text-right" title="Ingreso asignado" aria-label="Ingreso asignado">Ingreso</th>
                   <th className="px-3 py-3 text-right">Unidades</th>
-                  <th className="px-3 py-3 text-right">Mix unidades</th>
+                  <th className="px-3 py-3 text-right" title="Mix de unidades" aria-label="Mix de unidades">Mix</th>
                   <th className="px-3 py-3 text-right">Mercados</th>
                   <th className="px-4 py-3 text-right sm:px-5">Registros</th>
                 </tr>
