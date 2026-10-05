@@ -235,14 +235,14 @@ export default function BrandManagementView({
                     aria-label={`${item.mercado}: ${number.format(item.unidades)} unidades`}
                     style={{ backgroundImage: 'linear-gradient(to right, hsl(var(--border)) 1px, transparent 1px)', backgroundSize: '25% 100%' }}
                   >
-                    <div className="absolute inset-y-0 left-0 flex overflow-hidden rounded">
+                    <div className="absolute inset-0 flex overflow-hidden rounded">
                       {brands.map((brand) => {
                         const split = item.marcas.get(brand.name);
                         if (!split || split.unidades <= 0) return null;
                         const share = (split.unidades / maxMarketUnits) * 100;
                         return <span
                           key={brand.name}
-                          className="h-full min-w-0"
+                          className="block h-full min-w-0 flex-none"
                           style={{ width: `${share}%`, backgroundColor: BRAND_COLORS[brand.name] ?? '#94a3b8' }}
                           title={`${brand.name}: ${number.format(split.unidades)} unidades · ${number.format(split.registros)} registros`}
                           data-testid={`bar-brand-market-${slug(brand.name)}-${slug(item.mercado)}`}

@@ -117,7 +117,11 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
   const gridColumns = await performanceLayout.evaluate((element) => getComputedStyle(element).gridTemplateColumns);
   expect(gridColumns.trim().split(/\s+/)).toHaveLength(2);
   await expect(page.getByTestId("section-brand-market-performance")).toBeVisible();
-  await expect(page.getByTestId("bar-brand-market-costa-palermo")).toHaveAttribute("data-units", "8");
+  const costaPalermoBar = page.getByTestId("bar-brand-market-costa-palermo");
+  await expect(costaPalermoBar).toHaveAttribute("data-units", "8");
+  await expect(costaPalermoBar).toHaveCSS("background-color", "rgb(238, 128, 98)");
+  const costaBarWidth = await costaPalermoBar.evaluate((element) => element.getBoundingClientRect().width);
+  expect(costaBarWidth).toBeGreaterThan(0);
 
   await page.getByTestId("button-select-brand-todinno").click();
   await expect(page.getByTestId("row-brand-costa")).toHaveCount(0);
