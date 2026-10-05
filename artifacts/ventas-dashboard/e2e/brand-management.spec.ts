@@ -122,14 +122,17 @@ test("Gestión por Marcas abre y aplica los filtros de marca y mercado", async (
   const tableBox = await page.getByTestId("table-brand-performance").boundingBox();
   const performanceBox = await page.getByTestId("section-brand-performance").boundingBox();
   const tableViewportWidth = await page.getByTestId("table-brand-performance").evaluate((table) => table.parentElement?.clientWidth ?? 0);
+  const marketLayoutBox = await page.getByTestId("brand-management-performance-layout").boundingBox();
+  const marketPanelBox = await page.getByTestId("section-brand-market-performance").boundingBox();
   const solesDonutBox = await solesDonut.boundingBox();
   const unitsDonutBox = await unitsDonut.boundingBox();
-  expect(donutRowBox && tableBox && performanceBox && solesDonutBox && unitsDonutBox).toBeTruthy();
+  expect(donutRowBox && tableBox && performanceBox && marketLayoutBox && marketPanelBox && solesDonutBox && unitsDonutBox).toBeTruthy();
   expect(donutRowBox!.y).toBeLessThan(tableBox!.y);
   expect(Math.abs(solesDonutBox!.y - unitsDonutBox!.y)).toBeLessThan(1);
   expect(performanceBox!.width).toBeLessThanOrEqual(840);
   expect(tableBox!.width).toBeGreaterThanOrEqual(performanceBox!.width - 4);
   expect(tableBox!.width).toBeGreaterThanOrEqual(tableViewportWidth - 1);
+  expect(marketPanelBox!.width).toBeGreaterThanOrEqual(marketLayoutBox!.width * 0.38);
   const performanceLayout = page.getByTestId("brand-management-performance-layout");
   const gridColumns = await performanceLayout.evaluate((element) => getComputedStyle(element).gridTemplateColumns);
   expect(gridColumns.trim().split(/\s+/)).toHaveLength(2);

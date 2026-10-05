@@ -166,7 +166,7 @@ export default function BrandManagementView({
         <StatTile label="Mercados activos" value={number.format(totals.marketCount)} note={`${number.format(totals.registros)} registros con marca`} icon={MapPin} testId="stat-brand-market-count" />
       </section>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(320px,1fr)]" data-testid="brand-management-performance-layout">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(320px,1fr)]" data-testid="brand-management-performance-layout">
       <section className="panel mx-auto w-full max-w-[840px] overflow-hidden rounded-xl" data-testid="section-brand-performance">
         <div className="flex flex-col gap-2 border-b border-border px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-5">
           <div>
@@ -299,25 +299,26 @@ export default function BrandManagementView({
         ) : (
           <div className="px-3 py-3 sm:px-4">
             <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1.5" aria-label="Leyenda de marcas">
-              {brands.map((brand) => <span key={brand.name} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground">
+              {brands.map((brand) => <span key={brand.name} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                 <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: BRAND_COLORS[brand.name] ?? '#94a3b8' }} aria-hidden="true" />
                 {brand.name}
               </span>)}
             </div>
             <div className="max-h-[500px] overflow-y-auto scrollbar-thin pr-1" role="list" aria-label="Distribución de unidades por mercado">
-              <div className="mb-1 grid grid-cols-[minmax(0,104px)_minmax(0,1fr)_38px] items-center gap-2 px-1 text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+              <div className="mb-1 grid grid-cols-[minmax(0,132px)_minmax(0,1fr)_42px] items-center gap-2 px-1 text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
                 <span>Mercado</span>
                 <span className="flex justify-between"><span>0</span><span>{number.format(maxMarketUnits)} unid.</span></span>
                 <span className="text-right">Total</span>
               </div>
               {marketDistribution.map((item) => (
-                <div key={item.mercado} className="grid grid-cols-[minmax(0,104px)_minmax(0,1fr)_38px] items-center gap-2 border-t border-border/60 px-1 py-2" role="listitem" data-testid={`row-market-distribution-${slug(item.mercado)}`}>
+                <div key={item.mercado} className="grid grid-cols-[minmax(0,132px)_minmax(0,1fr)_42px] items-center gap-2 border-t border-border/60 px-1 py-2" role="listitem" data-testid={`row-market-distribution-${slug(item.mercado)}`}>
                   <button
                     type="button"
                     onClick={() => onSelectMarket(item.mercado)}
-                    className="flex min-w-0 items-center gap-1 rounded text-left text-[10px] font-semibold text-foreground outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-primary"
+                    className="flex min-w-0 items-center gap-1 rounded text-left text-[11px] font-semibold text-foreground outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-primary"
                     data-testid={`button-select-market-chart-${slug(item.mercado)}`}
                     aria-label={`Filtrar reporte por mercado ${item.mercado}`}
+                    title={item.mercado}
                   >
                     <MapPin className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="truncate">{item.mercado}</span>
@@ -344,7 +345,7 @@ export default function BrandManagementView({
                       })}
                     </div>
                   </div>
-                  <span className="text-right font-data text-[10px] font-bold text-foreground">{number.format(item.unidades)}</span>
+                  <span className="text-right font-data text-[11px] font-bold text-foreground">{number.format(item.unidades)}</span>
                 </div>
               ))}
             </div>
