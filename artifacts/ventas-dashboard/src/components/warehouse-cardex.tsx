@@ -83,6 +83,57 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       used: row.consumoCanjeAlmacen ?? 0,
       current: row.saldoAlmacen ?? 0,
     })), [stockRows]);
+  const warehouseInventoryRows = useMemo(() => {
+    const warehouses = new Map<string, {
+      warehouseId: string;
+      warehouseKey: string;
+      warehouse: string;
+      initial: number;
+      used: number;
+      current: number;
+    }>();
+    (stockRows ?? []).forEach((row) => {
+      if (row.tipo !== 'ALMACEN_CANJE' && row.tipo !== 'ALMACEN_DEGUSTACION') return;
+      if (typeof row.saldoAlmacen !== 'number' || !Number.isFinite(row.saldoAlmacen)) return;
+      const warehouseId = String(row.almacenId || row.almacen || 'SIN_ALMACEN_REGISTRADO').trim();
+      const warehouse = String(row.almacen || row.almacenId || 'Sin almacén registrado').trim();
+      const usedValue = row.tipo === 'ALMACEN_CANJE' ? row.consumoCanjeAlmacen : row.consumoDegustacionAlmacen;
+      const used = typeof usedValue === 'number' && Number.isFinite(usedValue) ? usedValue : 0;
+      const current = row.saldoAlmacen;
+      const summary = warehouses.get(warehouseId) ?? {
+        warehouseId,
+        warehouseKey: warehouseId.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'),
+        warehouse,
+        initial: 0,
+        used: 0,
+        current: 0,
+      };
+      summary.initial += current + used;
+      summary.used += used;
+      summary.current += current;
+      warehouses.set(warehouseId, summary);
+    });
+    return [...warehouses.values()].sort((left, right) => left.warehouse.localeCompare(right.warehouse, 'es'));
+  }, [stockRows]);
+  const warehouseInventoryTotals = warehouseInventoryRows.reduce((totals, row) => ({
+    initial: totals.initial + row.initial,
+    used: totals.used + row.used,
+    current: totals.current + row.current,
+  }), { initial: 0, used: 0, current: 0 });
+  const warehouseInventoryExportRows: Record<string, unknown>[] = [
+    ...warehouseInventoryRows.map((row) => ({
+      Almacén: row.warehouse,
+      'Stock inicial': row.initial,
+      Utilizado: row.used,
+      'Stock actual': row.current,
+    })),
+    ...(warehouseInventoryRows.length > 0 ? [{
+      Almacén: 'Total general',
+      'Stock inicial': warehouseInventoryTotals.initial,
+      Utilizado: warehouseInventoryTotals.used,
+      'Stock actual': warehouseInventoryTotals.current,
+    }] : []),
+  ];
   const lowStockAlerts = useMemo(() => (stockRows ?? []).flatMap((row) => {
     if (row.tipo !== 'ALMACEN_CANJE' || typeof row.saldoAlmacen !== 'number' || !Number.isFinite(row.saldoAlmacen)) return [];
     const productId = lowStockProductId(row.producto);
@@ -311,6 +362,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
     </div>
 
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.5fr)]">
+    <div className="space-y-4">
     <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-stock-detalle">
       <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
         <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Inventario central</p><h3 className="font-display mt-1 text-sm font-semibold">Saldo global por producto</h3></div>
@@ -329,6 +381,49 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
           </table>
         </div>}
     </article>
+
+    <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-stock-por-almacen" data-testid="warehouse-stock-summary">
+      <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Solo almacenes</p>
+          <h3 className="font-display mt-1 text-sm font-semibold">Stock total por almacén</h3>
+          <p className="mt-1 text-[11px] text-muted-foreground">Suma de unidades de inventario central por almacén.</p>
+        </div>
+        {warehouseInventoryRows.length > 0 && <div className="no-print">{renderExport('almacen-stock-por-almacen', 'stock-total-por-almacen', warehouseInventoryExportRows)}</div>}
+      </div>
+      {warehouseInventoryRows.length === 0 ? <div className="p-3"><Empty title="Sin saldos de almacén" /></div> :
+        <div className="max-h-[220px] overflow-auto scrollbar-thin">
+          <table className="w-full min-w-[380px]">
+            <thead className="sticky top-0 z-10 bg-secondary/60">
+              <tr>
+                <th className={th}>Almacén</th>
+                <th className={thr}>Stock inicial</th>
+                <th className={thr}>Utilizado</th>
+                <th className={thr}>Stock actual</th>
+              </tr>
+            </thead>
+            <tbody>{warehouseInventoryRows.map((row) => <tr
+              key={row.warehouseId}
+              className="border-t border-border/60"
+              data-testid={`warehouse-stock-row-${row.warehouseKey}`}
+            >
+              <td className={`${td} font-medium`}>{row.warehouse}</td>
+              <td className={tdr}>{formatNumber(row.initial)}</td>
+              <td className={tdr}>{formatNumber(row.used)}</td>
+              <td className={tdr}>{formatNumber(row.current)}</td>
+            </tr>)}</tbody>
+            <tfoot className="sticky bottom-0 border-t border-border bg-secondary/60">
+              <tr>
+                <td className={`${td} font-semibold`}>Total general</td>
+                <td className={`${tdr} font-semibold`}>{formatNumber(warehouseInventoryTotals.initial)}</td>
+                <td className={`${tdr} font-semibold`}>{formatNumber(warehouseInventoryTotals.used)}</td>
+                <td className={`${tdr} font-semibold`}>{formatNumber(warehouseInventoryTotals.current)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>}
+    </article>
+    </div>
 
     <article className="panel overflow-hidden rounded-lg" data-export-id="almacen-degustacion-mercados">
       <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
