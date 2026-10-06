@@ -66,10 +66,10 @@ const th = 'px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wid
 const thr = th.replace('text-left', 'text-right');
 const td = 'px-3 py-2 text-xs';
 const tdr = 'px-3 py-2 text-right text-xs font-data tabular-nums';
-const compactTh = 'px-2 py-2 text-left text-[9px] leading-tight font-semibold uppercase tracking-wide text-muted-foreground';
+const compactTh = 'px-1 py-1.5 text-left text-[8px] leading-tight font-semibold uppercase tracking-normal text-muted-foreground xl:text-[9px]';
 const compactThr = compactTh.replace('text-left', 'text-right');
-const compactTd = 'px-2 py-2 text-[11px] leading-tight';
-const compactTdr = 'px-2 py-2 text-right text-[11px] leading-tight font-data tabular-nums';
+const compactTd = 'px-1 py-1.5 text-[9px] leading-tight xl:text-[10px]';
+const compactTdr = 'px-1 py-1.5 text-right text-[9px] leading-tight font-data tabular-nums xl:text-[10px]';
 
 export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows, renderExport }: {
   stockRows: StockRow[]; globalStockRows: StockRow[]; marketTastingRows: MarketTastingRow[]; renderExport: Export;
@@ -367,7 +367,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
 
     <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3" data-testid="warehouse-stock-panels">
       <article className="panel flex min-w-0 flex-col overflow-hidden rounded-lg lg:min-h-[370px]" data-export-id="almacen-stock-detalle" data-testid="global-warehouse-inventory">
-        <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
+        <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4 lg:min-h-[132px]">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Inventario central</p>
             <h3 className="font-display mt-1 text-sm font-semibold">Saldo global por producto</h3>
@@ -376,7 +376,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         </div>
         {globalLines.length === 0 ? <div className="p-3"><Empty title="Sin datos de inventario" /></div> :
           <div className="min-h-0 flex-1 overflow-auto scrollbar-thin">
-            <table className="w-full table-fixed">
+            <table className="warehouse-cardex-compact-table warehouse-product-table w-full">
               <thead className="bg-secondary/60"><tr>
                 <th className={`${compactTh} w-[25%]`}>Producto</th>
                 <th className={`${compactThr} w-[25%]`}>Stock inicial</th>
@@ -394,23 +394,23 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       </article>
 
       <article className="panel flex min-w-0 flex-col overflow-hidden rounded-lg lg:min-h-[370px]" data-export-id="almacen-stock-por-almacen" data-testid="warehouse-stock-summary">
-        <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
+        <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4 lg:min-h-[132px]">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[.14em] text-primary">Solo almacenes</p>
             <h3 className="font-display mt-1 text-sm font-semibold">Stock total por almacén</h3>
-            <p className="mt-1 text-[11px] text-muted-foreground">Unidades centrales por almacén.</p>
+            <p className="mt-1 text-[10px] text-muted-foreground">Unidades centrales por almacén.</p>
           </div>
           {warehouseInventoryRows.length > 0 && <div className="no-print">{renderExport('almacen-stock-por-almacen', 'stock-total-por-almacen', warehouseInventoryExportRows)}</div>}
         </div>
         {warehouseInventoryRows.length === 0 ? <div className="p-3"><Empty title="Sin saldos de almacén" /></div> :
           <div className="min-h-0 max-h-[270px] flex-1 overflow-auto scrollbar-thin">
-            <table className="w-full table-fixed">
+            <table className="warehouse-cardex-compact-table warehouse-stock-table w-full">
               <thead className="sticky top-0 z-10 bg-secondary/60">
                 <tr>
-                  <th className={`${compactTh} w-[38%]`}>Almacén</th>
-                  <th className={`${compactThr} w-[21%]`}>Stock inicial</th>
-                  <th className={`${compactThr} w-[20%]`}>Utilizado</th>
-                  <th className={`${compactThr} w-[21%]`}>Stock actual</th>
+                  <th className={`${compactTh} w-[34%]`}>Almacén</th>
+                  <th className={`${compactThr} w-[22%]`}>Stock inicial</th>
+                  <th className={`${compactThr} w-[24%]`}>Utilizado</th>
+                  <th className={`${compactThr} w-[20%]`}>Stock actual</th>
                 </tr>
               </thead>
               <tbody>{warehouseInventoryRows.map((row) => <tr
@@ -436,21 +436,21 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       </article>
 
       <article className="panel flex min-w-0 flex-col overflow-hidden rounded-lg lg:min-h-[370px]" data-export-id="almacen-degustacion-mercados" data-testid="warehouse-market-details">
-        <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
+        <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4 lg:min-h-[132px]">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.14em] text-chart-2">Degustación · actividad por mercado</p>
+            <p className="text-[9px] font-bold uppercase tracking-[.14em] text-chart-2">Degustación · actividad por mercado</p>
             <h3 className="font-display mt-1 text-sm font-semibold">Detalle por región y mercado</h3>
           </div>
           {marketTastingRows.length > 0 && <div className="no-print">{renderExport('almacen-degustacion-mercados', 'degustacion-por-region-ciudad-mercado', marketTastingExportRows)}</div>}
         </div>
         {marketTastingRows.length === 0 ? <div className="p-3"><Empty title="Sin consumo de degustación" /></div> :
           <div className="min-h-0 max-h-[270px] flex-1 overflow-auto scrollbar-thin">
-            <table className="w-full table-fixed">
+            <table className="warehouse-cardex-compact-table warehouse-market-table w-full">
               <thead className="sticky top-0 z-10 bg-secondary/60"><tr>
-                <th className={`${compactTh} w-[44%]`}>Región / mercado / almacén</th>
-                <th className={`${compactThr} w-[20%]`}><span>Stock inicial</span><span className="block">almacén</span></th>
-                <th className={`${compactThr} w-[18%]`}><span>Panetones</span><span className="block">usados</span></th>
-                <th className={`${compactThr} w-[18%]`}>Contactos</th>
+                <th className={`${compactTh} w-[35%]`}>Región / mercado / almacén</th>
+                <th className={`${compactThr} w-[20%]`} title="Stock inicial del almacén"><span>Stock</span><span className="block">inicial</span></th>
+                <th className={`${compactThr} w-[17%]`} title="Panetones usados"><span>Panes</span><span className="block">usados</span></th>
+                <th className={`${compactThr} w-[28%]`}>Contactos</th>
               </tr></thead>
               <tbody>{marketTastingDetails.map((row) => <tr key={`${row.warehouseId}-${row.marketId}`} className="border-t border-border/60">
                 <td className={`${compactTd} align-top`}>
@@ -458,7 +458,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
                   <span className="block truncate font-medium" title={row.market}>{row.market}</span>
                   <span className="block truncate text-[9px] text-muted-foreground" title={row.warehouse}>{row.warehouse}</span>
                 </td>
-                <td className={`${compactTdr} align-top`}>{row.showInitialStock ? row.initialStockWarehouse === null ? 'Sin dato' : formatNumber(row.initialStockWarehouse) : <span className="text-muted-foreground">Compartido</span>}</td>
+                <td className={`${compactTdr} align-top`}>{row.showInitialStock ? row.initialStockWarehouse === null ? 'Sin dato' : formatNumber(row.initialStockWarehouse) : <span className="text-[8px] text-muted-foreground xl:text-[9px]" title="Stock inicial compartido">Compart.</span>}</td>
                 <td className={`${compactTdr} align-top whitespace-nowrap`}>{formatNumber(row.panetonesUsed)}</td>
                 <td className={`${compactTdr} align-top whitespace-nowrap`}>{formatNumber(row.contactsExpected)}</td>
               </tr>)}</tbody>

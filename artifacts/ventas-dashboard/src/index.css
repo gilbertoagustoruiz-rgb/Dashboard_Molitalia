@@ -547,6 +547,83 @@ body:not([data-print-target='element']) .panel table td {
   text-overflow: clip !important;
 }
 
+body:not([data-print-target='element']) .panel table.warehouse-cardex-compact-table {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  table-layout: fixed !important;
+}
+
+body:not([data-print-target='element']) .panel table.warehouse-cardex-compact-table th,
+body:not([data-print-target='element']) .panel table.warehouse-cardex-compact-table td {
+  width: auto !important;
+  max-width: 100% !important;
+  white-space: normal !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  overflow-wrap: break-word !important;
+}
+
+body:not([data-print-target='element']) .panel table.warehouse-product-table th:nth-child(1),
+body:not([data-print-target='element']) .panel table.warehouse-product-table td:nth-child(1) {
+  width: 25% !important;
+}
+
+body:not([data-print-target='element']) .panel table.warehouse-product-table th:nth-child(2),
+body:not([data-print-target='element']) .panel table.warehouse-product-table td:nth-child(2) {
+  width: 25% !important;
+}
+
+body:not([data-print-target='element']) .panel table.warehouse-product-table th:nth-child(3),
+body:not([data-print-target='element']) .panel table.warehouse-product-table td:nth-child(3) {
+  width: 25% !important;
+}
+
+body:not([data-print-target='element']) .panel table.warehouse-product-table th:nth-child(4),
+body:not([data-print-target='element']) .panel table.warehouse-product-table td:nth-child(4) {
+  width: 25% !important;
+}
+
+body:not([data-print-target='element']) .panel table.warehouse-stock-table th:nth-child(1),
+body:not([data-print-target='element']) .panel table.warehouse-stock-table td:nth-child(1) {
+  width: 34% !important;
+}
+
+body:not([data-print-target='element']) .panel table.warehouse-stock-table th:nth-child(2),
+body:not([data-print-target='element']) .panel table.warehouse-stock-table td:nth-child(2) {
+  width: 22% !important;
+}
+
+body:not([data-print-target='element']) .panel table.warehouse-stock-table th:nth-child(3),
+body:not([data-print-target='element']) .panel table.warehouse-stock-table td:nth-child(3) {
+  width: 24% !important;
+}
+
+body:not([data-print-target='element']) .panel table.warehouse-stock-table th:nth-child(4),
+body:not([data-print-target='element']) .panel table.warehouse-stock-table td:nth-child(4) {
+  width: 20% !important;
+}
+
+body:not([data-print-target='element']) .panel table.warehouse-market-table th:nth-child(1),
+body:not([data-print-target='element']) .panel table.warehouse-market-table td:nth-child(1) {
+  width: 35% !important;
+}
+
+body:not([data-print-target='element']) .panel table.warehouse-market-table th:nth-child(2),
+body:not([data-print-target='element']) .panel table.warehouse-market-table td:nth-child(2) {
+  width: 20% !important;
+}
+
+body:not([data-print-target='element']) .panel table.warehouse-market-table th:nth-child(3),
+body:not([data-print-target='element']) .panel table.warehouse-market-table td:nth-child(3) {
+  width: 17% !important;
+}
+
+body:not([data-print-target='element']) .panel table.warehouse-market-table th:nth-child(4),
+body:not([data-print-target='element']) .panel table.warehouse-market-table td:nth-child(4) {
+  width: 28% !important;
+}
+
 body:not([data-print-target='element']) .panel table.brand-performance-table {
   width: 100% !important;
   min-width: 720px !important;

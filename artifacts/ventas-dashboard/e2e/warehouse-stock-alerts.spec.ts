@@ -58,7 +58,18 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 40 unidades o menos", asy
         stockRow("W-OLD", "Almacén personal", "AVENA", 0, "ASIGNACION_CANJE"),
         stockRow("W-UNK", "Sin saldo", "SPAGHETTI", null),
       ],
-      marketTastingRows: [],
+      marketTastingRows: [
+        {
+          marketId: "M-HER", region: "NORTE", city: "TRUJILLO", market: "LA HERMELINDA",
+          warehouseId: "W-TRU", warehouse: "TRUJILLO", productId: "PANETON_900G",
+          product: "Panetón 900 g", initialStockWarehouse: 48, contactsExpected: 560, panetonesUsed: 7,
+        },
+        {
+          marketId: "M-PRO", region: "LIMA", city: "LIMA", market: "PRODUCTORES",
+          warehouseId: "W-LIM", warehouse: "PRODUCTORES", productId: "PANETON_900G",
+          product: "Panetón 900 g", initialStockWarehouse: 216, contactsExpected: 2170, panetonesUsed: 28,
+        },
+      ],
       productBrandCatalog: [],
       stockModel: "warehouse",
       source: "Datos de prueba",
@@ -99,6 +110,20 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 40 unidades o menos", asy
     stockSummary,
     page.getByTestId("warehouse-market-details"),
   ];
+  await expect(panels[2]).toContainText("LA HERMELINDA");
+  await expect(panels[2]).toContainText("PRODUCTORES");
+  await expect(panels[2]).toContainText("2,170");
+  const tableMetrics = await Promise.all(panels.map((panel) => panel.locator("table").evaluate((table) => ({
+    tableLayout: getComputedStyle(table).tableLayout,
+    tableWidth: table.getBoundingClientRect().width,
+    tableScrollWidth: table.scrollWidth,
+    parentClientWidth: table.parentElement?.clientWidth ?? 0,
+  }))));
+  for (const metrics of tableMetrics) {
+    expect(metrics.tableLayout).toBe("fixed");
+    expect(metrics.tableWidth).toBeLessThanOrEqual(metrics.parentClientWidth + 1);
+    expect(metrics.tableScrollWidth).toBeLessThanOrEqual(metrics.parentClientWidth + 1);
+  }
   const desktopBounds = await Promise.all(panels.map((panel) => panel.boundingBox()));
   expect(desktopBounds.every(Boolean)).toBe(true);
   const [globalBounds, warehouseBounds, marketBounds] = desktopBounds;
