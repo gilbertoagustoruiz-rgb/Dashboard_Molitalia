@@ -23,6 +23,7 @@ const stockRow = (
   distrito: "",
   tipo: type,
   producto: product,
+  unidadesPorMarca: "",
   montoUnitario: 0,
   unidadesTotales: 0,
   ingresoTotal: 0,
@@ -43,7 +44,8 @@ const stockRow = (
 
 test("Kardex alerta por Avena y Spaghetti con saldo de 40 unidades o menos", async ({ page }) => {
   await page.route("**/api/analyst/session", (route) => route.fulfill({ json: { authenticated: false } }));
-  await page.route("**/api/dashboard/data", (route) => route.fulfill({
+  await page.route(/\/api\/dashboard\/data(?:\?.*)?$/, (route) => {
+    return route.fulfill({
     json: {
       rows: [],
       stockRows: [
@@ -59,7 +61,8 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 40 unidades o menos", asy
       stockModel: "warehouse",
       source: "Datos de prueba",
     },
-  }));
+    });
+  });
   await page.route("**/api/dashboard/events", (route) => route.fulfill({
     status: 200,
     headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" },

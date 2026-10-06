@@ -1,6 +1,7 @@
 - [Ventas e inventario en vivo](live-sales-inventory-boundary.md) — saldo central por almacén; mercado de la venta define trazabilidad; no sumar stock personal.
 - [Entrega de fotos firmadas](signed-photo-delivery.md) — las fotos remotas deben pasar por una ruta interna del dashboard para cargarse en el navegador.
 - [Prioridad de fuente de ventas](sales-source-identity.md) — con conexión disponible, el aplicativo es la única fuente; Excel queda como respaldo.
+- [Normalización de filas de almacén](warehouse-row-normalization.md) — las filas centrales pasan por el enriquecimiento de ventas y deben conservar sus valores predeterminados.
 - [Fecha de ventas en Lima](sales-date-timezone.md) — los timestamps se agrupan por el día calendario de America/Lima; las fechas sin zona se conservan.
 - [Marcas y presentaciones de ventas](sales-brand-mix.md) — marcas oficiales desde catálogo; si falta empaque, inferirlo solo cuando el producto nombre una marca oficial.
 - [TLS de DigitalOcean](digitalocean-postgres-tls.md) — las conexiones con `sslmode=require` necesitan TLS sin validar una CA pública para evitar el fallback al API anterior.
