@@ -16,7 +16,7 @@ const PRODUCT_LABELS: Record<string, string> = {
   PANETON_900G: 'Panetón 900 g', PANETON_85G: 'Panetón 85 g',
 };
 const STOCK_PRODUCT_IDS = ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL', 'PANETON_900G', 'PANETON_85G'];
-const LOW_STOCK_THRESHOLD = 40;
+const LOW_STOCK_THRESHOLD = 60;
 
 type Line = { productId: string; product: string; saldo: number; consumo: number };
 
@@ -280,7 +280,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
     </header>
 
     {lowStockAlerts.length > 0 && <section
-      className="rounded-lg border border-amber-300 bg-amber-50/80 p-3 sm:p-4"
+      className="mx-auto w-full rounded-lg border border-amber-300 bg-amber-50/80 p-3 sm:w-[94%] sm:p-4"
       role="status"
       aria-live="polite"
       aria-labelledby="warehouse-low-stock-title"
@@ -293,7 +293,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
             <h3 id="warehouse-low-stock-title" className="font-display text-sm font-semibold text-amber-950">Alertas de stock bajo</h3>
             <span className="text-[10px] font-semibold text-amber-800">{lowStockAlerts.length} alertas · umbral {LOW_STOCK_THRESHOLD} und.</span>
           </div>
-          <p className="mt-1 text-xs text-amber-900">Almacenes con 40 unidades o menos de Avena o Spaghetti.</p>
+          <p className="mt-1 text-xs text-amber-900">Almacenes con 60 unidades o menos de Avena o Spaghetti.</p>
           <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {lowStockAlerts.map((alert) => <li
               key={`${alert.warehouseId}-${alert.productId}`}

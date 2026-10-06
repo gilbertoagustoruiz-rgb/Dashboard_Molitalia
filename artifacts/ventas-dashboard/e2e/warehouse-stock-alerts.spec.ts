@@ -43,16 +43,16 @@ const stockRow = (
   estado: "SINCRONIZADO",
 });
 
-test("Kardex alerta por Avena y Spaghetti con saldo de 40 unidades o menos", async ({ page }) => {
+test("Kardex alerta por Avena y Spaghetti con saldo de 60 unidades o menos", async ({ page }) => {
   await page.route("**/api/analyst/session", (route) => route.fulfill({ json: { authenticated: false } }));
   await page.route(/\/api\/dashboard\/data(?:\?.*)?$/, (route) => {
     return route.fulfill({
     json: {
       rows: [],
       stockRows: [
-        stockRow("W-TRU", "Trujillo", "AVENA", 40, "ALMACEN_CANJE", 3),
+        stockRow("W-TRU", "Trujillo", "AVENA", 60, "ALMACEN_CANJE", 3),
         stockRow("W-TRU", "Trujillo", "SPAGUETTI", 0, "ALMACEN_CANJE", 7),
-        stockRow("W-CUS", "Cusco", "AVENA", 41),
+        stockRow("W-CUS", "Cusco", "AVENA", 61),
         stockRow("W-CUS", "Cusco", "BATEA", 5),
         stockRow("W-CUS", "Cusco", "PANETON_900G", 8, "ALMACEN_DEGUSTACION", 2),
         stockRow("W-OLD", "Almacén personal", "AVENA", 0, "ASIGNACION_CANJE"),
@@ -105,18 +105,26 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 40 unidades o menos", asy
   const alerts = page.getByTestId("warehouse-low-stock-alerts");
   await expect(alerts).toBeVisible();
   await expect(alerts.locator("li")).toHaveCount(2);
-  await expect(page.getByTestId("warehouse-low-stock-w-tru-avena")).toContainText("40 und.");
+  const alertWidth = await alerts.evaluate((element) => ({
+    width: element.getBoundingClientRect().width,
+    parentWidth: element.parentElement?.getBoundingClientRect().width ?? 0,
+  }));
+  expect(alertWidth.width / alertWidth.parentWidth).toBeGreaterThan(0.92);
+  expect(alertWidth.width / alertWidth.parentWidth).toBeLessThan(0.96);
+  await expect(alerts).toContainText("umbral 60 und.");
+  await expect(alerts).toContainText("60 unidades o menos");
+  await expect(page.getByTestId("warehouse-low-stock-w-tru-avena")).toContainText("60 und.");
   await expect(page.getByTestId("warehouse-low-stock-w-tru-spaghetti")).toContainText("0 und.");
   await expect(page.getByTestId("warehouse-low-stock-w-cus-avena")).toHaveCount(0);
 
   const stockSummary = page.getByTestId("warehouse-stock-summary");
   await expect(stockSummary.locator('[data-testid^="warehouse-stock-row-"]')).toHaveCount(14);
-  await expect(page.getByTestId("warehouse-stock-row-w-tru")).toContainText("50");
+  await expect(page.getByTestId("warehouse-stock-row-w-tru")).toContainText("70");
   await expect(page.getByTestId("warehouse-stock-row-w-tru")).toContainText("10");
-  await expect(page.getByTestId("warehouse-stock-row-w-tru")).toContainText("40");
-  await expect(page.getByTestId("warehouse-stock-row-w-cus")).toContainText("56");
+  await expect(page.getByTestId("warehouse-stock-row-w-tru")).toContainText("60");
+  await expect(page.getByTestId("warehouse-stock-row-w-cus")).toContainText("76");
   await expect(page.getByTestId("warehouse-stock-row-w-cus")).toContainText("2");
-  await expect(page.getByTestId("warehouse-stock-row-w-cus")).toContainText("54");
+  await expect(page.getByTestId("warehouse-stock-row-w-cus")).toContainText("74");
   await expect(stockSummary).not.toContainText("Almacén personal");
   await expect(stockSummary).not.toContainText("Sin saldo");
   await expect(stockSummary).toContainText("Total general");
