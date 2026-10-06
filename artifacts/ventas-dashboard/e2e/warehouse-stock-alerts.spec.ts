@@ -71,7 +71,7 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 40 unidades o menos", asy
     body: ": connected\n\n",
   }));
 
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.setViewportSize({ width: 1024, height: 1000 });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: /Kardex promocional/i }).click();
 
@@ -93,4 +93,33 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 40 unidades o menos", asy
   await expect(stockSummary).not.toContainText("Almacén personal");
   await expect(stockSummary).not.toContainText("Sin saldo");
   await expect(stockSummary).toContainText("Total general");
+
+  const panels = [
+    page.getByTestId("global-warehouse-inventory"),
+    stockSummary,
+    page.getByTestId("warehouse-market-details"),
+  ];
+  const desktopBounds = await Promise.all(panels.map((panel) => panel.boundingBox()));
+  expect(desktopBounds.every(Boolean)).toBe(true);
+  const [globalBounds, warehouseBounds, marketBounds] = desktopBounds;
+  expect(globalBounds).not.toBeNull();
+  expect(warehouseBounds).not.toBeNull();
+  expect(marketBounds).not.toBeNull();
+  expect(warehouseBounds!.x).toBeGreaterThan(globalBounds!.x);
+  expect(marketBounds!.x).toBeGreaterThan(warehouseBounds!.x);
+  expect(Math.abs(globalBounds!.width - warehouseBounds!.width)).toBeLessThan(2);
+  expect(Math.abs(warehouseBounds!.width - marketBounds!.width)).toBeLessThan(2);
+  expect(Math.abs(globalBounds!.y - warehouseBounds!.y)).toBeLessThan(2);
+  expect(Math.abs(warehouseBounds!.y - marketBounds!.y)).toBeLessThan(2);
+  expect(Math.abs(globalBounds!.height - warehouseBounds!.height)).toBeLessThan(2);
+  expect(Math.abs(warehouseBounds!.height - marketBounds!.height)).toBeLessThan(2);
+
+  await page.setViewportSize({ width: 768, height: 1000 });
+  const mobileBounds = await Promise.all(panels.map((panel) => panel.boundingBox()));
+  expect(mobileBounds.every(Boolean)).toBe(true);
+  const [mobileGlobal, mobileWarehouse, mobileMarket] = mobileBounds;
+  expect(Math.abs(mobileGlobal!.x - mobileWarehouse!.x)).toBeLessThan(2);
+  expect(Math.abs(mobileWarehouse!.x - mobileMarket!.x)).toBeLessThan(2);
+  expect(mobileWarehouse!.y).toBeGreaterThan(mobileGlobal!.y);
+  expect(mobileMarket!.y).toBeGreaterThan(mobileWarehouse!.y);
 });
