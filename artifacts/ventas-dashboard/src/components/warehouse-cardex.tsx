@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { cityDisplayName, tastingContactsForRow, formatMoney, formatNumber } from '@/lib/sales';
 import type { MarketTastingRow, SalesRow } from '@/lib/sales';
 import { CanjeStockMatrix } from '@/components/canje-stock-matrix';
@@ -15,8 +16,16 @@ const PRODUCT_LABELS: Record<string, string> = {
   PANETON_900G: 'Panetón 900 g', PANETON_85G: 'Panetón 85 g',
 };
 const STOCK_PRODUCT_IDS = ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL', 'PANETON_900G', 'PANETON_85G'];
+const LOW_STOCK_THRESHOLD = 40;
 
 type Line = { productId: string; product: string; saldo: number; consumo: number };
+
+function lowStockProductId(value: string): 'AVENA' | 'SPAGHETTI' | null {
+  const normalized = String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  if (normalized.includes('AVENA')) return 'AVENA';
+  if (normalized.includes('SPAG')) return 'SPAGHETTI';
+  return null;
+}
 
 function summarizeProducts(lines: Line[]) {
   return STOCK_PRODUCT_IDS.map((id) => {
@@ -74,6 +83,22 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       used: row.consumoCanjeAlmacen ?? 0,
       current: row.saldoAlmacen ?? 0,
     })), [stockRows]);
+  const lowStockAlerts = useMemo(() => (stockRows ?? []).flatMap((row) => {
+    if (row.tipo !== 'ALMACEN_CANJE' || typeof row.saldoAlmacen !== 'number' || !Number.isFinite(row.saldoAlmacen)) return [];
+    const productId = lowStockProductId(row.producto);
+    if (!productId || row.saldoAlmacen > LOW_STOCK_THRESHOLD) return [];
+    const warehouseId = row.almacenId || row.almacen || 'SIN_ALMACEN_REGISTRADO';
+    return [{
+      warehouseId,
+      warehouseKey: warehouseId.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'),
+      warehouse: row.almacen || row.almacenId || 'Sin almacén registrado',
+      productId,
+      product: PRODUCT_LABELS[productId],
+      current: row.saldoAlmacen,
+    }];
+  }).sort((left, right) => left.current - right.current
+    || left.warehouse.localeCompare(right.warehouse, 'es')
+    || left.product.localeCompare(right.product, 'es')), [stockRows]);
   const marketTastingDetails = useMemo(() => {
     const marketGroups = new Map<string, {
       region: string; marketId: string; market: string; warehouseId: string; warehouse: string;
@@ -198,6 +223,38 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         <h2 className="mt-1 font-display text-lg font-semibold">Saldo, consumo y actividad real</h2>
       </div>
     </header>
+
+    {lowStockAlerts.length > 0 && <section
+      className="rounded-lg border border-amber-300 bg-amber-50/80 p-3 sm:p-4"
+      role="status"
+      aria-live="polite"
+      aria-labelledby="warehouse-low-stock-title"
+      data-testid="warehouse-low-stock-alerts"
+    >
+      <div className="flex items-start gap-2">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h3 id="warehouse-low-stock-title" className="font-display text-sm font-semibold text-amber-950">Alertas de stock bajo</h3>
+            <span className="text-[10px] font-semibold text-amber-800">{lowStockAlerts.length} alertas · umbral {LOW_STOCK_THRESHOLD} und.</span>
+          </div>
+          <p className="mt-1 text-xs text-amber-900">Almacenes con 40 unidades o menos de Avena o Spaghetti.</p>
+          <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {lowStockAlerts.map((alert) => <li
+              key={`${alert.warehouseId}-${alert.productId}`}
+              className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-amber-200 bg-background/80 px-3 py-2"
+              data-testid={`warehouse-low-stock-${alert.warehouseKey}-${alert.productId.toLowerCase()}`}
+            >
+              <span className="min-w-0">
+                <span className="block truncate text-xs font-semibold text-foreground">{alert.warehouse}</span>
+                <span className="text-[11px] text-muted-foreground">{alert.product}</span>
+              </span>
+              <span className="shrink-0 font-data text-sm font-bold text-amber-800">{formatNumber(alert.current)} und.</span>
+            </li>)}
+          </ul>
+        </div>
+      </div>
+    </section>}
 
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
       <Metric label="Saldo central · canje" value={formatNumber(totals.canjeSaldo)} accent="bg-chart-1/10 text-chart-1" />
