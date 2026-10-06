@@ -105,6 +105,10 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 60 unidades o menos", asy
   const alerts = page.getByTestId("warehouse-low-stock-alerts");
   await expect(alerts).toBeVisible();
   await expect(alerts.locator("li")).toHaveCount(2);
+  const alertItemHeights = await alerts.locator("li").evaluateAll((items) =>
+    items.map((item) => item.getBoundingClientRect().height),
+  );
+  for (const height of alertItemHeights) expect(height).toBeLessThan(45);
   const alertWidth = await alerts.evaluate((element) => ({
     width: element.getBoundingClientRect().width,
     parentWidth: element.parentElement?.getBoundingClientRect().width ?? 0,

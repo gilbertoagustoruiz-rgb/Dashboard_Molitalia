@@ -280,31 +280,31 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
     </header>
 
     {lowStockAlerts.length > 0 && <section
-      className="mx-auto w-full rounded-lg border border-amber-300 bg-amber-50/80 p-3 sm:w-[94%] sm:p-4"
+      className="mx-auto w-full rounded-lg border border-amber-300 bg-amber-50/80 p-2 sm:w-[94%] sm:p-3"
       role="status"
       aria-live="polite"
       aria-labelledby="warehouse-low-stock-title"
       data-testid="warehouse-low-stock-alerts"
     >
       <div className="flex items-start gap-2">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h3 id="warehouse-low-stock-title" className="font-display text-sm font-semibold text-amber-950">Alertas de stock bajo</h3>
-            <span className="text-[10px] font-semibold text-amber-800">{lowStockAlerts.length} alertas · umbral {LOW_STOCK_THRESHOLD} und.</span>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+            <h3 id="warehouse-low-stock-title" className="font-display text-[13px] leading-tight font-semibold text-amber-950">Alertas de stock bajo</h3>
+            <span className="text-[9px] leading-tight font-semibold text-amber-800">{lowStockAlerts.length} alertas · umbral {LOW_STOCK_THRESHOLD} und.</span>
           </div>
-          <p className="mt-1 text-xs text-amber-900">Almacenes con 60 unidades o menos de Avena o Spaghetti.</p>
-          <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <p className="mt-0.5 text-[11px] leading-tight text-amber-900">Almacenes con 60 unidades o menos de Avena o Spaghetti.</p>
+          <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
             {lowStockAlerts.map((alert) => <li
               key={`${alert.warehouseId}-${alert.productId}`}
-              className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-amber-200 bg-background/80 px-3 py-2"
+              className="flex min-w-0 items-center justify-between gap-2 rounded-md border border-amber-200 bg-background/80 px-2 py-1"
               data-testid={`warehouse-low-stock-${alert.warehouseKey}-${alert.productId.toLowerCase()}`}
             >
-              <span className="min-w-0">
-                <span className="block truncate text-xs font-semibold text-foreground">{alert.warehouse}</span>
-                <span className="text-[11px] text-muted-foreground">{alert.product}</span>
+              <span className="block min-w-0">
+                <span className="block truncate text-[11px] leading-3 font-semibold text-foreground">{alert.warehouse}</span>
+                <span className="block text-[10px] leading-3 text-muted-foreground">{alert.product}</span>
               </span>
-              <span className="shrink-0 font-data text-sm font-bold text-amber-800">{formatNumber(alert.current)} und.</span>
+              <span className="shrink-0 font-data text-xs leading-3 font-bold text-amber-800">{formatNumber(alert.current)} und.</span>
             </li>)}
           </ul>
         </div>
