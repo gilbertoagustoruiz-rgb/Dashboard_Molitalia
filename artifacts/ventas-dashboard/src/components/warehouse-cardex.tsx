@@ -405,7 +405,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         {warehouseInventoryRows.length === 0 ? <div className="p-3"><Empty title="Sin saldos de almacén" /></div> :
           <div className="min-h-0 max-h-[270px] flex-1 overflow-auto scrollbar-thin">
             <table className="warehouse-cardex-compact-table warehouse-stock-table w-full">
-              <thead className="sticky top-0 z-10 bg-secondary/60">
+              <thead className="sticky top-0 z-20 bg-secondary">
                 <tr>
                   <th className={`${compactTh} w-[34%]`}>Almacén</th>
                   <th className={`${compactThr} w-[22%]`}>Stock inicial</th>
@@ -423,7 +423,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
                 <td className={`${compactTdr} whitespace-nowrap`}>{formatNumber(row.used)}</td>
                 <td className={`${compactTdr} whitespace-nowrap`}>{formatNumber(row.current)}</td>
               </tr>)}</tbody>
-              <tfoot className="sticky bottom-0 border-t border-border bg-secondary/60">
+              <tfoot className="sticky bottom-0 z-20 border-t border-border bg-secondary">
                 <tr>
                   <td className={`${compactTd} font-semibold`}>Total general</td>
                   <td className={`${compactTdr} font-semibold`}>{formatNumber(warehouseInventoryTotals.initial)}</td>
@@ -446,7 +446,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         {marketTastingRows.length === 0 ? <div className="p-3"><Empty title="Sin consumo de degustación" /></div> :
           <div className="min-h-0 max-h-[270px] flex-1 overflow-auto scrollbar-thin">
             <table className="warehouse-cardex-compact-table warehouse-market-table w-full">
-              <thead className="sticky top-0 z-10 bg-secondary/60"><tr>
+              <thead className="sticky top-0 z-20 bg-secondary"><tr>
                 <th className={`${compactTh} w-[35%]`}>Región / mercado / almacén</th>
                 <th className={`${compactThr} w-[20%]`} title="Stock inicial del almacén"><span>Stock</span><span className="block">inicial</span></th>
                 <th className={`${compactThr} w-[17%]`} title="Panetones usados"><span>Panes</span><span className="block">usados</span></th>
@@ -462,7 +462,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
                 <td className={`${compactTdr} align-top whitespace-nowrap`}>{formatNumber(row.panetonesUsed)}</td>
                 <td className={`${compactTdr} align-top whitespace-nowrap`}>{formatNumber(row.contactsExpected)}</td>
               </tr>)}</tbody>
-              <tfoot className="sticky bottom-0 border-t border-border bg-secondary/40">
+              <tfoot className="sticky bottom-0 z-20 border-t border-border bg-secondary">
                 <tr>
                   <td className={`${compactTd} font-semibold`}>Total general</td>
                   <td className={compactTdr}>{formatNumber(marketTastingTotals.initialStockWarehouse)}{marketTastingTotals.missingInitial ? ' (parcial)' : ''}</td>

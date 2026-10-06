@@ -57,6 +57,9 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 40 unidades o menos", asy
         stockRow("W-CUS", "Cusco", "PANETON_900G", 8, "ALMACEN_DEGUSTACION", 2),
         stockRow("W-OLD", "Almacén personal", "AVENA", 0, "ASIGNACION_CANJE"),
         stockRow("W-UNK", "Sin saldo", "SPAGHETTI", null),
+        ...Array.from({ length: 12 }, (_, index) =>
+          stockRow(`W-EX-${index + 1}`, `Almacén de prueba ${index + 1}`, "AVENA", 100 + index),
+        ),
       ],
       marketTastingRows: [
         {
@@ -69,6 +72,19 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 40 unidades o menos", asy
           warehouseId: "W-LIM", warehouse: "PRODUCTORES", productId: "PANETON_900G",
           product: "Panetón 900 g", initialStockWarehouse: 216, contactsExpected: 2170, panetonesUsed: 28,
         },
+        ...Array.from({ length: 12 }, (_, index) => ({
+          marketId: `M-EX-${index + 1}`,
+          region: "NORTE",
+          city: "TRUJILLO",
+          market: `Mercado de prueba ${index + 1}`,
+          warehouseId: `W-MEX-${index + 1}`,
+          warehouse: `Almacén de prueba ${index + 1}`,
+          productId: "PANETON_900G",
+          product: "Panetón 900 g",
+          initialStockWarehouse: 80 + index,
+          contactsExpected: 300 + index,
+          panetonesUsed: 2 + index,
+        })),
       ],
       productBrandCatalog: [],
       stockModel: "warehouse",
@@ -94,7 +110,7 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 40 unidades o menos", asy
   await expect(page.getByTestId("warehouse-low-stock-w-cus-avena")).toHaveCount(0);
 
   const stockSummary = page.getByTestId("warehouse-stock-summary");
-  await expect(stockSummary.locator('[data-testid^="warehouse-stock-row-"]')).toHaveCount(2);
+  await expect(stockSummary.locator('[data-testid^="warehouse-stock-row-"]')).toHaveCount(14);
   await expect(page.getByTestId("warehouse-stock-row-w-tru")).toContainText("50");
   await expect(page.getByTestId("warehouse-stock-row-w-tru")).toContainText("10");
   await expect(page.getByTestId("warehouse-stock-row-w-tru")).toContainText("40");
@@ -113,6 +129,32 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 40 unidades o menos", asy
   await expect(panels[2]).toContainText("LA HERMELINDA");
   await expect(panels[2]).toContainText("PRODUCTORES");
   await expect(panels[2]).toContainText("2,170");
+  await expect(panels[2].locator("tbody tr")).toHaveCount(14);
+  for (const panel of [stockSummary, panels[2]]) {
+    const scrollSurfaces = await panel.locator("table").evaluate((table) => {
+      const wrapper = table.parentElement as HTMLElement;
+      const header = table.querySelector("thead")!;
+      const footer = table.querySelector("tfoot")!;
+      wrapper.scrollTop = wrapper.scrollHeight;
+      const wrapperBounds = wrapper.getBoundingClientRect();
+      const headerBounds = header.getBoundingClientRect();
+      const footerBounds = footer.getBoundingClientRect();
+      return {
+        scrollHeight: wrapper.scrollHeight,
+        clientHeight: wrapper.clientHeight,
+        headerTopOffset: headerBounds.top - wrapperBounds.top,
+        footerBottomOffset: wrapperBounds.bottom - footerBounds.bottom,
+        headerBackground: getComputedStyle(header.querySelector("th")!).backgroundColor,
+        footerBackground: getComputedStyle(footer.querySelector("td")!).backgroundColor,
+      };
+    });
+    expect(scrollSurfaces.scrollHeight).toBeGreaterThan(scrollSurfaces.clientHeight);
+    expect(scrollSurfaces.headerTopOffset).toBeGreaterThanOrEqual(-1);
+    expect(scrollSurfaces.headerTopOffset).toBeLessThan(2);
+    expect(scrollSurfaces.footerBottomOffset).toBeLessThan(2);
+    expect(scrollSurfaces.headerBackground).not.toBe("rgba(0, 0, 0, 0)");
+    expect(scrollSurfaces.footerBackground).not.toBe("rgba(0, 0, 0, 0)");
+  }
   const tableMetrics = await Promise.all(panels.map((panel) => panel.locator("table").evaluate((table) => ({
     tableLayout: getComputedStyle(table).tableLayout,
     tableWidth: table.getBoundingClientRect().width,

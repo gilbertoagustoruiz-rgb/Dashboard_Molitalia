@@ -564,6 +564,11 @@ body:not([data-print-target='element']) .panel table.warehouse-cardex-compact-ta
   overflow-wrap: break-word !important;
 }
 
+body:not([data-print-target='element']) .panel table.warehouse-cardex-compact-table thead th,
+body:not([data-print-target='element']) .panel table.warehouse-cardex-compact-table tfoot td {
+  background-color: hsl(var(--secondary)) !important;
+}
+
 body:not([data-print-target='element']) .panel table.warehouse-product-table th:nth-child(1),
 body:not([data-print-target='element']) .panel table.warehouse-product-table td:nth-child(1) {
   width: 25% !important;
