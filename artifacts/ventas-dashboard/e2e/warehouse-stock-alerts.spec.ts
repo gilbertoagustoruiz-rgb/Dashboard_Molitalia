@@ -98,9 +98,18 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 60 unidades o menos", asy
     body: ": connected\n\n",
   }));
 
-  await page.setViewportSize({ width: 1024, height: 1000 });
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: /Kardex promocional/i }).click();
+
+  const canjeChart = page.getByRole("img", { name: /por producto de canje/ });
+  const tastingChart = page.getByRole("img", { name: /para panetones/ });
+  const canjeValueLabels = canjeChart.locator(".recharts-label-list text");
+  const tastingValueLabels = tastingChart.locator(".recharts-label-list text");
+  await expect(canjeValueLabels).toHaveCount(12);
+  await expect(tastingValueLabels).toHaveCount(6);
+  expect((await canjeValueLabels.allTextContents()).every(Boolean)).toBe(true);
+  expect((await tastingValueLabels.allTextContents()).every(Boolean)).toBe(true);
 
   const alerts = page.getByTestId("warehouse-low-stock-alerts");
   await expect(alerts).toBeVisible();

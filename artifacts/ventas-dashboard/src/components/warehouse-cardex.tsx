@@ -5,7 +5,7 @@ import { cityDisplayName, tastingContactsForRow, formatMoney, formatNumber } fro
 import type { MarketTastingRow, SalesRow } from '@/lib/sales';
 import { CanjeStockMatrix } from '@/components/canje-stock-matrix';
 import {
-  Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 
 type StockRow = SalesRow;
@@ -270,6 +270,8 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
   }));
   const chartAxis = { fontSize: 10, fill: 'hsl(var(--muted-foreground))' };
   const tooltipStyle = { backgroundColor: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', borderRadius: 8, color: 'hsl(var(--popover-foreground))', fontSize: 11 };
+  const chartValueLabel = (value: unknown) => formatNumber(Number(value));
+  const chartValueLabelStyle = { fill: 'hsl(var(--foreground))', fontSize: 8, fontWeight: 600 };
 
   return <section className="mt-4 space-y-4" data-export-id="almacen-cardex">
     <header className="panel rounded-lg border-l-4 border-l-primary p-4 sm:flex sm:items-end sm:justify-between sm:gap-6">
@@ -329,15 +331,21 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         {lines.length === 0 ? <Empty title="Sin datos de almacén" /> :
           <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico de stock inicial, utilizado y stock actual por producto de canje">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={canjeChartData} margin={{ top: 8, right: 8, bottom: 22, left: 0 }} barGap={5}>
+              <BarChart data={canjeChartData} margin={{ top: 22, right: 8, bottom: 22, left: 0 }} barGap={5}>
                 <CartesianGrid className="chart-grid" vertical={false} strokeDasharray="3 4" />
                 <XAxis dataKey="name" tick={chartAxis} angle={-18} textAnchor="end" interval={0} height={48} axisLine={false} tickLine={false} />
                 <YAxis tick={chartAxis} width={48} axisLine={false} tickLine={false} tickFormatter={(value: number) => formatNumber(value)} label={{ value: 'Unidades', angle: -90, position: 'insideLeft', style: chartAxis }} />
                 <Tooltip contentStyle={tooltipStyle} formatter={(value: number, name: string) => [`${formatNumber(value)} unidades`, name]} labelFormatter={(label) => `Producto: ${label}`} />
                 <Legend wrapperStyle={{ fontSize: 10 }} />
-                <Bar dataKey="initial" name="Stock inicial" fill="hsl(var(--chart-2))" radius={[3, 3, 0, 0]} maxBarSize={34} />
-                <Bar dataKey="consumo" name="Utilizado" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={34} />
-                <Bar dataKey="saldo" name="Stock actual" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} maxBarSize={34} />
+                <Bar dataKey="initial" name="Stock inicial" fill="hsl(var(--chart-2))" radius={[3, 3, 0, 0]} maxBarSize={34}>
+                  <LabelList dataKey="initial" position="top" offset={3} formatter={chartValueLabel} style={chartValueLabelStyle} />
+                </Bar>
+                <Bar dataKey="consumo" name="Utilizado" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={34}>
+                  <LabelList dataKey="consumo" position="top" offset={3} formatter={chartValueLabel} style={chartValueLabelStyle} />
+                </Bar>
+                <Bar dataKey="saldo" name="Stock actual" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} maxBarSize={34}>
+                  <LabelList dataKey="saldo" position="top" offset={3} formatter={chartValueLabel} style={chartValueLabelStyle} />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>}
@@ -350,15 +358,21 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         {lines.length === 0 ? <Empty title="Sin datos de almacén" /> :
           <div className="h-[300px] w-full min-w-0 sm:h-[330px]" role="img" aria-label="Gráfico de stock inicial, utilizado y stock actual para panetones">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={panetonChartData} margin={{ top: 8, right: 8, bottom: 14, left: 0 }} barGap={8}>
+              <BarChart data={panetonChartData} margin={{ top: 22, right: 8, bottom: 14, left: 0 }} barGap={8}>
                 <CartesianGrid className="chart-grid" vertical={false} strokeDasharray="3 4" />
                 <XAxis dataKey="name" tick={chartAxis} interval={0} axisLine={false} tickLine={false} />
                 <YAxis tick={chartAxis} width={48} axisLine={false} tickLine={false} tickFormatter={(value: number) => formatNumber(value)} label={{ value: 'Unidades', angle: -90, position: 'insideLeft', style: chartAxis }} />
                 <Tooltip contentStyle={tooltipStyle} formatter={(value: number, name: string) => [`${formatNumber(value)} unidades`, name]} labelFormatter={(label) => `Presentación: ${label}`} />
                 <Legend wrapperStyle={{ fontSize: 10 }} />
-                <Bar dataKey="initial" name="Stock inicial" fill="hsl(var(--chart-2))" radius={[3, 3, 0, 0]} maxBarSize={52} />
-                <Bar dataKey="consumo" name="Utilizado" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={52} />
-                <Bar dataKey="saldo" name="Stock actual" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} maxBarSize={52} />
+                <Bar dataKey="initial" name="Stock inicial" fill="hsl(var(--chart-2))" radius={[3, 3, 0, 0]} maxBarSize={52}>
+                  <LabelList dataKey="initial" position="top" offset={3} formatter={chartValueLabel} style={chartValueLabelStyle} />
+                </Bar>
+                <Bar dataKey="consumo" name="Utilizado" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={52}>
+                  <LabelList dataKey="consumo" position="top" offset={3} formatter={chartValueLabel} style={chartValueLabelStyle} />
+                </Bar>
+                <Bar dataKey="saldo" name="Stock actual" fill="hsl(var(--chart-1))" radius={[3, 3, 0, 0]} maxBarSize={52}>
+                  <LabelList dataKey="saldo" position="top" offset={3} formatter={chartValueLabel} style={chartValueLabelStyle} />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>}
