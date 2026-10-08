@@ -16,7 +16,7 @@ const PRODUCT_LABELS: Record<string, string> = {
   PANETON_900G: 'Panetón 900 g', PANETON_85G: 'Panetón 85 g',
 };
 const STOCK_PRODUCT_IDS = ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL', 'PANETON_900G', 'PANETON_85G'];
-const LOW_STOCK_THRESHOLD = 60;
+const LOW_STOCK_THRESHOLDS = { LIMA: 150, OTHER: 100 } as const;
 
 type Line = { productId: string; product: string; saldo: number; consumo: number };
 
@@ -25,6 +25,11 @@ function lowStockProductId(value: string): 'AVENA' | 'SPAGHETTI' | null {
   if (normalized.includes('AVENA')) return 'AVENA';
   if (normalized.includes('SPAG')) return 'SPAGHETTI';
   return null;
+}
+
+function lowStockThresholdForRegion(region: string | undefined) {
+  const normalized = String(region || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+  return /^LIMA(?:$|[\s-])/.test(normalized) ? LOW_STOCK_THRESHOLDS.LIMA : LOW_STOCK_THRESHOLDS.OTHER;
 }
 
 function summarizeProducts(lines: Line[]) {
@@ -141,15 +146,18 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
   const lowStockAlerts = useMemo(() => (stockRows ?? []).flatMap((row) => {
     if (row.tipo !== 'ALMACEN_CANJE' || typeof row.saldoAlmacen !== 'number' || !Number.isFinite(row.saldoAlmacen)) return [];
     const productId = lowStockProductId(row.producto);
-    if (!productId || row.saldoAlmacen > LOW_STOCK_THRESHOLD) return [];
+    const threshold = lowStockThresholdForRegion(row.region);
+    if (!productId || row.saldoAlmacen > threshold) return [];
     const warehouseId = row.almacenId || row.almacen || 'SIN_ALMACEN_REGISTRADO';
     return [{
       warehouseId,
       warehouseKey: warehouseId.toLowerCase().replace(/[^a-z0-9_-]+/g, '-'),
       warehouse: row.almacen || row.almacenId || 'Sin almacén registrado',
+      region: row.region?.trim() || 'Sin región',
       productId,
       product: PRODUCT_LABELS[productId],
       current: row.saldoAlmacen,
+      threshold,
     }];
   }).sort((left, right) => left.current - right.current
     || left.warehouse.localeCompare(right.warehouse, 'es')
@@ -293,9 +301,9 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
             <h3 id="warehouse-low-stock-title" className="font-display text-[13px] leading-tight font-semibold text-amber-950">Alertas de stock bajo</h3>
-            <span className="text-[9px] leading-tight font-semibold text-amber-800">{lowStockAlerts.length} alertas · umbral {LOW_STOCK_THRESHOLD} und.</span>
+            <span className="text-[9px] leading-tight font-semibold text-amber-800">{lowStockAlerts.length} alertas · Lima ≤{LOW_STOCK_THRESHOLDS.LIMA} / otras regiones ≤{LOW_STOCK_THRESHOLDS.OTHER} und.</span>
           </div>
-          <p className="mt-0.5 text-[11px] leading-tight text-amber-900">Almacenes con 60 unidades o menos de Avena o Spaghetti.</p>
+          <p className="mt-0.5 text-[11px] leading-tight text-amber-900">Avena o Spaghetti: 150 unidades o menos en Lima; 100 o menos en otras regiones.</p>
           <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
             {lowStockAlerts.map((alert) => <li
               key={`${alert.warehouseId}-${alert.productId}`}
@@ -304,7 +312,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
             >
               <span className="block min-w-0">
                 <span className="block truncate text-[11px] leading-3 font-semibold text-foreground">{alert.warehouse}</span>
-                <span className="block text-[10px] leading-3 text-muted-foreground">{alert.product}</span>
+                <span className="block text-[10px] leading-3 text-muted-foreground">{alert.product} · {alert.region} ≤{alert.threshold}</span>
               </span>
               <span className="shrink-0 font-data text-xs leading-3 font-bold text-amber-800">{formatNumber(alert.current)} und.</span>
             </li>)}

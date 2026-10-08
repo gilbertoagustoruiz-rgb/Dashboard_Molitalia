@@ -7,6 +7,7 @@ const stockRow = (
   balance: number | null,
   type = "ALMACEN_CANJE",
   usage = 0,
+  region = "",
 ) => ({
   codigoVenta: `${warehouseId}-${product}`,
   fecha: "2026-10-06",
@@ -18,7 +19,7 @@ const stockRow = (
   almacen: warehouse,
   mercadosAlmacen: [],
   mercado: "",
-  region: "",
+  region,
   departamento: "",
   provincia: "",
   distrito: "",
@@ -43,22 +44,24 @@ const stockRow = (
   estado: "SINCRONIZADO",
 });
 
-test("Kardex alerta por Avena y Spaghetti con saldo de 60 unidades o menos", async ({ page }) => {
+test("Kardex aplica umbrales de stock bajo distintos según la región del almacén", async ({ page }) => {
   await page.route("**/api/analyst/session", (route) => route.fulfill({ json: { authenticated: false } }));
   await page.route(/\/api\/dashboard\/data(?:\?.*)?$/, (route) => {
     return route.fulfill({
     json: {
       rows: [],
       stockRows: [
-        stockRow("W-TRU", "Trujillo", "AVENA", 60, "ALMACEN_CANJE", 3),
-        stockRow("W-TRU", "Trujillo", "SPAGUETTI", 0, "ALMACEN_CANJE", 7),
-        stockRow("W-CUS", "Cusco", "AVENA", 61),
-        stockRow("W-CUS", "Cusco", "BATEA", 5),
-        stockRow("W-CUS", "Cusco", "PANETON_900G", 8, "ALMACEN_DEGUSTACION", 2),
+        stockRow("W-TRU", "Trujillo", "AVENA", 100, "ALMACEN_CANJE", 3, "NORTE"),
+        stockRow("W-TRU", "Trujillo", "SPAGUETTI", 0, "ALMACEN_CANJE", 7, "NORTE"),
+        stockRow("W-CUS", "Cusco", "AVENA", 101, "ALMACEN_CANJE", 0, "SUR"),
+        stockRow("W-CUS", "Cusco", "BATEA", 5, "ALMACEN_CANJE", 0, "SUR"),
+        stockRow("W-CUS", "Cusco", "PANETON_900G", 8, "ALMACEN_DEGUSTACION", 2, "SUR"),
+        stockRow("W-LIM", "Productores", "AVENA", 150, "ALMACEN_CANJE", 0, "LIMA"),
+        stockRow("W-LIM", "Productores", "SPAGUETTI", 151, "ALMACEN_CANJE", 0, "LIMA"),
         stockRow("W-OLD", "Almacén personal", "AVENA", 0, "ASIGNACION_CANJE"),
         stockRow("W-UNK", "Sin saldo", "SPAGHETTI", null),
         ...Array.from({ length: 12 }, (_, index) =>
-          stockRow(`W-EX-${index + 1}`, `Almacén de prueba ${index + 1}`, "AVENA", 100 + index),
+          stockRow(`W-EX-${index + 1}`, `Almacén de prueba ${index + 1}`, "AVENA", 101 + index, "ALMACEN_CANJE", 0, "NORTE"),
         ),
       ],
       marketTastingRows: [
@@ -113,7 +116,7 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 60 unidades o menos", asy
 
   const alerts = page.getByTestId("warehouse-low-stock-alerts");
   await expect(alerts).toBeVisible();
-  await expect(alerts.locator("li")).toHaveCount(2);
+  await expect(alerts.locator("li")).toHaveCount(3);
   const alertItemHeights = await alerts.locator("li").evaluateAll((items) =>
     items.map((item) => item.getBoundingClientRect().height),
   );
@@ -124,20 +127,24 @@ test("Kardex alerta por Avena y Spaghetti con saldo de 60 unidades o menos", asy
   }));
   expect(alertWidth.width / alertWidth.parentWidth).toBeGreaterThan(0.92);
   expect(alertWidth.width / alertWidth.parentWidth).toBeLessThan(0.96);
-  await expect(alerts).toContainText("umbral 60 und.");
-  await expect(alerts).toContainText("60 unidades o menos");
-  await expect(page.getByTestId("warehouse-low-stock-w-tru-avena")).toContainText("60 und.");
+  await expect(alerts).toContainText("Lima ≤150 / otras regiones ≤100 und.");
+  await expect(alerts).toContainText("150 unidades o menos en Lima; 100 o menos en otras regiones.");
+  await expect(page.getByTestId("warehouse-low-stock-w-tru-avena")).toContainText("100 und.");
+  await expect(page.getByTestId("warehouse-low-stock-w-tru-avena")).toContainText("NORTE ≤100");
   await expect(page.getByTestId("warehouse-low-stock-w-tru-spaghetti")).toContainText("0 und.");
+  await expect(page.getByTestId("warehouse-low-stock-w-lim-avena")).toContainText("150 und.");
+  await expect(page.getByTestId("warehouse-low-stock-w-lim-avena")).toContainText("LIMA ≤150");
+  await expect(page.getByTestId("warehouse-low-stock-w-lim-spaghetti")).toHaveCount(0);
   await expect(page.getByTestId("warehouse-low-stock-w-cus-avena")).toHaveCount(0);
 
   const stockSummary = page.getByTestId("warehouse-stock-summary");
-  await expect(stockSummary.locator('[data-testid^="warehouse-stock-row-"]')).toHaveCount(14);
-  await expect(page.getByTestId("warehouse-stock-row-w-tru")).toContainText("70");
+  await expect(stockSummary.locator('[data-testid^="warehouse-stock-row-"]')).toHaveCount(15);
+  await expect(page.getByTestId("warehouse-stock-row-w-tru")).toContainText("110");
   await expect(page.getByTestId("warehouse-stock-row-w-tru")).toContainText("10");
-  await expect(page.getByTestId("warehouse-stock-row-w-tru")).toContainText("60");
-  await expect(page.getByTestId("warehouse-stock-row-w-cus")).toContainText("76");
+  await expect(page.getByTestId("warehouse-stock-row-w-tru")).toContainText("100");
+  await expect(page.getByTestId("warehouse-stock-row-w-cus")).toContainText("116");
   await expect(page.getByTestId("warehouse-stock-row-w-cus")).toContainText("2");
-  await expect(page.getByTestId("warehouse-stock-row-w-cus")).toContainText("74");
+  await expect(page.getByTestId("warehouse-stock-row-w-cus")).toContainText("114");
   await expect(stockSummary).not.toContainText("Almacén personal");
   await expect(stockSummary).not.toContainText("Sin saldo");
   await expect(stockSummary).toContainText("Total general");
