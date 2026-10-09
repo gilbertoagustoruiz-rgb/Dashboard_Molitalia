@@ -296,6 +296,37 @@ test('warehouse balances are authoritative: corrections and sales are not deduct
   assert.equal(rows[2].degustacionUtilizada, 0);
   assert.equal(rows[0].stockDegustacionEntregado, undefined);
 });
+test('restoring edited tasting movements removes their usage from warehouse and market totals', () => {
+  const warehouses = [{ id: 'W-PIU', name: 'Piura', region: 'Norte', province: 'Piura', stock: { PANETON_85G: 18 } }];
+  const markets = [{ id: 'M-PIU', name: 'Piura', region: 'Norte', province: 'Piura', warehouseId: 'W-PIU' }];
+  const movements = [
+    { id: 'USE-4', warehouse_id: 'W-PIU', market_id: 'M-PIU', item_id: 'PANETON_85G', kind: 'DEGUSTACION', quantity: -4 },
+    { id: 'USE-1', warehouse_id: 'W-PIU', market_id: 'M-PIU', item_id: 'PANETON_85G', kind: 'DEGUSTACION', quantity: -1 },
+    { id: 'RESTORE-4', warehouse_id: 'W-PIU', item_id: 'PANETON_85G', kind: 'RESTAURACION', quantity: 4, data: { restoresMovementId: 'USE-4' } },
+    { id: 'RESTORE-1', warehouse_id: 'W-PIU', item_id: 'PANETON_85G', kind: 'RESTAURACION', quantity: 1, data: { restoresMovementId: 'USE-1' } },
+  ];
+  const stockRows = buildWarehouseStockRows(warehouses, movements, markets);
+  const tastingRows = buildMarketTastingRows(warehouses, markets, movements);
+
+  assert.equal(stockRows[0].saldoAlmacen, 18);
+  assert.equal(stockRows[0].consumoDegustacionAlmacen, 0);
+  assert.equal(stockRows[0].stockDegustacionUtilizada, 0);
+  assert.deepEqual(tastingRows, []);
+});
+test('partial movement restorations subtract only the restored quantity', () => {
+  const warehouses = [{ id: 'W-PIU', name: 'Piura', stock: { PANETON_85G: 18 } }];
+  const markets = [{ id: 'M-PIU', name: 'Piura', warehouseId: 'W-PIU' }];
+  const movements = [
+    { id: 'USE-5', warehouse_id: 'W-PIU', market_id: 'M-PIU', item_id: 'PANETON_85G', kind: 'DEGUSTACION', quantity: -5 },
+    { id: 'RESTORE-2', warehouse_id: 'W-PIU', item_id: 'PANETON_85G', kind: 'RESTAURACION', quantity: 2, data: { restoresMovementId: 'USE-5' } },
+  ];
+  const stockRows = buildWarehouseStockRows(warehouses, movements, markets);
+  const tastingRows = buildMarketTastingRows(warehouses, markets, movements);
+
+  assert.equal(stockRows[0].consumoDegustacionAlmacen, 3);
+  assert.equal(tastingRows[0].panetonesUsed, 3);
+  assert.equal(tastingRows[0].initialStockWarehouse, 21);
+});
 test('warehouses without sales remain visible, and zero balance is not replaced', () => {
   const rows = buildWarehouseStockRows([{ id: 'W2', name: 'Huaraz', stock: { AVENA: 0 } }], [], []);
   assert.equal(rows[0].saldoAlmacen, 0);

@@ -3,7 +3,38 @@ import { tastingContacts } from './tasting-rules.mjs';
 const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
 export const sourceRecord = (row = {}) => ({ ...row, ...(row.data || {}) });
 const activeMovements = (rows) => rows.map(sourceRecord).filter((row) => !['ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO'].includes(String(row.status || '').toUpperCase()));
+const CANJE_KINDS = ['CANJE', 'SALIDA_CANJE', 'REGULARIZACION_CANJE'];
 const TASTING_KINDS = ['DEGUSTACION', 'SALIDA_DEGUSTACION', 'REGULARIZACION_DEGUSTACION'];
+const USAGE_KINDS = new Set([...CANJE_KINDS, ...TASTING_KINDS]);
+const movementField = (movement, camelCase, snakeCase) => String(movement[camelCase] || movement[snakeCase] || '').trim();
+function netActiveMovements(rows) {
+  const movements = activeMovements(rows);
+  const movementsById = new Map(movements
+    .map((movement) => [String(movement.id || '').trim(), movement])
+    .filter(([id]) => id));
+  const restoredById = new Map();
+
+  movements.forEach((restoration) => {
+    if (String(restoration.kind || '').toUpperCase() !== 'RESTAURACION') return;
+    const restoredId = String(restoration.restoresMovementId || restoration.restores_movement_id || '').trim();
+    const original = movementsById.get(restoredId);
+    if (!original || !USAGE_KINDS.has(String(original.kind || '').toUpperCase())) return;
+    const sameWarehouse = movementField(original, 'warehouseId', 'warehouse_id') === movementField(restoration, 'warehouseId', 'warehouse_id');
+    const sameItem = movementField(original, 'itemId', 'item_id') === movementField(restoration, 'itemId', 'item_id');
+    if (!sameWarehouse || !sameItem) return;
+    restoredById.set(restoredId, (restoredById.get(restoredId) || 0) + Math.abs(number(restoration.quantity)));
+  });
+
+  return movements.flatMap((movement) => {
+    const kind = String(movement.kind || '').toUpperCase();
+    if (kind === 'RESTAURACION') return [];
+    if (!USAGE_KINDS.has(kind)) return [movement];
+    const restored = restoredById.get(String(movement.id || '').trim()) || 0;
+    if (!restored) return [movement];
+    const remaining = Math.max(0, Math.abs(number(movement.quantity)) - restored);
+    return remaining > 0 ? [{ ...movement, quantity: remaining }] : [];
+  });
+}
 const reportInitialStock = (warehouse, moves, product) => {
   const stock = warehouse.stock || {};
   if (!Object.hasOwn(stock, product)) return null;
@@ -15,7 +46,7 @@ const reportInitialStock = (warehouse, moves, product) => {
 // or add the old personal inventories to these balances.
 export function buildWarehouseStockRows(warehouseRows, movementRows, marketRows, contactsByMarket = new Map(), createRow = (row) => row) {
   const markets = marketRows.map(sourceRecord);
-  const movements = activeMovements(movementRows);
+  const movements = netActiveMovements(movementRows);
   return warehouseRows.flatMap((record) => {
     const warehouse = sourceRecord(record);
     const id = String(warehouse.id);
@@ -54,7 +85,7 @@ export function buildWarehouseStockRows(warehouseRows, movementRows, marketRows,
 export function buildMarketTastingRows(warehouseRows, marketRows, movementRows = []) {
   const warehouses = new Map(warehouseRows.map(sourceRecord).map((warehouse) => [String(warehouse.id || ''), warehouse]));
   const markets = new Map(marketRows.map(sourceRecord).map((market) => [String(market.id || ''), market]));
-  const movements = activeMovements(movementRows);
+  const movements = netActiveMovements(movementRows);
   const groups = new Map();
   for (const move of movements) {
     const productId = String(move.itemId || move.item_id || '');

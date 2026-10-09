@@ -44,3 +44,9 @@ La historia de movimientos de almacén contiene correcciones, reconstrucciones y
 **Why:** El aplicativo ha regularizado y reconstruido stock. La suma pedida para «Stock inicial» debe entenderse como un valor derivado del reporte, no como un snapshot histórico original.
 
 **How to apply:** Conservar el saldo vigente del almacén como autoritativo y no descontar las ventas otra vez. En la tabla global por producto, mostrar «Stock inicial» como saldo actual + consumo de origen, según la definición explícita del usuario; dejar visibles ambos componentes. Mantener las presentaciones de panetón diferenciadas y no volver a aplicar la antigua base de 50 por promotor.
+
+Los movimientos `RESTAURACION` que incluyen `restoresMovementId` revierten parcial o totalmente el movimiento de uso enlazado; el consumo mostrado debe ser el saldo neto de esas restauraciones.
+
+**Why:** Al editar un registro en la aplicación fuente, ésta conserva el movimiento previo y registra una restauración vinculada. Sumar solo el valor absoluto del uso histórico dejó panetones restaurados como si todavía se hubieran consumido.
+
+**How to apply:** Restar cada restauración de su movimiento de uso por ID, almacén y producto antes de calcular el Kardex, los contactos y los totales por mercado; conservar el remanente cuando la restauración sea parcial.
