@@ -1307,22 +1307,42 @@ function PromoterMiniTrend({ data, categories }: { data: CategoryPoint<{ name: s
 
 function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['daily']; dates: PromotoriaData['dailyDates']; dateRange: PromotoriaData['dateRange'] }) {
   const [metric, setMetric] = useState<'canjes' | 'soles' | 'unidades'>('canjes');
+  const [selectedMonth, setSelectedMonth] = useState('all');
   const isMoney = metric === 'soles';
   const isUnits = metric === 'unidades';
   const metricLabel = isMoney ? 'Ventas en soles' : isUnits ? 'Ventas en unidades' : 'Canjes entregados';
-  const maximum = Math.max(1, ...data.flatMap((item) => Object.values(isMoney ? item.solesPorFecha : isUnits ? item.unidadesPorFecha : item.canjesPorFecha)));
-  const exportRows = data.map((item) => Object.fromEntries([
+  const months = [...new Set(dates.map((date) => date.date.slice(0, 7)))].sort();
+  const activeMonth = selectedMonth === 'all' || months.includes(selectedMonth) ? selectedMonth : 'all';
+  const monthLabel = (month: string) => new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`));
+  const visibleDates = activeMonth === 'all' ? dates : dates.filter((date) => date.date.startsWith(activeMonth));
+  const tableData = data.map((item) => {
+    const totalCanjes = visibleDates.reduce((sum, date) => sum + (item.canjesPorFecha[date.date] ?? 0), 0);
+    const totalSoles = visibleDates.reduce((sum, date) => sum + (item.solesPorFecha[date.date] ?? 0), 0);
+    const totalUnidades = visibleDates.reduce((sum, date) => sum + (item.unidadesPorFecha[date.date] ?? 0), 0);
+    return { ...item, totalCanjes, totalSoles, totalUnidades };
+  }).filter((item) => activeMonth === 'all' || item.totalCanjes > 0 || item.totalSoles > 0 || item.totalUnidades > 0);
+  const valueForDate = (item: PromotoriaData['daily'][number], date: string) => isMoney ? item.solesPorFecha[date] ?? 0 : isUnits ? item.unidadesPorFecha[date] ?? 0 : item.canjesPorFecha[date] ?? 0;
+  const totalForItem = (item: typeof tableData[number]) => isMoney ? item.totalSoles : isUnits ? item.totalUnidades : item.totalCanjes;
+  const maximum = Math.max(1, ...tableData.flatMap((item) => visibleDates.map((date) => valueForDate(item, date.date))));
+  const visibleRange = visibleDates.length
+    ? { from: visibleDates[0].date, to: visibleDates[visibleDates.length - 1].date }
+    : dateRange;
+  const exportRows = tableData.map((item) => Object.fromEntries([
     ['Ciudad', item.ciudad],
     ['Categoría', item.categoria],
     ['Promotor', item.promotor],
-    ...dates.map((date) => [date.date, isMoney ? formatMoney(item.solesPorFecha[date.date] ?? 0) : isUnits ? item.unidadesPorFecha[date.date] ?? 0 : item.canjesPorFecha[date.date] ?? 0]),
-    ['Total', isMoney ? formatMoney(item.totalSoles) : isUnits ? item.totalUnidades : item.totalCanjes],
+    ...visibleDates.map((date) => [date.date, isMoney ? formatMoney(valueForDate(item, date.date)) : valueForDate(item, date.date)]),
+    ['Total', isMoney ? formatMoney(totalForItem(item)) : totalForItem(item)],
   ]));
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="promotoria-diario">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
        <div><h3 className="font-display font-bold">Resumen diario por promotor</h3>
-        <p className="mt-1 text-[11px] text-muted-foreground">{metricLabel} por día, ciudad, categoría y vendedor · {dateRange.from || 'sin fecha'} — {dateRange.to || 'sin fecha'}</p></div>
-      <div className="flex items-center gap-2">
+        <p className="mt-1 text-[11px] text-muted-foreground">{metricLabel} por día, ciudad, categoría y vendedor · {visibleRange.from || 'sin fecha'} — {visibleRange.to || 'sin fecha'}</p></div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <select aria-label="Filtrar resumen diario por mes" value={activeMonth} onChange={(event) => setSelectedMonth(event.target.value)} className="h-8 max-w-[150px] rounded-md border border-border bg-background px-2 text-[10px] font-semibold capitalize text-foreground">
+          <option value="all">Todos los meses</option>
+          {months.map((month) => <option key={month} value={month}>{monthLabel(month)}</option>)}
+        </select>
         <div className="flex rounded-lg border border-border bg-background p-0.5" role="group" aria-label="Métrica del resumen diario">
            <button type="button" onClick={() => setMetric('canjes')} className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold transition-colors ${metric === 'canjes' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>Canjes</button>
           <button type="button" onClick={() => setMetric('soles')} className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold transition-colors ${isMoney ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>Ventas S/</button>
@@ -1338,20 +1358,20 @@ function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['
             <th className="sticky left-0 z-30 min-w-[120px] border-b border-r border-border bg-secondary px-3 py-2">Ciudad</th>
             <th className="sticky left-[120px] z-30 min-w-[160px] border-b border-r border-border bg-secondary px-3 py-2">Categoría</th>
             <th className="sticky left-[280px] z-30 min-w-[240px] border-b border-r border-border bg-secondary px-3 py-2">Nombre de usuario</th>
-            {dates.map((date) => <th key={date.date} title={date.date} className="min-w-[46px] border-b border-r border-border px-1 py-2 text-center"><span className="block font-data text-[10px] font-bold text-foreground">{date.day}</span><span className="mt-0.5 block text-[8px] font-semibold">{date.weekday}</span></th>)}
+            {visibleDates.map((date) => <th key={date.date} title={date.date} className="min-w-[46px] border-b border-r border-border px-1 py-2 text-center"><span className="block font-data text-[10px] font-bold text-foreground">{date.day}</span><span className="mt-0.5 block text-[8px] font-semibold">{date.weekday}</span></th>)}
             <th className="sticky right-0 z-30 min-w-[70px] border-b border-l border-border bg-secondary px-3 py-2 text-right">Total</th>
           </tr>
         </thead>
-        <tbody>{data.map((item) => <tr key={`${item.ciudad}-${item.categoria}-${item.promotor}`} className="group">
+        <tbody>{tableData.map((item) => <tr key={`${item.ciudad}-${item.categoria}-${item.promotor}`} className="group">
           <td className="sticky left-0 z-10 border-b border-r border-border/50 bg-card px-3 py-2 font-semibold group-hover:bg-secondary">{item.ciudad}</td>
           <td className="sticky left-[120px] z-10 border-b border-r border-border/50 bg-card px-3 py-2 group-hover:bg-secondary">{item.categoria}</td>
           <td className="sticky left-[280px] z-10 border-b border-r border-border/50 bg-card px-3 py-2 font-semibold group-hover:bg-secondary">{item.promotor}</td>
-          {dates.map((date) => {
-             const value = isMoney ? item.solesPorFecha[date.date] ?? 0 : isUnits ? item.unidadesPorFecha[date.date] ?? 0 : item.canjesPorFecha[date.date] ?? 0;
+          {visibleDates.map((date) => {
+             const value = valueForDate(item, date.date);
             const intensity = value / maximum;
               return <td key={date.date} title={`${date.date}: ${isMoney ? formatMoney(value) : `${formatNumber(value)} ${isUnits ? 'unidades vendidas' : 'canjes entregados'}`}`} className="border-b border-r border-border/50 px-1 py-2 text-center font-data font-bold text-foreground" style={{ backgroundColor: value ? `hsl(102 45% ${Math.round(94 - intensity * 48)}%)` : 'hsl(var(--card))' }}>{isMoney ? formatMoney(value) : formatNumber(value)}</td>;
           })}
-           <td className="sticky right-0 z-10 border-b border-l border-border/50 bg-card px-3 py-2 text-right font-data font-bold group-hover:bg-secondary">{isMoney ? formatMoney(item.totalSoles) : formatNumber(isUnits ? item.totalUnidades : item.totalCanjes)}</td>
+            <td className="sticky right-0 z-10 border-b border-l border-border/50 bg-card px-3 py-2 text-right font-data font-bold group-hover:bg-secondary">{isMoney ? formatMoney(item.totalSoles) : formatNumber(isUnits ? item.totalUnidades : item.totalCanjes)}</td>
         </tr>)}</tbody>
       </table>
     </div>
