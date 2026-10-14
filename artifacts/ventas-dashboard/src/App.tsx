@@ -1271,9 +1271,9 @@ function PromoterWeeklyTable({ data, rows }: { data: PromotoriaData['weekly']; r
        <p className="mt-1 text-[11px] text-muted-foreground">Canjes entregados y tendencia lineal de las tres últimas semanas</p></div>
       <ElementExportActions targetId="promotoria-semanal" fileName="promotores-semanal" rows={exportRows} />
     </div>
-    <div className="scrollbar-thin overflow-x-auto">
+     <div className="scrollbar-thin max-h-[360px] overflow-auto">
       <table className="w-full min-w-[820px] text-left text-[11px]">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Promotor</th>{weeks.map((week) => <th key={week.key} className="px-4 py-2.5 text-right">{week.label}</th>)}<th className="px-4 py-2.5 text-center">Tendencia 3 semanas</th></tr></thead>
+         <thead className="sticky top-0 z-20 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Promotor</th>{weeks.map((week) => <th key={week.key} className="px-4 py-2.5 text-right">{week.label}</th>)}<th className="px-4 py-2.5 text-center">Tendencia 3 semanas</th></tr></thead>
         <tbody className="divide-y divide-border/40">{data.map((item) => {
           const breakdown = breakdownFor(item);
           return <tr key={item.promotor} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.promotor}<div className="mt-1"><CategoryLegend categories={breakdown.categories} /></div></td>{item.weeks.map((week) => <td key={week.key} className="px-4 py-2.5 text-right font-data">{formatNumber(week.canjes)}</td>)}<td className="px-4 py-2"><PromoterMiniTrend data={breakdown.data} categories={breakdown.categories} /></td></tr>;
