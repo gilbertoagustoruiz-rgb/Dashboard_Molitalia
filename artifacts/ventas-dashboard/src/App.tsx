@@ -1243,38 +1243,86 @@ function TopPromotersChart({ data, rows, onSelect }: { data: PromotoriaData['top
 }
 
 function PromoterMonthlyTable({ data }: { data: PromotoriaData['monthly'] }) {
+  const [selectedMonth, setSelectedMonth] = useState('all');
+  const months = [...new Set(data.map((item) => item.mes))];
+  const activeMonth = selectedMonth === 'all' || months.includes(selectedMonth) ? selectedMonth : 'all';
+  const visibleData = activeMonth === 'all' ? data : data.filter((item) => item.mes === activeMonth);
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="promotoria-mensual">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Detalle mensual de cada promotor</h3>
        <p className="mt-1 text-[11px] text-muted-foreground">Ventas con y sin canje, unidades vendidas y kilos movilizados</p></div>
-      <ElementExportActions targetId="promotoria-mensual" fileName="promotores-mensual" rows={data} />
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <select aria-label="Filtrar detalle mensual por mes" value={activeMonth} onChange={(event) => setSelectedMonth(event.target.value)} className="h-8 max-w-[150px] rounded-md border border-border bg-background px-2 text-[10px] font-semibold capitalize text-foreground">
+          <option value="all">Todos los meses</option>
+          {months.map((month) => <option key={month} value={month}>{month}</option>)}
+        </select>
+        <ElementExportActions targetId="promotoria-mensual" fileName="promotores-mensual" rows={visibleData} />
+      </div>
     </div>
     <div className="scrollbar-thin max-h-[360px] overflow-auto">
        <table className="w-full min-w-[1080px] text-left text-[11px]">
           <thead className="sticky top-0 z-20 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Promotor</th><th className="px-4 py-2.5">Mes</th><th className="px-4 py-2.5 text-right">Venta con canje</th><th className="px-4 py-2.5 text-right">Venta sin canje</th><th className="px-4 py-2.5 text-right">Venta total</th><th className="px-4 py-2.5 text-right">Unidades con canje</th><th className="px-4 py-2.5 text-right">Unidades sin canje</th><th className="px-4 py-2.5 text-right">Unidades totales</th><th className="px-4 py-2.5 text-right">Kilos</th></tr></thead>
-         <tbody className="divide-y divide-border/40">{data.map((item, index) => <tr key={`${item.promotor}-${item.mes}-${index}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.promotor}</td><td className="px-4 py-2.5 capitalize">{item.mes}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatMoney(item.ventaConCanje)}</td><td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ventaSinCanje)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatMoney(item.venta)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidadesConCanje)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidadesSinCanje)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.kilos, 1)}</td></tr>)}</tbody>
+          <tbody className="divide-y divide-border/40">{visibleData.map((item, index) => <tr key={`${item.promotor}-${item.mes}-${index}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.promotor}</td><td className="px-4 py-2.5 capitalize">{item.mes}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatMoney(item.ventaConCanje)}</td><td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ventaSinCanje)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatMoney(item.venta)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidadesConCanje)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidadesSinCanje)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.kilos, 1)}</td></tr>)}</tbody>
       </table>
     </div>
   </article>;
 }
 
 function PromoterWeeklyTable({ data, rows }: { data: PromotoriaData['weekly']; rows: SalesRow[] }) {
-  const weeks = data[0]?.weeks ?? [];
-  const breakdownFor = (item: PromotoriaData['weekly'][number]) => categoryBreakdown(item.weeks.map((week) => ({ ...week, name: week.key })), rows.filter((row) => (row.promotor || 'Sin dato') === item.promotor), (row) => [{ name: weekStart(row.fecha), value: row.canjesRealizados }], (week) => week.canjes);
-  const exportRows = data.flatMap((item) => {
+  const [selectedMonth, setSelectedMonth] = useState('all');
+  const months = [...new Set(rows.map((row) => row.fecha.slice(0, 7)).filter(Boolean))].sort().reverse();
+  const activeMonth = selectedMonth === 'all' || months.includes(selectedMonth) ? selectedMonth : 'all';
+  const monthLabel = (month: string) => new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`));
+  const monthRows = activeMonth === 'all' ? rows : rows.filter((row) => row.fecha.startsWith(activeMonth));
+  const monthWeekKeys = [...new Set(monthRows.map((row) => weekStart(row.fecha)).filter(Boolean))].sort();
+  const selectedMonthBounds = activeMonth === 'all' ? null : {
+    start: `${activeMonth}-01`,
+    end: `${activeMonth}-${String(new Date(Date.UTC(Number(activeMonth.slice(0, 4)), Number(activeMonth.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`,
+  };
+  const weekRangeLabel = (week: string) => {
+    if (!selectedMonthBounds) return data[0]?.weeks.find((item) => item.key === week)?.label ?? week;
+    const weekStartDate = new Date(`${week}T12:00:00Z`);
+    const weekEndDate = new Date(weekStartDate);
+    weekEndDate.setUTCDate(weekEndDate.getUTCDate() + 6);
+    const monthStartDate = new Date(`${selectedMonthBounds.start}T12:00:00Z`);
+    const monthEndDate = new Date(`${selectedMonthBounds.end}T12:00:00Z`);
+    const visibleStart = weekStartDate < monthStartDate ? monthStartDate : weekStartDate;
+    const visibleEnd = weekEndDate > monthEndDate ? monthEndDate : weekEndDate;
+    const format = (date: Date) => new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short', timeZone: 'UTC' }).format(date).replace('.', '');
+    return `${format(visibleStart)} – ${format(visibleEnd)}`;
+  };
+  const weeklyData: PromotoriaData['weekly'] = activeMonth === 'all'
+    ? data
+    : [...new Set(monthRows.map((row) => row.promotor || 'Sin dato'))].sort().map((promotor) => ({
+      promotor,
+      weeks: monthWeekKeys.map((key) => ({
+        key,
+        label: weekRangeLabel(key),
+        canjes: monthRows.filter((row) => (row.promotor || 'Sin dato') === promotor && weekStart(row.fecha) === key).reduce((sum, row) => sum + row.canjesRealizados, 0),
+      })),
+    }));
+  const weeks = weeklyData[0]?.weeks ?? [];
+  const breakdownFor = (item: PromotoriaData['weekly'][number]) => categoryBreakdown(item.weeks.map((week) => ({ ...week, name: week.key })), monthRows.filter((row) => (row.promotor || 'Sin dato') === item.promotor), (row) => [{ name: weekStart(row.fecha), value: row.canjesRealizados }], (week) => week.canjes);
+  const exportRows = weeklyData.flatMap((item) => {
     const breakdown = breakdownFor(item);
     return breakdown.categories.map((category) => Object.fromEntries([['Promotor', item.promotor], ['Categoría', category], ...breakdown.data.map((week) => [week.label, week[category] ?? 0])]));
   });
   return <article className="panel mt-6 overflow-hidden rounded-xl" data-export-id="promotoria-semanal">
     <div className="flex items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Detalle semanal por promotor</h3>
-       <p className="mt-1 text-[11px] text-muted-foreground">Canjes entregados y tendencia lineal de las tres últimas semanas</p></div>
-      <ElementExportActions targetId="promotoria-semanal" fileName="promotores-semanal" rows={exportRows} />
+       <p className="mt-1 text-[11px] text-muted-foreground">{activeMonth === 'all' ? 'Canjes entregados y tendencia lineal de las tres últimas semanas' : `Canjes entregados por semana · ${monthLabel(activeMonth)}`}</p></div>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <select aria-label="Filtrar detalle semanal por mes" value={activeMonth} onChange={(event) => setSelectedMonth(event.target.value)} className="h-8 max-w-[150px] rounded-md border border-border bg-background px-2 text-[10px] font-semibold capitalize text-foreground">
+          <option value="all">Todos los meses</option>
+          {months.map((month) => <option key={month} value={month}>{monthLabel(month)}</option>)}
+        </select>
+        <ElementExportActions targetId="promotoria-semanal" fileName="promotores-semanal" rows={exportRows} />
+      </div>
     </div>
      <div className="scrollbar-thin max-h-[360px] overflow-auto">
       <table className="w-full min-w-[820px] text-left text-[11px]">
-         <thead className="sticky top-0 z-20 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Promotor</th>{weeks.map((week) => <th key={week.key} className="px-4 py-2.5 text-right">{week.label}</th>)}<th className="px-4 py-2.5 text-center">Tendencia 3 semanas</th></tr></thead>
-        <tbody className="divide-y divide-border/40">{data.map((item) => {
+          <thead className="sticky top-0 z-20 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Promotor</th>{weeks.map((week) => <th key={week.key} className="px-4 py-2.5 text-right">{week.label}</th>)}<th className="px-4 py-2.5 text-center">{activeMonth === 'all' ? 'Tendencia 3 semanas' : 'Tendencia del mes'}</th></tr></thead>
+         <tbody className="divide-y divide-border/40">{weeklyData.map((item) => {
           const breakdown = breakdownFor(item);
           return <tr key={item.promotor} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.promotor}<div className="mt-1"><CategoryLegend categories={breakdown.categories} /></div></td>{item.weeks.map((week) => <td key={week.key} className="px-4 py-2.5 text-right font-data">{formatNumber(week.canjes)}</td>)}<td className="px-4 py-2"><PromoterMiniTrend data={breakdown.data} categories={breakdown.categories} /></td></tr>;
         })}</tbody>
