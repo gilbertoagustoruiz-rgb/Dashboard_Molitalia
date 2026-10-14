@@ -1311,7 +1311,7 @@ function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['
   const isMoney = metric === 'soles';
   const isUnits = metric === 'unidades';
   const metricLabel = isMoney ? 'Ventas en soles' : isUnits ? 'Ventas en unidades' : 'Canjes entregados';
-  const months = [...new Set(dates.map((date) => date.date.slice(0, 7)))].sort();
+  const months = [...new Set(data.flatMap((item) => Object.keys(item.canjesPorFecha).map((date) => date.slice(0, 7))))].sort();
   const activeMonth = selectedMonth === 'all' || months.includes(selectedMonth) ? selectedMonth : 'all';
   const monthLabel = (month: string) => new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`));
   const visibleDates = activeMonth === 'all' ? dates : dates.filter((date) => date.date.startsWith(activeMonth));

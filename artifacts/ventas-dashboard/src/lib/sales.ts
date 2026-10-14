@@ -1118,9 +1118,15 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     promotor,
     weeks: recentWeekKeys.map((week) => ({ key: week, label: periodLabel(week, 'weekly'), canjes: promoterWeeklyMap.get(`${promotor}|${week}`) ?? 0 })),
   }));
-  const firstSaleDate = [...new Set(rows.map((row) => row.fecha).filter(Boolean))].sort()[0] ?? '';
-  const dailyStart = firstSaleDate;
-  const dailyEnd = dailyStart ? addDays(dailyStart, 30) : '';
+  const saleDates = [...new Set(rows.map((row) => row.fecha).filter(Boolean))].sort();
+  const firstSaleDate = saleDates[0] ?? '';
+  const lastSaleDate = saleDates.at(-1) ?? '';
+  const dailyStart = firstSaleDate ? `${firstSaleDate.slice(0, 7)}-01` : '';
+  const lastSaleMonth = lastSaleDate.slice(0, 7);
+  const lastMonthDay = lastSaleDate
+    ? new Date(Date.UTC(Number(lastSaleDate.slice(0, 4)), Number(lastSaleDate.slice(5, 7)), 0)).getUTCDate()
+    : 0;
+  const dailyEnd = lastSaleDate ? `${lastSaleMonth}-${String(lastMonthDay).padStart(2, '0')}` : '';
   const dailyPromoterMap = new Map<string, PromoterDailyRow>();
   rows.forEach((row) => {
     if (!row.fecha || (dailyStart && row.fecha < dailyStart) || (dailyEnd && row.fecha > dailyEnd)) return;
@@ -1137,8 +1143,11 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     current.totalUnidades += row.unidadesTotales;
     dailyPromoterMap.set(key, current);
   });
-  const recentDates = dailyStart ? Array.from({ length: 31 }, (_, index) => addDays(dailyStart, index)) : [];
-  const dailyDates = recentDates.map((date) => ({
+  const dailyDateCount = dailyStart && dailyEnd
+    ? Math.round((Date.parse(`${dailyEnd}T12:00:00Z`) - Date.parse(`${dailyStart}T12:00:00Z`)) / 86_400_000) + 1
+    : 0;
+  const calendarDates = Array.from({ length: dailyDateCount }, (_, index) => addDays(dailyStart, index));
+  const dailyDates = calendarDates.map((date) => ({
     date,
     day: date.slice(8),
     weekday: new Intl.DateTimeFormat('es-PE', { weekday: 'short', timeZone: 'America/Lima' }).format(new Date(`${date}T12:00:00Z`)).replace('.', ''),

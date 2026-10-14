@@ -23,6 +23,20 @@ test('live timestamps resolve to the America/Lima calendar date', () => {
   assert.equal(dateOnly('2026-10-04'), '2026-10-04');
   assert.equal(dateOnly('2026-10-04T23:14:00'), '2026-10-04');
 });
+test('daily promoter data includes every day of every month with sales', () => {
+  const dashboard = deriveDashboard([
+    sale({ fecha: '2026-09-09', promotor: 'Promotora 1', provincia: 'Piura', canjesRealizados: 2, ingresoTotal: 50, unidadesTotales: 3 }),
+    sale({ fecha: '2026-10-09', promotor: 'Promotora 1', provincia: 'Piura', canjesRealizados: 4, ingresoTotal: 80, unidadesTotales: 5 }),
+  ]);
+  const dailyRow = dashboard.promotoria.daily.find((item) => item.promotor === 'Promotora 1');
+
+  assert.equal(dashboard.promotoria.dateRange.from, '2026-09-01');
+  assert.equal(dashboard.promotoria.dateRange.to, '2026-10-31');
+  assert.equal(dashboard.promotoria.dailyDates.length, 61);
+  assert.equal(dailyRow?.canjesPorFecha['2026-09-09'], 2);
+  assert.equal(dailyRow?.canjesPorFecha['2026-10-09'], 4);
+  assert.equal(dailyRow?.totalCanjes, 6);
+});
 
 const productBrandCatalog = [
   { sku: 'SKU-AVENA', product: 'AVENA CLÁSICA', brand: 'TODINNO' },
