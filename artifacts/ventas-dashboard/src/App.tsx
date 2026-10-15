@@ -1680,6 +1680,9 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
           <MarketClientTable rows={dashboard.rows} />
       </div>
     </div>
+    <div className="mt-4">
+      <CityMarketClientSalesTable rows={dashboard.rows} />
+    </div>
 
     <div className="mt-8 border-t border-border/70 pt-4">
       <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2">
@@ -1703,6 +1706,148 @@ function MarketCanjeTable({ data, onSelect }: { data: MarketDetailSummary[]; onS
       <table className="w-full min-w-[760px] text-left text-[11px]">
         <thead className="sticky top-0 z-20 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5 text-right">Canjes</th><th className="px-4 py-2.5 text-right">% Canjes</th><th className="px-4 py-2.5 text-right">Unidades</th><th className="px-4 py-2.5 text-right">Soles</th></tr></thead>
         <tbody className="divide-y divide-border/40">{rows.map((item) => <tr key={item.name} onClick={() => onSelect(item.name)} className="cursor-pointer transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.canjes)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(total ? item.canjes / total * 100 : 0, 1)}%</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ingreso)}</td></tr>)}</tbody>
+      </table>
+    </div>
+  </article>;
+}
+
+function CityMarketClientSalesTable({ rows }: { rows: SalesRow[] }) {
+  const [selectedMonth, setSelectedMonth] = useState('');
+  const [selectedCity, setSelectedCity] = useState('');
+  const [selectedMarket, setSelectedMarket] = useState('');
+  const [selectedClient, setSelectedClient] = useState('');
+  const [collapsedCities, setCollapsedCities] = useState<Set<string>>(() => new Set());
+  const [collapsedMarkets, setCollapsedMarkets] = useState<Set<string>>(() => new Set());
+  const canjeUnitsAvailable = rows.some((row) => typeof row.unidadesCanjeEntregadas === 'number');
+  const monthKeys = [...new Set(rows.map((row) => row.fecha.slice(0, 7)).filter((month) => /^\d{4}-\d{2}$/.test(month)))].sort((left, right) => right.localeCompare(left));
+  const monthLabel = (month: string) => new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'America/Lima' }).format(new Date(`${month}-01T12:00:00Z`));
+  const cityOf = (row: SalesRow) => cityDisplayName(row) || 'Sin dato';
+  const marketOf = (row: SalesRow) => row.mercado || 'Sin dato';
+  const clientOf = (row: SalesRow) => row.cliente || 'Sin dato';
+  const uniqueSorted = (values: string[]) => [...new Set(values)].sort((left, right) => left.localeCompare(right, 'es'));
+  const monthRows = selectedMonth ? rows.filter((row) => row.fecha.startsWith(selectedMonth)) : rows;
+  const cityOptions = uniqueSorted(monthRows.map(cityOf));
+  const cityRows = selectedCity ? monthRows.filter((row) => cityOf(row) === selectedCity) : monthRows;
+  const marketOptions = uniqueSorted(cityRows.map(marketOf));
+  const marketRows = selectedMarket ? cityRows.filter((row) => marketOf(row) === selectedMarket) : cityRows;
+  const clientOptions = uniqueSorted(marketRows.map(clientOf));
+  const visibleRows = selectedClient ? marketRows.filter((row) => clientOf(row) === selectedClient) : marketRows;
+  const summarize = (items: SalesRow[]) => items.reduce((total, row) => ({
+    canjes: total.canjes + row.numeroCanjes,
+    unidadesCanje: total.unidadesCanje + (row.unidadesCanjeEntregadas ?? 0),
+    unidadesVendidas: total.unidadesVendidas + row.unidadesTotales,
+    soles: total.soles + row.ingresoTotal,
+  }), { canjes: 0, unidadesCanje: 0, unidadesVendidas: 0, soles: 0 });
+  const grouped = new Map<string, Map<string, Map<string, SalesRow[]>>>();
+  visibleRows.forEach((row) => {
+    const city = cityOf(row);
+    const market = marketOf(row);
+    const client = clientOf(row);
+    const markets = grouped.get(city) ?? new Map<string, Map<string, SalesRow[]>>();
+    const clients = markets.get(market) ?? new Map<string, SalesRow[]>();
+    clients.set(client, [...(clients.get(client) ?? []), row]);
+    markets.set(market, clients);
+    grouped.set(city, markets);
+  });
+  const cityGroups = [...grouped.entries()].sort(([left], [right]) => left.localeCompare(right, 'es')).map(([city, markets]) => {
+    const marketGroups = [...markets.entries()].sort(([left], [right]) => left.localeCompare(right, 'es')).map(([market, clients]) => {
+      const clientGroups = [...clients.entries()].map(([client, items]) => ({ client, items, totals: summarize(items) }))
+        .sort((left, right) => right.totals.canjes - left.totals.canjes || left.client.localeCompare(right.client, 'es'));
+      return { market, clientGroups, totals: summarize(clientGroups.flatMap((item) => item.items)) };
+    });
+    return { city, marketGroups, totals: summarize(marketGroups.flatMap((market) => market.clientGroups.flatMap((client) => client.items))) };
+  });
+  const totals = summarize(visibleRows);
+  const exportRows: ExportRow[] = [];
+  cityGroups.forEach(({ city, marketGroups, totals: cityTotals }) => {
+    exportRows.push({ Nivel: 'Ciudad', Ciudad: city, Mercado: '', Cliente: '', Canjes: cityTotals.canjes, 'Unidades entregadas en canje': canjeUnitsAvailable ? cityTotals.unidadesCanje : '', 'Unidades de panetón vendidas': cityTotals.unidadesVendidas, 'Venta (S/)': cityTotals.soles });
+    marketGroups.forEach(({ market, clientGroups, totals: marketTotals }) => {
+      exportRows.push({ Nivel: 'Mercado', Ciudad: city, Mercado: market, Cliente: '', Canjes: marketTotals.canjes, 'Unidades entregadas en canje': canjeUnitsAvailable ? marketTotals.unidadesCanje : '', 'Unidades de panetón vendidas': marketTotals.unidadesVendidas, 'Venta (S/)': marketTotals.soles });
+      clientGroups.forEach(({ client, totals: clientTotals }) => exportRows.push({
+        Nivel: 'Cliente', Ciudad: city, Mercado: market, Cliente: client, Canjes: clientTotals.canjes,
+        'Unidades entregadas en canje': canjeUnitsAvailable ? clientTotals.unidadesCanje : '',
+        'Unidades de panetón vendidas': clientTotals.unidadesVendidas, 'Venta (S/)': clientTotals.soles,
+      }));
+    });
+  });
+  exportRows.push({ Nivel: 'Total general', Ciudad: '', Mercado: '', Cliente: '', Canjes: totals.canjes, 'Unidades entregadas en canje': canjeUnitsAvailable ? totals.unidadesCanje : '', 'Unidades de panetón vendidas': totals.unidadesVendidas, 'Venta (S/)': totals.soles });
+  const toggleCity = (city: string) => setCollapsedCities((current) => {
+    const next = new Set(current);
+    next.has(city) ? next.delete(city) : next.add(city);
+    return next;
+  });
+  const toggleMarket = (city: string, market: string) => setCollapsedMarkets((current) => {
+    const next = new Set(current);
+    const key = `${city}\u0000${market}`;
+    next.has(key) ? next.delete(key) : next.add(key);
+    return next;
+  });
+  const clearLocalFilters = () => {
+    setSelectedMonth('');
+    setSelectedCity('');
+    setSelectedMarket('');
+    setSelectedClient('');
+  };
+  return <article className="panel overflow-hidden rounded-xl" data-export-id="mercado-ventas-por-cliente">
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
+      <div><h3 className="font-display font-bold">Ventas y canjes por ciudad, mercado y cliente</h3><p className="mt-1 text-[11px] text-muted-foreground">Desglose con subtotales por ciudad y mercado</p></div>
+      <ElementExportActions targetId="mercado-ventas-por-cliente" fileName="ventas-canjes-por-cliente" rows={exportRows} />
+    </div>
+    <div className="no-print grid grid-cols-1 gap-2 border-b border-border/70 bg-secondary/20 p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <label className="group min-w-[145px]">
+        <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Mes</span>
+        <select value={selectedMonth} onChange={(event) => { setSelectedMonth(event.target.value); setSelectedCity(''); setSelectedMarket(''); setSelectedClient(''); }} className="h-10 w-full rounded-lg border border-border/60 bg-card px-3 text-xs font-medium text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
+          <option value="">Todos los meses</option>{monthKeys.map((month) => <option key={month} value={month}>{monthLabel(month)}</option>)}
+        </select>
+      </label>
+      <SelectFilter label="Ciudad" value={selectedCity} options={cityOptions} onChange={(value) => { setSelectedCity(value); setSelectedMarket(''); setSelectedClient(''); }} />
+      <SelectFilter label="Mercado" value={selectedMarket} options={marketOptions} onChange={(value) => { setSelectedMarket(value); setSelectedClient(''); }} />
+      <SelectFilter label="Cliente" value={selectedClient} options={clientOptions} onChange={setSelectedClient} />
+      {(selectedMonth || selectedCity || selectedMarket || selectedClient) && <button type="button" onClick={clearLocalFilters} className="justify-self-start rounded-lg px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/10 sm:col-span-2 lg:col-span-4">Limpiar filtros de este cuadro</button>}
+    </div>
+    {!canjeUnitsAvailable && <p className="border-b border-border/70 px-4 py-2 text-[10px] text-muted-foreground">Las unidades entregadas en canje no están incluidas en la base cargada.</p>}
+    <div className="scrollbar-thin max-h-[520px] overflow-auto" role="region" aria-label="Ventas y canjes por ciudad, mercado y cliente" tabIndex={0}>
+      <table className="w-full min-w-[960px] text-left text-[11px]">
+        <thead className="sticky top-0 z-20 bg-secondary text-[9px] uppercase tracking-[0.08em] text-muted-foreground"><tr><th className="px-3 py-2.5">Ciudad</th><th className="px-3 py-2.5">Mercado</th><th className="px-3 py-2.5">Cliente</th><th className="px-3 py-2.5 text-right">Canjes</th><th className="px-3 py-2.5 text-right">Unid. entregadas en canje</th><th className="px-3 py-2.5 text-right">Unid. panetón vendidas</th><th className="px-3 py-2.5 text-right">Venta (S/)</th></tr></thead>
+        <tbody className="divide-y divide-border/40">
+          {cityGroups.map(({ city, marketGroups, totals: cityTotals }) => {
+            const cityCollapsed = collapsedCities.has(city);
+            return <Fragment key={city}>
+              <tr className="bg-secondary/70 font-bold">
+                <td className="px-3 py-2"><button type="button" aria-expanded={!cityCollapsed} onClick={() => toggleCity(city)} className="inline-flex items-center gap-1.5 text-left text-primary"><ChevronDown className={`h-3.5 w-3.5 transition-transform ${cityCollapsed ? '-rotate-90' : ''}`} />{city}</button></td>
+                <td colSpan={2} className="px-3 py-2 text-muted-foreground">Subtotal ciudad</td>
+                <td className="px-3 py-2 text-right font-data">{formatNumber(cityTotals.canjes)}</td>
+                <td className="px-3 py-2 text-right font-data">{canjeUnitsAvailable ? formatNumber(cityTotals.unidadesCanje) : '—'}</td>
+                <td className="px-3 py-2 text-right font-data">{formatNumber(cityTotals.unidadesVendidas)}</td>
+                <td className="px-3 py-2 text-right font-data">{formatMoney(cityTotals.soles)}</td>
+              </tr>
+              {!cityCollapsed && marketGroups.map(({ market, clientGroups, totals: marketTotals }) => {
+                const marketKey = `${city}\u0000${market}`;
+                const marketCollapsed = collapsedMarkets.has(marketKey);
+                return <Fragment key={marketKey}>
+                  <tr className="bg-card font-semibold">
+                    <td className="px-3 py-2" />
+                    <td className="px-3 py-2"><button type="button" aria-expanded={!marketCollapsed} onClick={() => toggleMarket(city, market)} className="inline-flex items-center gap-1.5 text-left text-foreground"><ChevronDown className={`h-3 w-3 text-primary transition-transform ${marketCollapsed ? '-rotate-90' : ''}`} />{market}</button></td>
+                    <td className="px-3 py-2 text-muted-foreground">Subtotal mercado</td>
+                    <td className="px-3 py-2 text-right font-data">{formatNumber(marketTotals.canjes)}</td>
+                    <td className="px-3 py-2 text-right font-data">{canjeUnitsAvailable ? formatNumber(marketTotals.unidadesCanje) : '—'}</td>
+                    <td className="px-3 py-2 text-right font-data">{formatNumber(marketTotals.unidadesVendidas)}</td>
+                    <td className="px-3 py-2 text-right font-data">{formatMoney(marketTotals.soles)}</td>
+                  </tr>
+                  {!marketCollapsed && clientGroups.map(({ client, totals: clientTotals }) => <tr key={`${marketKey}-${client}`}>
+                    <td className="px-3 py-2" /><td className="px-3 py-2" /><td className="px-3 py-2 pl-6 font-medium">{client}</td>
+                    <td className="px-3 py-2 text-right font-data">{formatNumber(clientTotals.canjes)}</td>
+                    <td className="px-3 py-2 text-right font-data">{canjeUnitsAvailable ? formatNumber(clientTotals.unidadesCanje) : '—'}</td>
+                    <td className="px-3 py-2 text-right font-data">{formatNumber(clientTotals.unidadesVendidas)}</td>
+                    <td className="px-3 py-2 text-right font-data">{formatMoney(clientTotals.soles)}</td>
+                  </tr>)}
+                </Fragment>;
+              })}
+            </Fragment>;
+          })}
+          {!visibleRows.length && <tr><td colSpan={7} className="px-4 py-8 text-center text-sm text-muted-foreground">No hay registros con estos filtros.</td></tr>}
+        </tbody>
+        <tfoot className="sticky bottom-0 z-10 bg-card"><tr className="border-t-2 border-primary/30 font-bold"><td colSpan={3} className="px-3 py-2.5">Total general</td><td className="px-3 py-2.5 text-right font-data">{formatNumber(totals.canjes)}</td><td className="px-3 py-2.5 text-right font-data">{canjeUnitsAvailable ? formatNumber(totals.unidadesCanje) : '—'}</td><td className="px-3 py-2.5 text-right font-data">{formatNumber(totals.unidadesVendidas)}</td><td className="px-3 py-2.5 text-right font-data">{formatMoney(totals.soles)}</td></tr></tfoot>
       </table>
     </div>
   </article>;
