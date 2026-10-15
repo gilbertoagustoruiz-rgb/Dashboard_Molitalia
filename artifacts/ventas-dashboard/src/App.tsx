@@ -382,6 +382,25 @@ function SelectFilter({ label, value, options, onChange }: { label: string; valu
   );
 }
 
+function MultiSelectFilter({ label, selected, options, onChange }: { label: string; selected: string[]; options: { value: string; label: string }[]; onChange: (value: string[]) => void }) {
+  const selectedLabel = selected.length === 0
+    ? 'Todos'
+    : selected.length === 1
+      ? options.find((option) => option.value === selected[0])?.label ?? selected[0]
+      : `${selected.length} seleccionados`;
+  return <details className="group relative min-w-[145px] flex-1">
+    <summary aria-label={`${label}: ${selectedLabel}`} className="flex h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-3 text-xs font-medium text-foreground shadow-sm outline-none marker:hidden hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/20 [&::-webkit-details-marker]:hidden">
+      <span className="truncate">{selectedLabel}</span><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+    </summary>
+    <div className="absolute left-0 top-full z-40 mt-1 max-h-56 w-full min-w-[190px] overflow-y-auto rounded-lg border border-border bg-card p-1.5 shadow-xl">
+      {options.length ? options.map((option) => <label key={option.value} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs text-foreground hover:bg-secondary">
+        <input type="checkbox" checked={selected.includes(option.value)} onChange={(event) => onChange(event.target.checked ? [...selected, option.value] : selected.filter((value) => value !== option.value))} className="h-3.5 w-3.5 accent-primary" />
+        <span className="min-w-0 truncate">{option.label}</span>
+      </label>) : <p className="px-2 py-2 text-xs text-muted-foreground">Sin opciones disponibles</p>}
+    </div>
+  </details>;
+}
+
 function EmptyFiltered({ onClear }: { onClear: () => void }) {
   return (
     <div className="flex min-h-[200px] flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/60 p-8 text-center">
@@ -1712,10 +1731,10 @@ function MarketCanjeTable({ data, onSelect }: { data: MarketDetailSummary[]; onS
 }
 
 function CityMarketClientSalesTable({ rows }: { rows: SalesRow[] }) {
-  const [selectedMonth, setSelectedMonth] = useState('');
-  const [selectedCity, setSelectedCity] = useState('');
-  const [selectedMarket, setSelectedMarket] = useState('');
-  const [selectedClient, setSelectedClient] = useState('');
+  const [selectedMonths, setSelectedMonths] = useState<string[]>([]);
+  const [selectedCities, setSelectedCities] = useState<string[]>([]);
+  const [selectedMarkets, setSelectedMarkets] = useState<string[]>([]);
+  const [selectedClients, setSelectedClients] = useState<string[]>([]);
   const [collapsedCities, setCollapsedCities] = useState<Set<string>>(() => new Set());
   const [collapsedMarkets, setCollapsedMarkets] = useState<Set<string>>(() => new Set());
   const canjeUnitsAvailable = rows.some((row) => typeof row.unidadesCanjeEntregadas === 'number');
@@ -1725,13 +1744,13 @@ function CityMarketClientSalesTable({ rows }: { rows: SalesRow[] }) {
   const marketOf = (row: SalesRow) => row.mercado || 'Sin dato';
   const clientOf = (row: SalesRow) => row.cliente || 'Sin dato';
   const uniqueSorted = (values: string[]) => [...new Set(values)].sort((left, right) => left.localeCompare(right, 'es'));
-  const monthRows = selectedMonth ? rows.filter((row) => row.fecha.startsWith(selectedMonth)) : rows;
+  const monthRows = selectedMonths.length ? rows.filter((row) => selectedMonths.includes(row.fecha.slice(0, 7))) : rows;
   const cityOptions = uniqueSorted(monthRows.map(cityOf));
-  const cityRows = selectedCity ? monthRows.filter((row) => cityOf(row) === selectedCity) : monthRows;
+  const cityRows = selectedCities.length ? monthRows.filter((row) => selectedCities.includes(cityOf(row))) : monthRows;
   const marketOptions = uniqueSorted(cityRows.map(marketOf));
-  const marketRows = selectedMarket ? cityRows.filter((row) => marketOf(row) === selectedMarket) : cityRows;
+  const marketRows = selectedMarkets.length ? cityRows.filter((row) => selectedMarkets.includes(marketOf(row))) : cityRows;
   const clientOptions = uniqueSorted(marketRows.map(clientOf));
-  const visibleRows = selectedClient ? marketRows.filter((row) => clientOf(row) === selectedClient) : marketRows;
+  const visibleRows = selectedClients.length ? marketRows.filter((row) => selectedClients.includes(clientOf(row))) : marketRows;
   const summarize = (items: SalesRow[]) => items.reduce((total, row) => ({
     canjes: total.canjes + row.numeroCanjes,
     unidadesCanje: total.unidadesCanje + (row.unidadesCanjeEntregadas ?? 0),
@@ -1783,10 +1802,10 @@ function CityMarketClientSalesTable({ rows }: { rows: SalesRow[] }) {
     return next;
   });
   const clearLocalFilters = () => {
-    setSelectedMonth('');
-    setSelectedCity('');
-    setSelectedMarket('');
-    setSelectedClient('');
+    setSelectedMonths([]);
+    setSelectedCities([]);
+    setSelectedMarkets([]);
+    setSelectedClients([]);
   };
   return <article className="panel overflow-hidden rounded-xl" data-export-id="mercado-ventas-por-cliente">
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
@@ -1794,16 +1813,11 @@ function CityMarketClientSalesTable({ rows }: { rows: SalesRow[] }) {
       <ElementExportActions targetId="mercado-ventas-por-cliente" fileName="ventas-canjes-por-tienda" rows={exportRows} />
     </div>
     <div className="no-print grid grid-cols-1 gap-2 border-b border-border/70 bg-secondary/20 p-3 sm:grid-cols-2 lg:grid-cols-4">
-      <label className="group min-w-[145px]">
-        <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Mes</span>
-        <select value={selectedMonth} onChange={(event) => { setSelectedMonth(event.target.value); setSelectedCity(''); setSelectedMarket(''); setSelectedClient(''); }} className="h-10 w-full rounded-lg border border-border/60 bg-card px-3 text-xs font-medium text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10">
-          <option value="">Todos los meses</option>{monthKeys.map((month) => <option key={month} value={month}>{monthLabel(month)}</option>)}
-        </select>
-      </label>
-      <SelectFilter label="Ciudad" value={selectedCity} options={cityOptions} onChange={(value) => { setSelectedCity(value); setSelectedMarket(''); setSelectedClient(''); }} />
-      <SelectFilter label="Mercado" value={selectedMarket} options={marketOptions} onChange={(value) => { setSelectedMarket(value); setSelectedClient(''); }} />
-      <SelectFilter label="Tienda (PDV)" value={selectedClient} options={clientOptions} onChange={setSelectedClient} />
-      {(selectedMonth || selectedCity || selectedMarket || selectedClient) && <button type="button" onClick={clearLocalFilters} className="justify-self-start rounded-lg px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/10 sm:col-span-2 lg:col-span-4">Limpiar filtros de este cuadro</button>}
+      <MultiSelectFilter label="Mes" selected={selectedMonths} options={monthKeys.map((month) => ({ value: month, label: monthLabel(month) }))} onChange={(value) => { setSelectedMonths(value); setSelectedCities([]); setSelectedMarkets([]); setSelectedClients([]); }} />
+      <MultiSelectFilter label="Ciudad" selected={selectedCities} options={cityOptions.map((value) => ({ value, label: value }))} onChange={(value) => { setSelectedCities(value); setSelectedMarkets([]); setSelectedClients([]); }} />
+      <MultiSelectFilter label="Mercado" selected={selectedMarkets} options={marketOptions.map((value) => ({ value, label: value }))} onChange={(value) => { setSelectedMarkets(value); setSelectedClients([]); }} />
+      <MultiSelectFilter label="Tienda (PDV)" selected={selectedClients} options={clientOptions.map((value) => ({ value, label: value }))} onChange={setSelectedClients} />
+      {(selectedMonths.length > 0 || selectedCities.length > 0 || selectedMarkets.length > 0 || selectedClients.length > 0) && <button type="button" onClick={clearLocalFilters} className="justify-self-start rounded-lg px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/10 sm:col-span-2 lg:col-span-4">Limpiar filtros de este cuadro</button>}
     </div>
     {!canjeUnitsAvailable && <p className="border-b border-border/70 px-4 py-2 text-[10px] text-muted-foreground">Las unidades entregadas en canje no están incluidas en la base cargada.</p>}
     <div className="scrollbar-thin max-h-[520px] overflow-auto" role="region" aria-label="Ventas y canjes por ciudad, mercado y tienda" tabIndex={0}>
