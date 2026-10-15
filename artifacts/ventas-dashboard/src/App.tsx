@@ -1701,15 +1701,14 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
           <MarketClientTable rows={dashboard.rows} />
       </div>
     </div>
-    <div className="mt-4">
-      <CityMarketClientSalesTable rows={dashboard.rows} />
-    </div>
-
     <div className="mt-8 border-t border-border/70 pt-4">
       <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2">
         <MarketCanjeTable data={data} onSelect={onSelect} />
         <MechanicsDetailTable rows={dashboard.rows} />
       </div>
+    </div>
+    <div className="mt-4">
+      <CityMarketClientSalesTable rows={dashboard.rows} />
     </div>
   </section>;
 }
