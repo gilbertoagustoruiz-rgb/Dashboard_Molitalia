@@ -1221,6 +1221,74 @@ export function filterRows(rows: SalesRow[], filters: FilterState) {
   });
 }
 
+const cascadingFilterOrder = [
+  'region',
+  'departamento',
+  'provincia',
+  'almacen',
+  'mercado',
+  'promotor',
+  'tipo',
+  'mecanica',
+  'marca',
+  'producto',
+] as const;
+
+type CascadingOptionKey = Exclude<(typeof cascadingFilterOrder)[number], 'mecanica'>;
+export type CascadingFilterOptions = Record<CascadingOptionKey, string[]>;
+
+export function setCascadingFilter(filters: FilterState, key: keyof FilterState, value: string): FilterState {
+  const next = { ...filters, [key]: value };
+  const index = (cascadingFilterOrder as readonly (keyof FilterState)[]).indexOf(key);
+  if (index >= 0) {
+    for (const child of cascadingFilterOrder.slice(index + 1)) next[child] = '';
+  }
+  return next;
+}
+
+export function deriveCascadingFilterOptions(rows: SalesRow[], filters: FilterState): CascadingFilterOptions {
+  const optionKeys: CascadingOptionKey[] = [
+    'region',
+    'departamento',
+    'provincia',
+    'almacen',
+    'mercado',
+    'promotor',
+    'tipo',
+    'marca',
+    'producto',
+  ];
+
+  return Object.fromEntries(optionKeys.map((key) => {
+    const currentIndex = cascadingFilterOrder.indexOf(key);
+    const scope: FilterState = { ...emptyFilters };
+    for (const parent of cascadingFilterOrder.slice(0, currentIndex)) {
+      scope[parent] = filters[parent];
+    }
+    const scopedRows = filterRows(rows, scope);
+    const values = key === 'region'
+      ? scopedRows.map(regionDisplayName)
+      : key === 'departamento'
+        ? scopedRows.map((row) => row.departamento)
+        : key === 'provincia'
+          ? scopedRows.map(cityDisplayName)
+          : key === 'almacen'
+            ? scopedRows.map(warehouseDisplayName)
+            : key === 'mercado'
+              ? scopedRows.map((row) => row.mercado)
+              : key === 'promotor'
+                ? scopedRows.map((row) => row.promotor)
+                : key === 'tipo'
+                  ? scopedRows.map((row) => row.tipo)
+                  : key === 'marca'
+                    ? scopedRows.flatMap((row) => Object.entries(row.brandUnits ?? {})
+                      .filter(([, units]) => units > 0)
+                      .map(([brand]) => brand))
+                    : scopedRows.map((row) => row.producto);
+    return [key, [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))];
+  })) as CascadingFilterOptions;
+}
+
 export function formatMoney(value: number) {
   return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 }

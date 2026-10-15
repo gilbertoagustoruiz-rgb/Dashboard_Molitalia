@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, Tags, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { applyProductBrandCatalog, contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveBrandManagement, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, cityDisplayName, regionDisplayName, warehouseDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type ProductBrandCatalogEntry, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { applyProductBrandCatalog, contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, setCascadingFilter, cityDisplayName, regionDisplayName, warehouseDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type ProductBrandCatalogEntry, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -570,27 +570,15 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   const brandManagement = useMemo(() => deriveBrandManagement(filteredRows, filters.marca), [filteredRows, filters.marca]);
   const totalUnits = useMemo(() => rows.reduce((total, row) => total + row.unidadesTotales, 0), [rows]);
   const optionRows = useMemo(() => warehouseModel ? rows : stockRows.length ? [...rows, ...stockRows] : rows, [rows, stockRows, warehouseModel]);
-  const options = useMemo(() => ({
-    almacen: [...new Set([...rows, ...stockRows].map(warehouseDisplayName))].sort((a, b) => a.localeCompare(b, 'es')),
-    region: [...new Set(optionRows.map(regionDisplayName).filter(Boolean))].sort(),
-    departamento: [...new Set(optionRows.map((row) => row.departamento).filter(Boolean))].sort(),
-    provincia: [...new Set(optionRows.map(cityDisplayName).filter(Boolean))].sort(),
-    mercado: [...new Set(optionRows.map((row) => row.mercado).filter(Boolean))].sort(),
-    promotor: [...new Set(optionRows.map((row) => row.promotor).filter(Boolean))].sort(),
-    tipo: [...new Set(optionRows.map((row) => row.tipo).filter(Boolean))].sort(),
-    marca: [...new Set(optionRows.flatMap((row) => Object.entries(row.brandUnits ?? {})
-      .filter(([, units]) => units > 0)
-      .map(([brand]) => brand)))].sort(),
-    producto: [...new Set(optionRows.map((row) => row.producto).filter(Boolean))].sort(),
-  }), [optionRows, rows, stockRows]);
+  const options = useMemo(() => deriveCascadingFilterOptions(optionRows, filters), [optionRows, filters]);
   const dateBounds = useMemo(() => {
     const dates = rows.map((row) => row.fecha).filter(Boolean).sort();
     return { min: dates[0] ?? '', max: dates[dates.length - 1] ?? '' };
   }, [rows]);
   const hasFilters = Object.values(filters).some(Boolean);
 
-  const updateFilter = (key: keyof FilterState, value: string) => setFilters((current) => ({ ...current, [key]: value }));
-  const applyChartFilter = (key: keyof FilterState, value: string) => setFilters((current) => ({ ...current, [key]: current[key] === value ? '' : value }));
+  const updateFilter = (key: keyof FilterState, value: string) => setFilters((current) => setCascadingFilter(current, key, value));
+  const applyChartFilter = (key: keyof FilterState, value: string) => setFilters((current) => setCascadingFilter(current, key, current[key] === value ? '' : value));
   const applyDateRangeFilter = (from: string, to: string) => setFilters((current) => current.from === from && current.to === to ? { ...current, from: '', to: '' } : { ...current, from, to });
   const clearFilters = () => setFilters(emptyFilters);
   const navigateToView = (view: DashboardView, target?: string) => {

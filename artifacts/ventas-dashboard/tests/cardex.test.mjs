@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
 import { canjeProductUsage, dateOnly } from '../live-data.mjs';
-import { applyProductBrandCatalog, deriveBrandManagement, deriveDashboard, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
+import { applyProductBrandCatalog, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
 import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
 
 const sale = (overrides = {}) => ({
@@ -417,4 +417,36 @@ test('market and promoter scope warehouses without allocating their balances to 
   const sales = [sale({ almacenId: 'W1', promotor: 'A' }), sale({ almacenId: 'W2', promotor: 'B' })];
   assert.equal(filterWarehouseStockRows(stocks, sales, { ...emptyFilters, mercado: 'LA HERMELINDA' })[0].saldoAlmacen, 109);
   assert.equal(filterWarehouseStockRows(stocks, sales, { ...emptyFilters, promotor: 'A', from: '2099-01-01' })[0].saldoAlmacen, 109);
+});
+test('filter options cascade from region through location and commercial dimensions', () => {
+  const rows = [
+    sale({ region: 'CENTRO', departamento: 'JUNÍN', provincia: 'HUANCAYO', almacen: 'HUANCAYO', mercado: 'HUANCAYO', promotor: 'Promotora Centro', tipo: 'CANJE', producto: 'Avena', brandUnits: { TODINNO: 5 } }),
+    sale({ region: 'LIMA', departamento: 'LIMA', provincia: 'LIMA', almacen: 'LIMA', mercado: 'PRODUCTORES', promotor: 'Promotora Lima', tipo: 'VENTA', producto: 'Spaghetti', brandUnits: { PASQUALINO: 2 } }),
+  ];
+  const options = deriveCascadingFilterOptions(rows, { ...emptyFilters, region: 'CENTRO' });
+
+  assert.deepEqual(options.region, ['CENTRO', 'LIMA']);
+  assert.deepEqual(options.departamento, ['JUNÍN']);
+  assert.deepEqual(options.provincia, ['HUANCAYO']);
+  assert.deepEqual(options.almacen, ['HUANCAYO']);
+  assert.deepEqual(options.mercado, ['HUANCAYO']);
+  assert.deepEqual(options.promotor, ['Promotora Centro']);
+  assert.deepEqual(options.tipo, ['CANJE']);
+  assert.deepEqual(options.marca, ['TODINNO']);
+  assert.deepEqual(options.producto, ['Avena']);
+});
+test('changing a parent filter clears downstream selections but preserves date range', () => {
+  const filters = { ...emptyFilters, from: '2026-10-01', region: 'CENTRO', departamento: 'JUNÍN', provincia: 'HUANCAYO', almacen: 'HUANCAYO', mercado: 'HUANCAYO', promotor: 'Promotora Centro', tipo: 'CANJE', marca: 'TODINNO', producto: 'Avena' };
+  const next = setCascadingFilter(filters, 'region', 'LIMA');
+
+  assert.equal(next.from, '2026-10-01');
+  assert.equal(next.region, 'LIMA');
+  assert.equal(next.departamento, '');
+  assert.equal(next.provincia, '');
+  assert.equal(next.almacen, '');
+  assert.equal(next.mercado, '');
+  assert.equal(next.promotor, '');
+  assert.equal(next.tipo, '');
+  assert.equal(next.marca, '');
+  assert.equal(next.producto, '');
 });
