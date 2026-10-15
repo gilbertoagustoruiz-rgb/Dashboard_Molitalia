@@ -1760,17 +1760,17 @@ function CityMarketClientSalesTable({ rows }: { rows: SalesRow[] }) {
   const totals = summarize(visibleRows);
   const exportRows: ExportRow[] = [];
   cityGroups.forEach(({ city, marketGroups, totals: cityTotals }) => {
-    exportRows.push({ Nivel: 'Ciudad', Ciudad: city, Mercado: '', Cliente: '', Canjes: cityTotals.canjes, 'Unidades entregadas en canje': canjeUnitsAvailable ? cityTotals.unidadesCanje : '', 'Unidades de panetón vendidas': cityTotals.unidadesVendidas, 'Venta (S/)': cityTotals.soles });
+    exportRows.push({ Nivel: 'Ciudad', Ciudad: city, Mercado: '', 'Tienda (PDV)': '', Canjes: cityTotals.canjes, 'Unidades entregadas en canje': canjeUnitsAvailable ? cityTotals.unidadesCanje : '', 'Unidades de panetón vendidas': cityTotals.unidadesVendidas, 'Venta (S/)': cityTotals.soles });
     marketGroups.forEach(({ market, clientGroups, totals: marketTotals }) => {
-      exportRows.push({ Nivel: 'Mercado', Ciudad: city, Mercado: market, Cliente: '', Canjes: marketTotals.canjes, 'Unidades entregadas en canje': canjeUnitsAvailable ? marketTotals.unidadesCanje : '', 'Unidades de panetón vendidas': marketTotals.unidadesVendidas, 'Venta (S/)': marketTotals.soles });
+      exportRows.push({ Nivel: 'Mercado', Ciudad: city, Mercado: market, 'Tienda (PDV)': '', Canjes: marketTotals.canjes, 'Unidades entregadas en canje': canjeUnitsAvailable ? marketTotals.unidadesCanje : '', 'Unidades de panetón vendidas': marketTotals.unidadesVendidas, 'Venta (S/)': marketTotals.soles });
       clientGroups.forEach(({ client, totals: clientTotals }) => exportRows.push({
-        Nivel: 'Cliente', Ciudad: city, Mercado: market, Cliente: client, Canjes: clientTotals.canjes,
+        Nivel: 'Tienda (PDV)', Ciudad: city, Mercado: market, 'Tienda (PDV)': client, Canjes: clientTotals.canjes,
         'Unidades entregadas en canje': canjeUnitsAvailable ? clientTotals.unidadesCanje : '',
         'Unidades de panetón vendidas': clientTotals.unidadesVendidas, 'Venta (S/)': clientTotals.soles,
       }));
     });
   });
-  exportRows.push({ Nivel: 'Total general', Ciudad: '', Mercado: '', Cliente: '', Canjes: totals.canjes, 'Unidades entregadas en canje': canjeUnitsAvailable ? totals.unidadesCanje : '', 'Unidades de panetón vendidas': totals.unidadesVendidas, 'Venta (S/)': totals.soles });
+  exportRows.push({ Nivel: 'Total general', Ciudad: '', Mercado: '', 'Tienda (PDV)': '', Canjes: totals.canjes, 'Unidades entregadas en canje': canjeUnitsAvailable ? totals.unidadesCanje : '', 'Unidades de panetón vendidas': totals.unidadesVendidas, 'Venta (S/)': totals.soles });
   const toggleCity = (city: string) => setCollapsedCities((current) => {
     const next = new Set(current);
     next.has(city) ? next.delete(city) : next.add(city);
@@ -1790,8 +1790,8 @@ function CityMarketClientSalesTable({ rows }: { rows: SalesRow[] }) {
   };
   return <article className="panel overflow-hidden rounded-xl" data-export-id="mercado-ventas-por-cliente">
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
-      <div><h3 className="font-display font-bold">Ventas y canjes por ciudad, mercado y cliente</h3><p className="mt-1 text-[11px] text-muted-foreground">Desglose con subtotales por ciudad y mercado</p></div>
-      <ElementExportActions targetId="mercado-ventas-por-cliente" fileName="ventas-canjes-por-cliente" rows={exportRows} />
+      <div><h3 className="font-display font-bold">Ventas y canjes por ciudad, mercado y tienda</h3><p className="mt-1 text-[11px] text-muted-foreground">Cada tienda o PDV dentro de su mercado, con subtotales por ciudad y mercado</p></div>
+      <ElementExportActions targetId="mercado-ventas-por-cliente" fileName="ventas-canjes-por-tienda" rows={exportRows} />
     </div>
     <div className="no-print grid grid-cols-1 gap-2 border-b border-border/70 bg-secondary/20 p-3 sm:grid-cols-2 lg:grid-cols-4">
       <label className="group min-w-[145px]">
@@ -1802,13 +1802,13 @@ function CityMarketClientSalesTable({ rows }: { rows: SalesRow[] }) {
       </label>
       <SelectFilter label="Ciudad" value={selectedCity} options={cityOptions} onChange={(value) => { setSelectedCity(value); setSelectedMarket(''); setSelectedClient(''); }} />
       <SelectFilter label="Mercado" value={selectedMarket} options={marketOptions} onChange={(value) => { setSelectedMarket(value); setSelectedClient(''); }} />
-      <SelectFilter label="Cliente" value={selectedClient} options={clientOptions} onChange={setSelectedClient} />
+      <SelectFilter label="Tienda (PDV)" value={selectedClient} options={clientOptions} onChange={setSelectedClient} />
       {(selectedMonth || selectedCity || selectedMarket || selectedClient) && <button type="button" onClick={clearLocalFilters} className="justify-self-start rounded-lg px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/10 sm:col-span-2 lg:col-span-4">Limpiar filtros de este cuadro</button>}
     </div>
     {!canjeUnitsAvailable && <p className="border-b border-border/70 px-4 py-2 text-[10px] text-muted-foreground">Las unidades entregadas en canje no están incluidas en la base cargada.</p>}
-    <div className="scrollbar-thin max-h-[520px] overflow-auto" role="region" aria-label="Ventas y canjes por ciudad, mercado y cliente" tabIndex={0}>
+    <div className="scrollbar-thin max-h-[520px] overflow-auto" role="region" aria-label="Ventas y canjes por ciudad, mercado y tienda" tabIndex={0}>
       <table className="w-full min-w-[960px] text-left text-[11px]">
-        <thead className="sticky top-0 z-20 bg-secondary text-[9px] uppercase tracking-[0.08em] text-muted-foreground"><tr><th className="px-3 py-2.5">Ciudad</th><th className="px-3 py-2.5">Mercado</th><th className="px-3 py-2.5">Cliente</th><th className="px-3 py-2.5 text-right">Canjes</th><th className="px-3 py-2.5 text-right">Unid. entregadas en canje</th><th className="px-3 py-2.5 text-right">Unid. panetón vendidas</th><th className="px-3 py-2.5 text-right">Venta (S/)</th></tr></thead>
+        <thead className="sticky top-0 z-20 bg-secondary text-[9px] uppercase tracking-[0.08em] text-muted-foreground"><tr><th className="px-3 py-2.5">Ciudad</th><th className="px-3 py-2.5">Mercado</th><th className="px-3 py-2.5">Tienda (PDV)</th><th className="px-3 py-2.5 text-right">Canjes</th><th className="px-3 py-2.5 text-right">Unid. entregadas en canje</th><th className="px-3 py-2.5 text-right">Unid. panetón vendidas</th><th className="px-3 py-2.5 text-right">Venta (S/)</th></tr></thead>
         <tbody className="divide-y divide-border/40">
           {cityGroups.map(({ city, marketGroups, totals: cityTotals }) => {
             const cityCollapsed = collapsedCities.has(city);
