@@ -383,13 +383,15 @@ function SelectFilter({ label, value, options, onChange }: { label: string; valu
 }
 
 function MultiSelectFilter({ label, selected, options, onChange }: { label: string; selected: string[]; options: { value: string; label: string }[]; onChange: (value: string[]) => void }) {
-  const selectedLabel = selected.length === 0
-    ? 'Todos'
-    : selected.length === 1
-      ? options.find((option) => option.value === selected[0])?.label ?? selected[0]
-      : `${selected.length} seleccionados`;
+  const allLabel = label === 'Mes' ? 'Todos los meses'
+    : label === 'Ciudad' ? 'Todas las ciudades'
+      : label === 'Mercado' ? 'Todos los mercados'
+        : 'Todas las tiendas';
+  const selectedLabel = selected.length
+    ? selected.map((value) => options.find((option) => option.value === value)?.label ?? value).join(', ')
+    : allLabel;
   return <details className="group relative min-w-[145px] flex-1">
-    <summary aria-label={`${label}: ${selectedLabel}`} className="flex h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-3 text-xs font-medium text-foreground shadow-sm outline-none marker:hidden hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/20 [&::-webkit-details-marker]:hidden">
+    <summary aria-label={`${label}: ${selectedLabel}`} title={selectedLabel} className="flex h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-3 text-xs font-medium text-foreground shadow-sm outline-none marker:hidden hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/20 [&::-webkit-details-marker]:hidden">
       <span className="truncate">{selectedLabel}</span><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
     </summary>
     <div className="absolute left-0 top-full z-40 mt-1 max-h-56 w-full min-w-[190px] overflow-y-auto rounded-lg border border-border bg-card p-1.5 shadow-xl">
