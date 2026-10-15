@@ -1876,7 +1876,7 @@ function MarketDetailPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: (na
   ]);
   return <article className="panel overflow-hidden rounded-xl" data-export-id="mercado-detalle-principal">
     <div className="flex items-center justify-between gap-3 border-b border-border p-4"><div><h3 className="font-display font-bold">Detalle de Venta</h3><p className="mt-1 text-[11px] text-muted-foreground">Ciudad → mercado, con total por ciudad</p></div><ElementExportActions targetId="mercado-detalle-principal" fileName="detalle-venta-ciudad-mercado" rows={exportRows} /></div>
-    <div className="scrollbar-thin overflow-x-auto">
+    <div className="scrollbar-thin max-h-[360px] overflow-auto" role="region" aria-label="Detalle de venta por ciudad y mercado" tabIndex={0}>
       <table className="detail-sales-table w-full min-w-full table-fixed text-left text-[11px]">
         <colgroup>
           <col style={{ width: '18%' }} />
@@ -1885,7 +1885,7 @@ function MarketDetailPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: (na
           <col style={{ width: '12%' }} />
           <col style={{ width: '24%' }} />
         </colgroup>
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-2 py-2.5">Ciudad</th><th className="px-2 py-2.5">Mercado</th><th className="px-2 py-2.5 text-right">Canjes</th><th className="px-2 py-2.5 text-right">Kg</th><th className="px-2 py-2.5 text-right">S/.</th></tr></thead>
+        <thead className="sticky top-0 z-20 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-2 py-2.5">Ciudad</th><th className="px-2 py-2.5">Mercado</th><th className="px-2 py-2.5 text-right">Canjes</th><th className="px-2 py-2.5 text-right">Kg</th><th className="px-2 py-2.5 text-right">S/.</th></tr></thead>
         <tbody className="divide-y divide-border/40">
           {cityGroups.map(({ ciudad, items, subtotal }) => {
             const isExpanded = expandedCities[ciudad] ?? true;
@@ -1905,7 +1905,7 @@ function MarketDetailPanel({ rows, onSelect }: { rows: SalesRow[]; onSelect: (na
                 {isExpanded && <tr className="border-t border-primary/20 bg-primary/[0.04]"><td className="px-2 py-2.5 pl-4" aria-label={`Total de ${ciudad}`}></td><td className="px-2 py-2.5 font-bold text-primary">Total</td><td className="px-2 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.canjes)}</td><td className="px-2 py-2.5 text-right font-data font-bold text-primary">{formatNumber(subtotal.kilos, 3)}</td><td className="px-2 py-2.5 text-right font-data font-bold text-primary">{formatMoney(subtotal.ingreso)}</td></tr>}
             </Fragment>;
           })}
-          <tr className="border-t-2 border-primary/30 bg-primary/10"><td colSpan={2} className="px-2 py-2.5 font-display font-bold">Total general</td><td className="px-2 py-2.5 text-right font-data font-bold">{formatNumber(totals.canjes)}</td><td className="px-2 py-2.5 text-right font-data font-bold">{formatNumber(totals.kilos, 1)}</td><td className="px-2 py-2.5 text-right font-data font-bold">{formatMoney(totals.ingreso)}</td></tr>
+          <tr className="sticky bottom-0 z-10 border-t-2 border-primary/30 bg-card"><td colSpan={2} className="px-2 py-2.5 font-display font-bold">Total general</td><td className="px-2 py-2.5 text-right font-data font-bold">{formatNumber(totals.canjes)}</td><td className="px-2 py-2.5 text-right font-data font-bold">{formatNumber(totals.kilos, 1)}</td><td className="px-2 py-2.5 text-right font-data font-bold">{formatMoney(totals.ingreso)}</td></tr>
         </tbody>
       </table>
     </div>
@@ -1955,9 +1955,9 @@ function MarketClientTable({ rows }: { rows: SalesRow[] }) {
       <p className="mt-1 text-[11px] text-muted-foreground">Ciudad, PDV, valor y evolución semanal</p></div>
       <ElementExportActions targetId="mercado-clientes" fileName="mercado-clientes-tendencia" rows={exportRows} />
     </div>
-    <div className="scrollbar-thin overflow-x-auto">
+    <div className="scrollbar-thin max-h-[360px] overflow-auto" role="region" aria-label="Canjes por cliente" tabIndex={0}>
       <table className="w-full min-w-[620px] text-left text-[11px]">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">PDV</th><th className="px-4 py-2.5">Categoría</th><th className="px-4 py-2.5 text-right">Valor</th><th className="px-4 py-2.5">Tendencia semanal</th></tr></thead>
+        <thead className="sticky top-0 z-20 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">PDV</th><th className="px-4 py-2.5">Categoría</th><th className="px-4 py-2.5 text-right">Valor</th><th className="px-4 py-2.5">Tendencia semanal</th></tr></thead>
         <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={`${item.ciudad}-${item.pdv}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5">{item.ciudad}</td><td className="px-4 py-2.5 font-semibold">{item.pdv}</td><td className="px-4 py-2.5"><CategoryLegend categories={item.categories} /></td><td className="px-4 py-2.5 text-right font-data font-semibold">{formatNumber(item.valor)}</td><td className="px-4 py-2.5"><WeeklyCanjeTrend trend={item.weeklyTrend} categories={item.categories} /></td></tr>)}</tbody>
       </table>
     </div>
