@@ -790,11 +790,11 @@ function ExecutiveSummaryTabs({ dashboard, applyChartFilter }: { dashboard: Retu
     </div>
 
     <div className="mt-4 grid grid-cols-1 gap-2 border-t border-border/70 pt-3 lg:grid-cols-3">
-      <SummaryPanel title="Ventas por región" subtitle="Soles y unidades por región" data={omitMissingLocations(dashboard.regions)} metric="ingreso" categoryRows={dashboard.rows} categoryKey="region" categoryMetric="ingresoTotal" onSelect={(name) => applyChartFilter('region', name)} money />
-      <SummaryPanel title="Ventas por ciudad" subtitle="Soles y unidades por ciudad" data={omitMissingLocations(dashboard.cities)} metric="ingreso" categoryRows={dashboard.rows} categoryKey="provincia" categoryMetric="ingresoTotal" onSelect={(name) => applyChartFilter('provincia', name)} money horizontalBars />
+      <SummaryPanel title="Ventas por región" subtitle="Soles y unidades por región" data={omitMissingLocations(dashboard.regions)} metric="ingreso" categoryRows={dashboard.rows} categoryKey="region" categoryMetric="ingresoTotal" onSelect={(name) => applyChartFilter('region', name)} money scrollTable />
+      <SummaryPanel title="Ventas por ciudad" subtitle="Soles y unidades por ciudad" data={omitMissingLocations(dashboard.cities)} metric="ingreso" categoryRows={dashboard.rows} categoryKey="provincia" categoryMetric="ingresoTotal" onSelect={(name) => applyChartFilter('provincia', name)} money horizontalBars scrollTable />
        <CategoryRegionCanjesPanel rows={dashboard.rows.length ? dashboard.rows : dashboard.stockRows} onSelect={(name) => applyChartFilter('region', name)} />
-       <SummaryPanel title="Canjes por ciudad" subtitle="Canjes entregados por ciudad" data={locationData('provincia', 'canjesRealizados')} metric="unidades" categoryRows={dashboard.rows.length ? dashboard.rows : dashboard.stockRows} categoryKey="provincia" categoryMetric="canjesRealizados" unattributed={!dashboard.rows.length} onSelect={(name) => applyChartFilter('provincia', name)} valueLabel="Canjes" horizontalBars />
-      <SummaryPanel title="Ventas por mercado" subtitle="Soles y unidades por mercado" data={dashboard.markets} metric="ingreso" categoryRows={dashboard.rows} categoryKey="mercado" categoryMetric="ingresoTotal" onSelect={(name) => applyChartFilter('mercado', name)} money horizontalBars />
+      <SummaryPanel title="Canjes por ciudad" subtitle="Canjes entregados por ciudad" data={locationData('provincia', 'canjesRealizados')} metric="unidades" categoryRows={dashboard.rows.length ? dashboard.rows : dashboard.stockRows} categoryKey="provincia" categoryMetric="canjesRealizados" unattributed={!dashboard.rows.length} onSelect={(name) => applyChartFilter('provincia', name)} valueLabel="Canjes" horizontalBars scrollTable />
+      <SummaryPanel title="Ventas por mercado" subtitle="Soles y unidades por mercado" data={dashboard.markets} metric="ingreso" categoryRows={dashboard.rows} categoryKey="mercado" categoryMetric="ingresoTotal" onSelect={(name) => applyChartFilter('mercado', name)} money horizontalBars scrollTable />
       <BrandPiePanel data={dashboard.brands} onSelect={(name) => applyChartFilter('marca', name)} />
       <SummaryPanel title="Contactos por región" subtitle={`Panetones usados: ${TASTING_CONTACTS_FORMULA}`} data={locationData('region', 'expectedContacts')} metric="unidades" categoryRows={[]} categoryKey="region" categoryMetric="canjesRealizados" unattributed onSelect={(name) => applyChartFilter('region', name)} valueLabel="Contactos" />
        <CitySalesMetricPanel rows={dashboard.rows} onSelect={(name) => applyChartFilter('provincia', name)} />
@@ -845,9 +845,9 @@ function CategoryRegionCanjesPanel({ rows, onSelect }: { rows: SalesRow[]; onSel
         </ResponsiveContainer>
       </div>
     </div>
-    <div className="scrollbar-thin overflow-x-auto border-t border-border">
+    <div className="scrollbar-thin max-h-[220px] overflow-auto border-t border-border" role="region" aria-label="Tabla de canjes por región" tabIndex={0}>
       <table className="w-full min-w-[720px] text-left text-[11px]">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Región</th>{visibleCategories.map((category) => <th key={category} className="px-3 py-2.5 text-right">{category}</th>)}<th className="px-4 py-2.5 text-right">Total</th></tr></thead>
+        <thead className="sticky top-0 z-20 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Región</th>{visibleCategories.map((category) => <th key={category} className="px-3 py-2.5 text-right">{category}</th>)}<th className="px-4 py-2.5 text-right">Total</th></tr></thead>
         <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={String(item.name)}><td className="px-4 py-2.5 font-semibold">{item.name}</td>{visibleCategories.map((category) => <td key={category} className="px-3 py-2.5 text-right font-data">{formatNumber(Number(item[category] ?? 0))}</td>)}<td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(Number(item.total))}</td></tr>)}</tbody>
       </table>
     </div>
@@ -1492,9 +1492,9 @@ function BrandPiePanel({ data, onSelect }: { data: CommercialSummary[]; onSelect
         ))}
       </div>
     </div>
-    <div className="scrollbar-thin overflow-x-auto border-t border-border">
+    <div className="scrollbar-thin h-[220px] overflow-auto border-t border-border" role="region" aria-label="Resumen de marcas" tabIndex={0}>
       <table className="w-full min-w-[680px] text-left text-[11px]">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Marca</th><th className="px-4 py-2.5 text-right">Soles</th><th className="px-4 py-2.5 text-right">%Soles</th><th className="px-4 py-2.5 text-right">Unidades</th><th className="px-4 py-2.5 text-right">% Und</th></tr></thead>
+        <thead className="sticky top-0 z-20 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Marca</th><th className="px-4 py-2.5 text-right">Soles</th><th className="px-4 py-2.5 text-right">%Soles</th><th className="px-4 py-2.5 text-right">Unidades</th><th className="px-4 py-2.5 text-right">% Und</th></tr></thead>
         <tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name}><td className="px-4 py-2.5 font-semibold">{item.name}</td><td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ingreso)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(totalIngreso ? item.ingreso / totalIngreso * 100 : 0, 1)}%</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(totalUnidades ? item.unidades / totalUnidades * 100 : 0, 1)}%</td></tr>)}</tbody>
       </table>
     </div>
@@ -1537,10 +1537,10 @@ function PresentationUnitsPanel({ data }: { data: ReturnType<typeof deriveDashbo
   </article>;
 }
 
-function BasicSummaryTable({ data, categories, money, valueLabel = 'Unidades' }: { data: CategoryPoint<CommercialSummary>[]; categories: string[]; money?: boolean; valueLabel?: string }) {
+function BasicSummaryTable({ data, categories, money, valueLabel = 'Unidades', scrollable = false }: { data: CategoryPoint<CommercialSummary>[]; categories: string[]; money?: boolean; valueLabel?: string; scrollable?: boolean }) {
   const totalIngreso = data.reduce((sum, item) => sum + item.ingreso, 0);
   const totalUnidades = data.reduce((sum, item) => sum + item.unidades, 0);
-  return <div className="scrollbar-thin overflow-x-auto border-t border-border"><table className="w-full min-w-[720px] text-left text-[11px]"><thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Segmento</th>{money && <th className="px-4 py-2.5 text-right">Soles</th>}<th className="px-4 py-2.5 text-right">{valueLabel}</th>{categories.map((category) => <th key={category} className="whitespace-nowrap px-3 py-2.5 text-right" style={{ color: categoryColor(category) }}>{category === UNATTRIBUTED_CATEGORY ? 'Sin categoría' : category}</th>)}{money && <th className="px-4 py-2.5 text-right">%Soles</th>}<th className="px-4 py-2.5 text-right">% Und</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name}><td className="px-4 py-2.5 font-semibold">{item.name}</td>{money && <td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ingreso)}</td>}<td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td>{categories.map((category) => <td key={category} className="px-3 py-2.5 text-right font-data">{money ? formatMoney(Number(item[category] ?? 0)) : formatNumber(Number(item[category] ?? 0))}</td>)}{money && <td className="px-4 py-2.5 text-right font-data">{formatNumber(totalIngreso ? item.ingreso / totalIngreso * 100 : 0, 1)}%</td>}<td className="px-4 py-2.5 text-right font-data">{formatNumber(totalUnidades ? item.unidades / totalUnidades * 100 : 0, 1)}%</td></tr>)}</tbody></table></div>;
+  return <div className={`scrollbar-thin border-t border-border ${scrollable ? 'h-[220px] overflow-auto' : 'overflow-x-auto'}`} role={scrollable ? 'region' : undefined} aria-label={scrollable ? 'Detalle resumido por segmento' : undefined} tabIndex={scrollable ? 0 : undefined}><table className="w-full min-w-[720px] text-left text-[11px]"><thead className={`${scrollable ? 'sticky top-0 z-20 bg-secondary' : 'bg-secondary/55'} text-[10px] uppercase tracking-[0.1em] text-muted-foreground`}><tr><th className="px-4 py-2.5">Segmento</th>{money && <th className="px-4 py-2.5 text-right">Soles</th>}<th className="px-4 py-2.5 text-right">{valueLabel}</th>{categories.map((category) => <th key={category} className="whitespace-nowrap px-3 py-2.5 text-right" style={{ color: categoryColor(category) }}>{category === UNATTRIBUTED_CATEGORY ? 'Sin categoría' : category}</th>)}{money && <th className="px-4 py-2.5 text-right">%Soles</th>}<th className="px-4 py-2.5 text-right">% Und</th></tr></thead><tbody className="divide-y divide-border/40">{data.map((item) => <tr key={item.name}><td className="px-4 py-2.5 font-semibold">{item.name}</td>{money && <td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ingreso)}</td>}<td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td>{categories.map((category) => <td key={category} className="px-3 py-2.5 text-right font-data">{money ? formatMoney(Number(item[category] ?? 0)) : formatNumber(Number(item[category] ?? 0))}</td>)}{money && <td className="px-4 py-2.5 text-right font-data">{formatNumber(totalIngreso ? item.ingreso / totalIngreso * 100 : 0, 1)}%</td>}<td className="px-4 py-2.5 text-right font-data">{formatNumber(totalUnidades ? item.unidades / totalUnidades * 100 : 0, 1)}%</td></tr>)}</tbody></table></div>;
 }
 
 function HorizontalSummaryBars({ data, categories, metric, onSelect, money, valueLabel }: { data: CategoryPoint<CommercialSummary>[]; categories: string[]; metric: 'ingreso' | 'unidades'; onSelect: (name: string) => void; money?: boolean; valueLabel: string }) {
@@ -1568,7 +1568,7 @@ function HorizontalSummaryBars({ data, categories, metric, onSelect, money, valu
   </div>;
 }
 
-function SummaryPanel({ title, subtitle, data, metric, categoryRows, categoryKey, categoryMetric, unattributed = false, onSelect, money, valueLabel = 'Unidades', horizontalBars = false }: { title: string; subtitle: string; data: CommercialSummary[]; metric: 'ingreso' | 'unidades'; categoryRows: SalesRow[]; categoryKey: 'region' | 'provincia' | 'mercado' | 'producto'; categoryMetric: 'ingresoTotal' | 'canjesRealizados'; unattributed?: boolean; onSelect: (name: string) => void; money?: boolean; valueLabel?: string; horizontalBars?: boolean }) {
+function SummaryPanel({ title, subtitle, data, metric, categoryRows, categoryKey, categoryMetric, unattributed = false, onSelect, money, valueLabel = 'Unidades', horizontalBars = false, scrollTable = false }: { title: string; subtitle: string; data: CommercialSummary[]; metric: 'ingreso' | 'unidades'; categoryRows: SalesRow[]; categoryKey: 'region' | 'provincia' | 'mercado' | 'producto'; categoryMetric: 'ingresoTotal' | 'canjesRealizados'; unattributed?: boolean; onSelect: (name: string) => void; money?: boolean; valueLabel?: string; horizontalBars?: boolean; scrollTable?: boolean }) {
   const targetId = `resumen-${title.toLowerCase().replaceAll(' ', '-').replaceAll('/', '-')}`;
   const { data: chartData, categories } = categoryBreakdown(data, categoryRows, (row) => [{ name: categoryKey === 'region' ? regionDisplayName(row) : categoryKey === 'provincia' ? cityDisplayName(row) : String(row[categoryKey] ?? '').trim(), value: row[categoryMetric] }], (item) => item[metric], unattributed);
   return <article className="panel overflow-hidden rounded-xl" data-export-id={targetId} data-chart-title={title} data-chart-data-count={data.length}>
@@ -1589,7 +1589,7 @@ function SummaryPanel({ title, subtitle, data, metric, categoryRows, categoryKey
           </ResponsiveContainer>
         </div>}
     </div>
-    <BasicSummaryTable data={chartData} categories={categories} money={money} valueLabel={valueLabel} />
+    <BasicSummaryTable data={chartData} categories={categories} money={money} valueLabel={valueLabel} scrollable={scrollTable} />
   </article>;
 }
 
