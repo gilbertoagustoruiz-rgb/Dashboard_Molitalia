@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, Tags, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { applyProductBrandCatalog, contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, setCascadingFilter, cityDisplayName, regionDisplayName, warehouseDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type ProductBrandCatalogEntry, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { applyProductBrandCatalog, contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterMarketTastingRows, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, setCascadingFilter, cityDisplayName, regionDisplayName, warehouseDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type ProductBrandCatalogEntry, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -566,6 +566,13 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
     producto: '',
   }), [stockRows, rows, filters, warehouseModel]);
   const stockSourceRows = useMemo(() => warehouseModel || stockRows.length ? filteredStockRows : deriveStockSnapshots(filteredRows), [warehouseModel, stockRows.length, filteredRows, filteredStockRows]);
+  const filteredMarketTastingRows = useMemo(() => {
+    const requiresWarehouseAssociation = Boolean(filters.departamento || filters.promotor || filters.tipo || filters.mecanica || filters.marca);
+    const matchingWarehouses = requiresWarehouseAssociation
+      ? new Set(stockSourceRows.flatMap((row) => [row.almacenId, warehouseDisplayName(row)]).filter((key): key is string => Boolean(key)))
+      : undefined;
+    return filterMarketTastingRows(marketTastingRows, filters, matchingWarehouses);
+  }, [marketTastingRows, filters, stockSourceRows]);
   const dashboard = useMemo(() => deriveDashboard(filteredRows, stockSourceRows), [filteredRows, stockSourceRows]);
   const brandManagement = useMemo(() => deriveBrandManagement(filteredRows, filters.marca), [filteredRows, filters.marca]);
   const totalUnits = useMemo(() => rows.reduce((total, row) => total + row.unidadesTotales, 0), [rows]);
@@ -665,7 +672,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                   : activeView === 'mercado'
                  ? <MarketDetailView dashboard={dashboard} onSelect={(name) => applyChartFilter('mercado', name)} applyChartFilter={applyChartFilter} />
                 : activeView === 'kardex'
-                      ? warehouseModel ? <WarehouseCardex stockRows={stockSourceRows} globalStockRows={stockRows} marketTastingRows={marketTastingRows}
+                      ? warehouseModel ? <WarehouseCardex stockRows={stockSourceRows} globalStockRows={stockSourceRows} marketTastingRows={filteredMarketTastingRows}
                         renderExport={(id, name, data) => <ElementExportActions targetId={id} fileName={name} rows={data} />} />
                       : <KardexView data={dashboard.kardex} degustacionKardex={dashboard.degustacionKardex} rows={stockSourceRows} regionalStock={dashboard.regionalStock} applyChartFilter={applyChartFilter} />
                   : activeView === 'tendencias'

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
 import { canjeProductUsage, dateOnly } from '../live-data.mjs';
-import { applyProductBrandCatalog, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
+import { applyProductBrandCatalog, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, filterMarketTastingRows, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
 import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
 
 const sale = (overrides = {}) => ({
@@ -449,4 +449,42 @@ test('changing a parent filter clears downstream selections but preserves date r
   assert.equal(next.tipo, '');
   assert.equal(next.marca, '');
   assert.equal(next.producto, '');
+});
+test('global location and product filters also scope warehouse balances', () => {
+  const stocks = [
+    sale({ almacen: 'HUANCAYO', region: 'CENTRO', departamento: 'JUNÍN', provincia: 'HUANCAYO', producto: 'AVENA', brandUnits: { TODINNO: 4 } }),
+    sale({ almacen: 'LIMA', region: 'LIMA', departamento: 'LIMA', provincia: 'LIMA', producto: 'SPAGHETTI', brandUnits: { PASQUALINO: 2 } }),
+  ];
+  const result = filterWarehouseStockRows(stocks, [], { ...emptyFilters, region: 'CENTRO', provincia: 'HUANCAYO', producto: 'AVENA', marca: 'TODINNO' });
+
+  assert.deepEqual(result.map(({ almacen }) => almacen), ['HUANCAYO']);
+});
+test('location and presentation filters also scope warehouse tasting details', () => {
+  const movements = [
+    { marketId: 'M1', region: 'CENTRO', city: 'HUANCAYO', market: 'HUANCAYO', warehouseId: 'W1', warehouse: 'HUANCAYO', productId: 'PANETON_900G', product: 'Panetón 900 g', initialStockWarehouse: 80, contactsExpected: 80, panetonesUsed: 1 },
+    { marketId: 'M2', region: 'LIMA', city: 'LIMA', market: 'PRODUCTORES', warehouseId: 'W2', warehouse: 'LIMA', productId: 'PANETON_85G', product: 'Panetón 85 g', initialStockWarehouse: 20, contactsExpected: 10, panetonesUsed: 1 },
+  ];
+  const result = filterMarketTastingRows(movements, { ...emptyFilters, region: 'CENTRO', provincia: 'HUANCAYO', mercado: 'HUANCAYO', almacen: 'HUANCAYO', producto: 'PANETON_900G' });
+
+  assert.deepEqual(result.map(({ marketId }) => marketId), ['M1']);
+});
+test('sales type scopes warehouse inventory and associated tasting details', () => {
+  const stocks = [
+    sale({ almacenId: 'W1', almacen: 'HUANCAYO' }),
+    sale({ almacenId: 'W2', almacen: 'LIMA' }),
+  ];
+  const sales = [
+    sale({ almacenId: 'W1', almacen: 'HUANCAYO', tipo: 'CANJE' }),
+    sale({ almacenId: 'W2', almacen: 'LIMA', tipo: 'VENTA' }),
+  ];
+  const filteredStock = filterWarehouseStockRows(stocks, sales, { ...emptyFilters, tipo: 'CANJE' });
+  const tastingRows = [
+    { marketId: 'M1', region: 'CENTRO', city: 'HUANCAYO', market: 'HUANCAYO', warehouseId: 'W1', warehouse: 'HUANCAYO', productId: 'PANETON_900G', product: 'Panetón 900 g', initialStockWarehouse: 80, contactsExpected: 80, panetonesUsed: 1 },
+    { marketId: 'M2', region: 'LIMA', city: 'LIMA', market: 'PRODUCTORES', warehouseId: 'W2', warehouse: 'LIMA', productId: 'PANETON_85G', product: 'Panetón 85 g', initialStockWarehouse: 20, contactsExpected: 10, panetonesUsed: 1 },
+  ];
+  const allowedWarehouses = new Set(filteredStock.flatMap(({ almacenId, almacen }) => [almacenId, almacen]));
+  const filteredTasting = filterMarketTastingRows(tastingRows, { ...emptyFilters, tipo: 'CANJE' }, allowedWarehouses);
+
+  assert.deepEqual(filteredStock.map(({ almacen }) => almacen), ['HUANCAYO']);
+  assert.deepEqual(filteredTasting.map(({ marketId }) => marketId), ['M1']);
 });
