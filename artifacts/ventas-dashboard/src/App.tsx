@@ -576,7 +576,9 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   const dashboard = useMemo(() => deriveDashboard(filteredRows, stockSourceRows), [filteredRows, stockSourceRows]);
   const brandManagement = useMemo(() => deriveBrandManagement(filteredRows, filters.marca), [filteredRows, filters.marca]);
   const totalUnits = useMemo(() => rows.reduce((total, row) => total + row.unidadesTotales, 0), [rows]);
-  const optionRows = useMemo(() => warehouseModel ? rows : stockRows.length ? [...rows, ...stockRows] : rows, [rows, stockRows, warehouseModel]);
+  // Include central warehouse metadata as well as sales: some departments have
+  // no sales rows yet, but must still be selectable and filter Kardex balances.
+  const optionRows = useMemo(() => stockRows.length ? [...rows, ...stockRows] : rows, [rows, stockRows]);
   const options = useMemo(() => deriveCascadingFilterOptions(optionRows, filters), [optionRows, filters]);
   const dateBounds = useMemo(() => {
     const dates = rows.map((row) => row.fecha).filter(Boolean).sort();

@@ -73,6 +73,14 @@ function normalizeLocationLabel(value: string) {
   return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleUpperCase('es');
 }
 
+function matchesLocationLabel(actual: string, selected: string) {
+  const normalizedActual = normalizeLocationLabel(actual);
+  const normalizedSelected = normalizeLocationLabel(selected);
+  return !selected
+    || normalizedActual === normalizedSelected
+    || (normalizedActual === 'LIMA' && normalizedSelected.startsWith('LIMA '));
+}
+
 function categoryAwareLimaLabel(location: string, categoryLabel: string) {
   const place = String(location ?? '').trim();
   if (normalizeLocationLabel(place) !== 'LIMA') return place;
@@ -1209,13 +1217,10 @@ export function filterWarehouseStockRows(stockRows: SalesRow[], salesRows: Sales
   const matchingSales = filterRows(salesRows, warehouseSalesScope);
   const scopedWarehouseKeys = new Set(matchingSales.flatMap((row) => [row.almacenId, warehouseDisplayName(row)]).filter(Boolean));
   const requiresSalesWarehouseMatch = Boolean(filters.promotor || filters.tipo || filters.mecanica);
-  const matchesLocation = (actual: string, selected: string) => !selected
-    || regionDisplayName({ region: actual, categoriaCliente: '' }) === selected
-    || (normalizeLocationLabel(actual) === 'LIMA' && normalizeLocationLabel(selected).startsWith('LIMA '));
   return stockRows.filter((row) => (!filters.almacen || warehouseDisplayName(row) === filters.almacen)
-    && matchesLocation(row.region, filters.region)
-    && (!filters.departamento || row.departamento === filters.departamento)
-    && matchesLocation(row.provincia, filters.provincia)
+    && matchesLocationLabel(regionDisplayName({ region: row.region, categoriaCliente: row.categoriaCliente }), filters.region)
+    && matchesLocationLabel(row.departamento, filters.departamento)
+    && matchesLocationLabel(cityDisplayName(row), filters.provincia)
     && (!filters.mercado || row.mercadosAlmacen?.includes(filters.mercado))
     && (!filters.marca || rowHasBrand(row, filters.marca))
     && (!filters.producto || row.producto === filters.producto)
@@ -1243,9 +1248,9 @@ export function filterRows(rows: SalesRow[], filters: FilterState) {
     if (filters.from && row.fecha < filters.from) return false;
     if (filters.to && row.fecha > filters.to) return false;
     return (!filters.almacen || warehouseDisplayName(row) === filters.almacen)
-      && (!filters.region || regionDisplayName(row) === filters.region)
-      && (!filters.departamento || row.departamento === filters.departamento)
-      && (!filters.provincia || cityDisplayName(row) === filters.provincia)
+      && matchesLocationLabel(regionDisplayName(row), filters.region)
+      && matchesLocationLabel(row.departamento, filters.departamento)
+      && matchesLocationLabel(cityDisplayName(row), filters.provincia)
       && (!filters.mercado || row.mercado === filters.mercado)
       && (!filters.promotor || row.promotor === filters.promotor)
       && (!filters.tipo || row.tipo === filters.tipo)

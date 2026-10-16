@@ -435,6 +435,21 @@ test('filter options cascade from region through location and commercial dimensi
   assert.deepEqual(options.marca, ['TODINNO']);
   assert.deepEqual(options.producto, ['Avena']);
 });
+test('department options include warehouse locations with no sales, and filter case-insensitively', () => {
+  const sales = [
+    sale({ region: 'NORTE', departamento: 'Piura', provincia: 'Piura', almacen: 'PIURA' }),
+    sale({ region: 'NORTE', departamento: 'Trujillo', provincia: 'Trujillo', almacen: 'TRUJILLO' }),
+  ];
+  const warehouseStock = [
+    sale({ region: 'Norte', departamento: 'Jaén', provincia: 'Jaén', almacen: 'JAEN', tipo: 'ALMACEN_CANJE', producto: 'AVENA', saldoAlmacen: 14 }),
+    sale({ region: 'Norte', departamento: 'Tumbes', provincia: 'Tumbes', almacen: 'AGUAS VERDES', tipo: 'ALMACEN_CANJE', producto: 'AVENA', saldoAlmacen: 9 }),
+  ];
+  const options = deriveCascadingFilterOptions([...sales, ...warehouseStock], { ...emptyFilters, region: 'NORTE' });
+  const filtered = filterWarehouseStockRows(warehouseStock, [], { ...emptyFilters, region: 'NORTE', departamento: 'TUMBES' });
+
+  assert.deepEqual(options.departamento, ['Jaén', 'Piura', 'Trujillo', 'Tumbes']);
+  assert.deepEqual(filtered.map(({ almacen }) => almacen), ['AGUAS VERDES']);
+});
 test('changing a parent filter clears downstream selections but preserves date range', () => {
   const filters = { ...emptyFilters, from: '2026-10-01', region: 'CENTRO', departamento: 'JUNÍN', provincia: 'HUANCAYO', almacen: 'HUANCAYO', mercado: 'HUANCAYO', promotor: 'Promotora Centro', tipo: 'CANJE', marca: 'TODINNO', producto: 'Avena' };
   const next = setCascadingFilter(filters, 'region', 'LIMA');
