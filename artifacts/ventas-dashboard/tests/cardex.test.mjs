@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
 import { canjeProductUsage, dateOnly } from '../live-data.mjs';
-import { applyProductBrandCatalog, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, filterMarketTastingRows, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
+import { applyProductBrandCatalog, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicsByCity, filterMarketTastingRows, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
 import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
 
 const sale = (overrides = {}) => ({
@@ -251,6 +251,42 @@ test('explicit zero deliveries do not fall back to the bonus label', () => {
 test('older sales still use mechanics and operation counts', () => {
   assert.deepEqual(canjeProductUsage(null, '3 UN AVENA + 1 UN SPAGUETTI', 2),
     { AVENA: 6, SPAGHETTI: 2, BATEA: 0, MANDIL: 0 });
+});
+test('mechanics above the 144 oats and 100 spaghetti base roll up into that mechanic', () => {
+  const rows = [
+    sale({
+      codigoVenta: 'base-mechanic',
+      provincia: 'Lima',
+      bonificacion: '144 UN AVENA CLÁSICA + 100 UN SPAGUETTI',
+      numeroCanjes: 2,
+      unidadesTotales: 244,
+      brandUnits: { TODINNO: 144, PASQUALINO: 100 },
+    }),
+    sale({
+      codigoVenta: 'multiplied-mechanic',
+      provincia: 'Lima',
+      bonificacion: '288 UN AVENA CLÁSICA + 200 UN SPAGUETTI',
+      numeroCanjes: 3,
+      unidadesTotales: 488,
+      brandUnits: { TODINNO: 288, PASQUALINO: 200 },
+    }),
+    sale({
+      codigoVenta: 'larger-mechanic-with-bonus',
+      provincia: 'Lima',
+      bonificacion: '288 UN AVENA CLÁSICA + 200 UN SPAGUETTI + 8 MANDILES',
+      numeroCanjes: 1,
+      unidadesTotales: 496,
+      brandUnits: { TODINNO: 288, PASQUALINO: 200, COSTA: 8 },
+    }),
+  ];
+  const [city] = deriveMechanicsByCity(rows);
+
+  assert.equal(city.mechanics.length, 1);
+  assert.equal(city.mechanics[0].name, '144 UN AVENA CLÁSICA + 100 UN SPAGUETTI');
+  assert.equal(city.mechanics[0].canjes, 6);
+  assert.equal(city.mechanics[0].brandUnits.TODINNO, 720);
+  assert.equal(city.mechanics[0].brandUnits.PASQUALINO, 500);
+  assert.equal(city.mechanics[0].brandUnits.COSTA, 8);
 });
 test('physical tasting movement units take priority over registered contacts', () => {
   assert.equal(tastingStockUsed(sale({ stockDegustacionUtilizada: 10 })), 10);

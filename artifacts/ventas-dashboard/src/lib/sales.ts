@@ -588,6 +588,10 @@ export function getMechanicName(row: SalesRow) {
   const avena = mechanicQuantity(source, 'AVENA');
   const spaguetti = mechanicQuantity(source, 'SPAGUETTI');
   const mandil = mechanicQuantity(source, 'MANDIL');
+  const highestBaseMechanic = MECHANIC_CATALOG.find((item) => item.avena === 144 && item.spaguetti === 100 && item.mandil === 0);
+  if (highestBaseMechanic && avena >= highestBaseMechanic.avena && spaguetti >= highestBaseMechanic.spaguetti) {
+    return highestBaseMechanic.name;
+  }
   return MECHANIC_CATALOG.find((item) => item.avena === avena && item.spaguetti === spaguetti && item.mandil === mandil)?.name ?? '';
 }
 
