@@ -1707,6 +1707,9 @@ function MarketDetailView({ dashboard, onSelect, applyChartFilter }: { dashboard
     <div className="mt-4">
       <CityMarketClientSalesTable rows={dashboard.rows} />
     </div>
+    <div className="mt-4">
+      <MarketClientSalesDetailTable rows={dashboard.rows} />
+    </div>
   </section>;
 }
 
@@ -1860,6 +1863,69 @@ function CityMarketClientSalesTable({ rows }: { rows: SalesRow[] }) {
           {!visibleRows.length && <tr><td colSpan={7} className="px-4 py-8 text-center text-sm text-muted-foreground">No hay registros con estos filtros.</td></tr>}
         </tbody>
         <tfoot className="sticky bottom-0 z-10 bg-card"><tr className="border-t-2 border-primary/30 font-bold"><td colSpan={3} className="px-3 py-2.5">Total general</td><td className="px-3 py-2.5 text-right font-data">{formatNumber(totals.canjes)}</td><td className="px-3 py-2.5 text-right font-data">{canjeUnitsAvailable ? formatNumber(totals.unidadesCanje) : '—'}</td><td className="px-3 py-2.5 text-right font-data">{formatNumber(totals.unidadesVendidas)}</td><td className="px-3 py-2.5 text-right font-data">{formatMoney(totals.soles)}</td></tr></tfoot>
+      </table>
+    </div>
+  </article>;
+}
+
+function MarketClientSalesDetailTable({ rows }: { rows: SalesRow[] }) {
+  const totals = rows.reduce((total, row) => ({
+    unidades: total.unidades + row.unidadesTotales,
+    peso: total.peso + row.peso,
+    soles: total.soles + row.ingresoTotal,
+  }), { unidades: 0, peso: 0, soles: 0 });
+  const exportRows = rows.map((row) => ({
+    Cliente: row.cliente || 'Sin dato',
+    'Categoría del cliente': row.categoriaCliente || 'Sin categoría',
+    Mercado: row.mercado || 'Sin dato',
+    'Monto unitario (S/)': row.montoUnitario,
+    Unidades: row.unidadesTotales,
+    'Peso (kg)': row.peso,
+    Soles: row.ingresoTotal,
+    Bonificación: row.bonificacion,
+  }));
+
+  return <article className="panel overflow-hidden rounded-xl" data-export-id="mercado-detalle-ventas-cliente">
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
+      <div><h3 className="font-display font-bold">Detalle de ventas por cliente</h3><p className="mt-1 text-[11px] text-muted-foreground">Cliente, categoría, mercado, unidades, peso, soles y bonificación por registro</p></div>
+      <ElementExportActions targetId="mercado-detalle-ventas-cliente" fileName="detalle-ventas-por-cliente" rows={exportRows} />
+    </div>
+    <div className="scrollbar-thin max-h-[520px] overflow-auto" role="region" aria-label="Detalle de ventas por cliente" tabIndex={0}>
+      <table className="w-full min-w-[1100px] text-left text-[11px]">
+        <thead className="sticky top-0 z-20 bg-secondary text-[9px] uppercase tracking-[0.08em] text-muted-foreground">
+          <tr>
+            <th className="px-3 py-2.5">Cliente</th>
+            <th className="px-3 py-2.5">Categoría del cliente</th>
+            <th className="px-3 py-2.5">Mercado</th>
+            <th className="px-3 py-2.5 text-right">Monto unitario (S/)</th>
+            <th className="px-3 py-2.5 text-right">Unidades</th>
+            <th className="px-3 py-2.5 text-right">Peso (kg)</th>
+            <th className="px-3 py-2.5 text-right">Soles</th>
+            <th className="px-3 py-2.5">Bonificación</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border/40">
+          {rows.map((row, index) => <tr key={`${row.codigoVenta || 'venta'}-${index}`} className="transition-colors even:bg-secondary/20 hover:bg-primary/[0.035]">
+            <td className="max-w-[220px] px-3 py-2.5 font-medium" title={row.cliente}>{row.cliente || 'Sin dato'}</td>
+            <td className="px-3 py-2.5">{row.categoriaCliente || 'Sin categoría'}</td>
+            <td className="px-3 py-2.5">{row.mercado || 'Sin dato'}</td>
+            <td className="px-3 py-2.5 text-right font-data">{formatMoney(row.montoUnitario)}</td>
+            <td className="px-3 py-2.5 text-right font-data">{formatNumber(row.unidadesTotales)}</td>
+            <td className="px-3 py-2.5 text-right font-data">{formatNumber(row.peso, 1)}</td>
+            <td className="px-3 py-2.5 text-right font-data font-semibold">{formatMoney(row.ingresoTotal)}</td>
+            <td className="max-w-[320px] whitespace-normal px-3 py-2.5">{row.bonificacion || '—'}</td>
+          </tr>)}
+          {!rows.length && <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">No hay registros con los filtros activos.</td></tr>}
+        </tbody>
+        <tfoot className="sticky bottom-0 z-10 bg-card">
+          <tr className="border-t-2 border-primary/30 font-bold">
+            <td colSpan={4} className="px-3 py-2.5">Total general</td>
+            <td className="px-3 py-2.5 text-right font-data">{formatNumber(totals.unidades)}</td>
+            <td className="px-3 py-2.5 text-right font-data">{formatNumber(totals.peso, 1)}</td>
+            <td className="px-3 py-2.5 text-right font-data">{formatMoney(totals.soles)}</td>
+            <td />
+          </tr>
+        </tfoot>
       </table>
     </div>
   </article>;
