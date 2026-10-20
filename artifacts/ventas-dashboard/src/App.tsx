@@ -1869,12 +1869,19 @@ function CityMarketClientSalesTable({ rows }: { rows: SalesRow[] }) {
 }
 
 function MarketClientSalesDetailTable({ rows }: { rows: SalesRow[] }) {
-  const totals = rows.reduce((total, row) => ({
+  const [selectedMonths, setSelectedMonths] = useState<string[]>([]);
+  const [selectedClients, setSelectedClients] = useState<string[]>([]);
+  const monthKeys = [...new Set(rows.map((row) => row.fecha.slice(0, 7)).filter((month) => /^\d{4}-\d{2}$/.test(month)))].sort((left, right) => right.localeCompare(left));
+  const monthLabel = (month: string) => new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'America/Lima' }).format(new Date(`${month}-01T12:00:00Z`));
+  const monthRows = selectedMonths.length ? rows.filter((row) => selectedMonths.includes(row.fecha.slice(0, 7))) : rows;
+  const clientOptions = [...new Set(monthRows.map((row) => row.cliente || 'Sin dato'))].sort((left, right) => left.localeCompare(right, 'es'));
+  const visibleRows = selectedClients.length ? monthRows.filter((row) => selectedClients.includes(row.cliente || 'Sin dato')) : monthRows;
+  const totals = visibleRows.reduce((total, row) => ({
     unidades: total.unidades + row.unidadesTotales,
     peso: total.peso + row.peso,
     soles: total.soles + row.ingresoTotal,
   }), { unidades: 0, peso: 0, soles: 0 });
-  const exportRows = rows.map((row) => ({
+  const exportRows = visibleRows.map((row) => ({
     Cliente: row.cliente || 'Sin dato',
     'Categoría del cliente': row.categoriaCliente || 'Sin categoría',
     Mercado: row.mercado || 'Sin dato',
@@ -1889,6 +1896,11 @@ function MarketClientSalesDetailTable({ rows }: { rows: SalesRow[] }) {
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
       <div><h3 className="font-display font-bold">Detalle de ventas por cliente</h3><p className="mt-1 text-[11px] text-muted-foreground">Cliente, categoría, mercado, unidades, peso, soles y bonificación por registro</p></div>
       <ElementExportActions targetId="mercado-detalle-ventas-cliente" fileName="detalle-ventas-por-cliente" rows={exportRows} />
+    </div>
+    <div className="no-print grid grid-cols-1 gap-2 border-b border-border/70 bg-secondary/20 p-3 sm:grid-cols-2">
+      <MultiSelectFilter label="Mes" selected={selectedMonths} options={monthKeys.map((month) => ({ value: month, label: monthLabel(month) }))} onChange={(value) => { setSelectedMonths(value); setSelectedClients([]); }} />
+      <MultiSelectFilter label="Cliente" selected={selectedClients} options={clientOptions.map((client) => ({ value: client, label: client }))} onChange={setSelectedClients} />
+      {(selectedMonths.length > 0 || selectedClients.length > 0) && <button type="button" onClick={() => { setSelectedMonths([]); setSelectedClients([]); }} className="justify-self-start rounded-lg px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/10 sm:col-span-2">Limpiar filtros de este cuadro</button>}
     </div>
     <div className="scrollbar-thin max-h-[520px] overflow-auto" role="region" aria-label="Detalle de ventas por cliente" tabIndex={0}>
       <table className="w-full min-w-[1100px] text-left text-[11px]">
@@ -1905,7 +1917,7 @@ function MarketClientSalesDetailTable({ rows }: { rows: SalesRow[] }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-border/40">
-          {rows.map((row, index) => <tr key={`${row.codigoVenta || 'venta'}-${index}`} className="transition-colors even:bg-secondary/20 hover:bg-primary/[0.035]">
+          {visibleRows.map((row, index) => <tr key={`${row.codigoVenta || 'venta'}-${index}`} className="transition-colors even:bg-secondary/20 hover:bg-primary/[0.035]">
             <td className="max-w-[220px] px-3 py-2.5 font-medium" title={row.cliente}>{row.cliente || 'Sin dato'}</td>
             <td className="px-3 py-2.5">{row.categoriaCliente || 'Sin categoría'}</td>
             <td className="px-3 py-2.5">{row.mercado || 'Sin dato'}</td>
@@ -1915,7 +1927,7 @@ function MarketClientSalesDetailTable({ rows }: { rows: SalesRow[] }) {
             <td className="px-3 py-2.5 text-right font-data font-semibold">{formatMoney(row.ingresoTotal)}</td>
             <td className="max-w-[320px] whitespace-normal px-3 py-2.5">{row.bonificacion || '—'}</td>
           </tr>)}
-          {!rows.length && <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">No hay registros con los filtros activos.</td></tr>}
+          {!visibleRows.length && <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-muted-foreground">No hay registros con los filtros activos.</td></tr>}
         </tbody>
         <tfoot className="sticky bottom-0 z-10 bg-card">
           <tr className="border-t-2 border-primary/30 font-bold">
