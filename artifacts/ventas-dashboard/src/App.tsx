@@ -1871,11 +1871,20 @@ function CityMarketClientSalesTable({ rows }: { rows: SalesRow[] }) {
 function MarketClientSalesDetailTable({ rows }: { rows: SalesRow[] }) {
   const [selectedMonths, setSelectedMonths] = useState<string[]>([]);
   const [selectedClients, setSelectedClients] = useState<string[]>([]);
+  const [selectedMarkets, setSelectedMarkets] = useState<string[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedBonus, setSelectedBonus] = useState('');
   const monthKeys = [...new Set(rows.map((row) => row.fecha.slice(0, 7)).filter((month) => /^\d{4}-\d{2}$/.test(month)))].sort((left, right) => right.localeCompare(left));
   const monthLabel = (month: string) => new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'America/Lima' }).format(new Date(`${month}-01T12:00:00Z`));
   const monthRows = selectedMonths.length ? rows.filter((row) => selectedMonths.includes(row.fecha.slice(0, 7))) : rows;
   const clientOptions = [...new Set(monthRows.map((row) => row.cliente || 'Sin dato'))].sort((left, right) => left.localeCompare(right, 'es'));
-  const visibleRows = selectedClients.length ? monthRows.filter((row) => selectedClients.includes(row.cliente || 'Sin dato')) : monthRows;
+  const clientRows = selectedClients.length ? monthRows.filter((row) => selectedClients.includes(row.cliente || 'Sin dato')) : monthRows;
+  const marketOptions = [...new Set(clientRows.map((row) => row.mercado || 'Sin dato'))].sort((left, right) => left.localeCompare(right, 'es'));
+  const marketRows = selectedMarkets.length ? clientRows.filter((row) => selectedMarkets.includes(row.mercado || 'Sin dato')) : clientRows;
+  const categoryOptions = [...new Set(marketRows.map((row) => row.categoriaCliente || 'Sin categoría'))].sort((left, right) => left.localeCompare(right, 'es'));
+  const categoryRows = selectedCategory ? marketRows.filter((row) => (row.categoriaCliente || 'Sin categoría') === selectedCategory) : marketRows;
+  const bonusOptions = [...new Set(categoryRows.map((row) => row.bonificacion || '—'))].sort((left, right) => left.localeCompare(right, 'es'));
+  const visibleRows = selectedBonus ? categoryRows.filter((row) => (row.bonificacion || '—') === selectedBonus) : categoryRows;
   const totals = visibleRows.reduce((total, row) => ({
     unidades: total.unidades + row.unidadesTotales,
     peso: total.peso + row.peso,
@@ -1897,10 +1906,13 @@ function MarketClientSalesDetailTable({ rows }: { rows: SalesRow[] }) {
       <div><h3 className="font-display font-bold">Detalle de ventas por cliente</h3><p className="mt-1 text-[11px] text-muted-foreground">Cliente, categoría, mercado, unidades, peso, soles y bonificación por registro</p></div>
       <ElementExportActions targetId="mercado-detalle-ventas-cliente" fileName="detalle-ventas-por-cliente" rows={exportRows} />
     </div>
-    <div className="no-print grid grid-cols-1 gap-2 border-b border-border/70 bg-secondary/20 p-3 sm:grid-cols-2">
-      <MultiSelectFilter label="Mes" selected={selectedMonths} options={monthKeys.map((month) => ({ value: month, label: monthLabel(month) }))} onChange={(value) => { setSelectedMonths(value); setSelectedClients([]); }} />
-      <MultiSelectFilter label="Cliente" selected={selectedClients} options={clientOptions.map((client) => ({ value: client, label: client }))} onChange={setSelectedClients} />
-      {(selectedMonths.length > 0 || selectedClients.length > 0) && <button type="button" onClick={() => { setSelectedMonths([]); setSelectedClients([]); }} className="justify-self-start rounded-lg px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/10 sm:col-span-2">Limpiar filtros de este cuadro</button>}
+    <div className="no-print grid grid-cols-1 gap-2 border-b border-border/70 bg-secondary/20 p-3 sm:grid-cols-2 lg:grid-cols-5">
+      <MultiSelectFilter label="Mes" selected={selectedMonths} options={monthKeys.map((month) => ({ value: month, label: monthLabel(month) }))} onChange={(value) => { setSelectedMonths(value); setSelectedClients([]); setSelectedMarkets([]); setSelectedCategory(''); setSelectedBonus(''); }} />
+      <MultiSelectFilter label="Cliente" selected={selectedClients} options={clientOptions.map((client) => ({ value: client, label: client }))} onChange={(value) => { setSelectedClients(value); setSelectedMarkets([]); setSelectedCategory(''); setSelectedBonus(''); }} />
+      <MultiSelectFilter label="Mercado" selected={selectedMarkets} options={marketOptions.map((market) => ({ value: market, label: market }))} onChange={(value) => { setSelectedMarkets(value); setSelectedCategory(''); setSelectedBonus(''); }} />
+      <SelectFilter label="Categoría" value={selectedCategory} options={categoryOptions} onChange={(value) => { setSelectedCategory(value); setSelectedBonus(''); }} />
+      <SelectFilter label="Bonificación" value={selectedBonus} options={bonusOptions} onChange={setSelectedBonus} />
+      {(selectedMonths.length > 0 || selectedClients.length > 0 || selectedMarkets.length > 0 || selectedCategory || selectedBonus) && <button type="button" onClick={() => { setSelectedMonths([]); setSelectedClients([]); setSelectedMarkets([]); setSelectedCategory(''); setSelectedBonus(''); }} className="justify-self-start rounded-lg px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/10 sm:col-span-2 lg:col-span-5">Limpiar filtros de este cuadro</button>}
     </div>
     <div className="scrollbar-thin max-h-[520px] overflow-auto" role="region" aria-label="Detalle de ventas por cliente" tabIndex={0}>
       <table className="w-full min-w-[1100px] text-left text-[11px]">
