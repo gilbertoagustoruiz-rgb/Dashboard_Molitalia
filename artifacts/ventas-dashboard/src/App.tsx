@@ -813,23 +813,25 @@ function MechanicSalesByLocationTable({ rows }: { rows: SalesRow[] }) {
     (!selectedScale || item.escala === selectedScale)
     && (!selectedCity || item.ciudad === selectedCity));
   const totals = visibleRows.reduce((total, item) => ({
+    canjes: total.canjes + item.canjes,
     venta: total.venta + item.venta,
     unidades: total.unidades + item.unidades,
     kilos: total.kilos + item.kilos,
-  }), { venta: 0, unidades: 0, kilos: 0 });
+  }), { canjes: 0, venta: 0, unidades: 0, kilos: 0 });
   const exportRows: ExportRow[] = visibleRows.map((item) => ({
     Escala: item.escala,
     Ciudad: item.ciudad,
     Mercado: item.mercado,
+    'Canjes registrados': item.canjes,
     'Venta (S/)': item.venta,
     Unidades: item.unidades,
     'Kilos (kg)': item.kilos,
   }));
-  exportRows.push({ Escala: 'Total general', Ciudad: '', Mercado: '', 'Venta (S/)': totals.venta, Unidades: totals.unidades, 'Kilos (kg)': totals.kilos });
+  exportRows.push({ Escala: 'Total general', Ciudad: '', Mercado: '', 'Canjes registrados': totals.canjes, 'Venta (S/)': totals.venta, Unidades: totals.unidades, 'Kilos (kg)': totals.kilos });
 
   return <article className="panel overflow-hidden rounded-xl" data-export-id="resumen-ventas-por-escala-ciudad-mercado">
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-3.5 sm:p-4">
-      <div><h3 className="font-display font-bold">Ventas por escala, ciudad y mercado</h3><p className="mt-1 text-[11px] text-muted-foreground">Venta, unidades y kilos de los registros con mecánica de canje identificada</p></div>
+      <div><h3 className="font-display font-bold">Ventas por escala, ciudad y mercado</h3><p className="mt-1 text-[11px] text-muted-foreground">Canjes registrados, venta, unidades y kilos de los registros con mecánica identificada</p></div>
       <ElementExportActions targetId="resumen-ventas-por-escala-ciudad-mercado" fileName="ventas-por-escala-ciudad-mercado" rows={exportRows} />
       <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="text-[10px] font-semibold text-muted-foreground">Escala
@@ -845,20 +847,22 @@ function MechanicSalesByLocationTable({ rows }: { rows: SalesRow[] }) {
       </div>
     </div>
     <div className="scrollbar-thin max-h-[360px] overflow-auto" role="region" aria-label="Ventas por escala, ciudad y mercado" tabIndex={0}>
-      <table className="w-full min-w-[760px] text-left text-[11px]">
+      <table className="w-full min-w-[840px] text-left text-[11px]">
         <thead className="sticky top-0 z-20 bg-secondary text-[10px] uppercase tracking-[0.08em] text-muted-foreground"><tr>
           <th className="px-3 py-2.5">Escalas</th><th className="px-3 py-2.5">Ciudad</th><th className="px-3 py-2.5">Mercado</th>
+          <th className="px-3 py-2.5 text-right">Canjes registrados</th>
           <th className="px-3 py-2.5 text-right">Vta. en soles</th><th className="px-3 py-2.5 text-right">Unidades</th><th className="px-3 py-2.5 text-right">Kilos</th>
         </tr></thead>
         <tbody className="divide-y divide-border/40">
           {visibleRows.map((item) => <tr key={`${item.escala}-${item.ciudad}-${item.mercado}`} className="hover:bg-secondary/35">
             <td className="px-3 py-2.5 font-semibold">{item.escala}</td><td className="px-3 py-2.5">{item.ciudad}</td><td className="px-3 py-2.5">{item.mercado}</td>
+            <td className="px-3 py-2.5 text-right font-data">{formatNumber(item.canjes)}</td>
             <td className="px-3 py-2.5 text-right font-data">{formatMoney(item.venta)}</td><td className="px-3 py-2.5 text-right font-data">{formatNumber(item.unidades)}</td><td className="px-3 py-2.5 text-right font-data">{formatNumber(item.kilos, 1)}</td>
           </tr>)}
-          {!visibleRows.length && <tr><td colSpan={6} className="px-3 py-8 text-center text-muted-foreground">No hay ventas para los filtros seleccionados.</td></tr>}
+          {!visibleRows.length && <tr><td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">No hay ventas para los filtros seleccionados.</td></tr>}
         </tbody>
         <tfoot className="sticky bottom-0 z-10 border-t-2 border-primary/30 bg-card"><tr>
-          <td colSpan={3} className="px-3 py-2.5 font-display font-bold">Total general</td><td className="px-3 py-2.5 text-right font-data font-bold">{formatMoney(totals.venta)}</td><td className="px-3 py-2.5 text-right font-data font-bold">{formatNumber(totals.unidades)}</td><td className="px-3 py-2.5 text-right font-data font-bold">{formatNumber(totals.kilos, 1)}</td>
+          <td colSpan={3} className="px-3 py-2.5 font-display font-bold">Total general</td><td className="px-3 py-2.5 text-right font-data font-bold">{formatNumber(totals.canjes)}</td><td className="px-3 py-2.5 text-right font-data font-bold">{formatMoney(totals.venta)}</td><td className="px-3 py-2.5 text-right font-data font-bold">{formatNumber(totals.unidades)}</td><td className="px-3 py-2.5 text-right font-data font-bold">{formatNumber(totals.kilos, 1)}</td>
         </tr></tfoot>
       </table>
     </div>

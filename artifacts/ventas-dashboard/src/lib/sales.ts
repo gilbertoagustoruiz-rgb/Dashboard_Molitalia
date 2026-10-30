@@ -952,6 +952,7 @@ export type MechanicSalesByLocation = {
   escala: string;
   ciudad: string;
   mercado: string;
+  canjes: number;
   venta: number;
   unidades: number;
   kilos: number;
@@ -966,7 +967,8 @@ export function deriveMechanicSalesByLocation(rows: SalesRow[]): MechanicSalesBy
     const ciudad = cityDisplayName(row).trim() || 'Sin dato';
     const mercado = row.mercado.trim() || 'Sin dato';
     const key = JSON.stringify([escala, ciudad, mercado]);
-    const current = grouped.get(key) ?? { escala, ciudad, mercado, venta: 0, unidades: 0, kilos: 0 };
+    const current = grouped.get(key) ?? { escala, ciudad, mercado, canjes: 0, venta: 0, unidades: 0, kilos: 0 };
+    current.canjes += row.numeroCanjes;
     current.venta += row.ingresoTotal;
     current.unidades += row.unidadesTotales;
     current.kilos += row.peso;

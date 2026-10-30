@@ -315,15 +315,15 @@ test('scale 6 multiples remain separate from scale 6 apron variants', () => {
 
 test('executive mechanic sales aggregate by scale, city, and market', () => {
   const rows = [
-    sale({ bonificacion: '2 UN AVENA CLÁSICA', provincia: 'Lima', categoriaCliente: 'ABARROTES', mercado: 'Mercado Norte', ingresoTotal: 100, unidadesTotales: 4, peso: 3.6 }),
-    sale({ bonificacion: '2 UN AVENA CLÁSICA', provincia: 'Lima', categoriaCliente: 'ABARROTES', mercado: 'Mercado Norte', ingresoTotal: 50, unidadesTotales: 2, peso: 1.8 }),
-    sale({ bonificacion: '24 UN AVENA + 10 UN SPAGUETTI + 1 MANDIL', provincia: 'Piura', mercado: 'Mercado Sur', ingresoTotal: 200, unidadesTotales: 8, peso: 7.2 }),
-    sale({ bonificacion: '', provincia: 'Piura', mercado: 'Mercado Sur', ingresoTotal: 900, unidadesTotales: 30, peso: 27 }),
+    sale({ bonificacion: '2 UN AVENA CLÁSICA', provincia: 'Lima', categoriaCliente: 'ABARROTES', mercado: 'Mercado Norte', numeroCanjes: 2, ingresoTotal: 100, unidadesTotales: 4, peso: 3.6 }),
+    sale({ bonificacion: '2 UN AVENA CLÁSICA', provincia: 'Lima', categoriaCliente: 'ABARROTES', mercado: 'Mercado Norte', numeroCanjes: 1, ingresoTotal: 50, unidadesTotales: 2, peso: 1.8 }),
+    sale({ bonificacion: '24 UN AVENA + 10 UN SPAGUETTI + 1 MANDIL', provincia: 'Piura', mercado: 'Mercado Sur', numeroCanjes: 1, ingresoTotal: 200, unidadesTotales: 8, peso: 7.2 }),
+    sale({ bonificacion: '', provincia: 'Piura', mercado: 'Mercado Sur', numeroCanjes: 20, ingresoTotal: 900, unidadesTotales: 30, peso: 27 }),
   ];
 
   assert.deepEqual(deriveMechanicSalesByLocation(rows), [
-    { escala: 'ESCALA 1', ciudad: 'LIMA ABARROTES', mercado: 'Mercado Norte', venta: 150, unidades: 6, kilos: 5.4 },
-    { escala: 'ESCALA 5 + MANDIL', ciudad: 'Piura', mercado: 'Mercado Sur', venta: 200, unidades: 8, kilos: 7.2 },
+    { escala: 'ESCALA 1', ciudad: 'LIMA ABARROTES', mercado: 'Mercado Norte', canjes: 3, venta: 150, unidades: 6, kilos: 5.4 },
+    { escala: 'ESCALA 5 + MANDIL', ciudad: 'Piura', mercado: 'Mercado Sur', canjes: 1, venta: 200, unidades: 8, kilos: 7.2 },
   ]);
 });
 test('physical tasting movement units take priority over registered contacts', () => {
