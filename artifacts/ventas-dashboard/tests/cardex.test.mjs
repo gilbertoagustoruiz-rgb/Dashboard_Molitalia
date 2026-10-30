@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
 import { canjeProductUsage, dateOnly } from '../live-data.mjs';
-import { applyProductBrandCatalog, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicsByCity, filterMarketTastingRows, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows } from '../src/lib/sales.ts';
+import { applyProductBrandCatalog, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicsByCity, filterMarketTastingRows, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows, getMechanicName } from '../src/lib/sales.ts';
 import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
 
 const sale = (overrides = {}) => ({
@@ -252,7 +252,27 @@ test('older sales still use mechanics and operation counts', () => {
   assert.deepEqual(canjeProductUsage(null, '3 UN AVENA + 1 UN SPAGUETTI', 2),
     { AVENA: 6, SPAGHETTI: 2, BATEA: 0, MANDIL: 0 });
 });
-test('mechanics above the 144 oats and 100 spaghetti base roll up into that mechanic', () => {
+test('all promotion scales and their apron or basin variants are identified separately', () => {
+  const cases = [
+    ['2 UN AVENA CLÁSICA', 'ESCALA 1 — 2 UN AVENA CLÁSICA'],
+    ['1 UN AVENA CLÁSICA', 'ESCALA 2 — 1 UN AVENA CLÁSICA'],
+    ['3 UN AVENA CLÁSICA + 1 UN SPAGUETTI', 'ESCALA 3 — 3 UN AVENA CLÁSICA + 1 UN SPAGUETTI'],
+    ['12 UN AVENA CLÁSICA + 3 UN SPAGUETTI', 'ESCALA 4 — 12 UN AVENA CLÁSICA + 3 UN SPAGUETTI'],
+    ['24 UN AVENA CLÁSICA + 10 UN SPAGUETTI', 'ESCALA 5 — 24 UN AVENA CLÁSICA + 10 UN SPAGUETTI'],
+    ['24 UN AVENA CLÁSICA + 10 UN SPAGUETTI + 1 MANDIL', 'ESCALA 5 + MANDIL — 24 UN AVENA CLÁSICA + 10 UN SPAGUETTI + 1 MANDIL'],
+    ['24 UN AVENA CLÁSICA + 10 UN SPAGUETTI + 1 BATEA', 'ESCALA 5 + BATEA — 24 UN AVENA CLÁSICA + 10 UN SPAGUETTI + 1 BATEA'],
+    ['144 UN AVENA CLÁSICA + 100 UN SPAGUETTI', 'ESCALA 6 — 144 UN AVENA CLÁSICA + 100 UN SPAGUETTI'],
+    ['144 UN AVENA CLÁSICA + 100 UN SPAGUETTI + 4 MANDILES', 'ESCALA 6 + MANDIL — 144 UN AVENA CLÁSICA + 100 UN SPAGUETTI + 4 MANDILES'],
+    ['144 UN AVENA CLÁSICA + 100 UN SPAGUETTI + 4 BATEAS', 'ESCALA 6 + BATEA — 144 UN AVENA CLÁSICA + 100 UN SPAGUETTI + 4 BATEAS'],
+  ];
+
+  cases.forEach(([bonificacion, expected]) => {
+    assert.equal(getMechanicName(sale({ bonificacion })), expected);
+  });
+  assert.equal(getMechanicName(sale({ bonificacion: '144 UN AVENA + 100 UN SPAGUETTI + 4 MANDILES + 4 BATEAS' })), '');
+});
+
+test('scale 6 multiples remain separate from scale 6 apron variants', () => {
   const rows = [
     sale({
       codigoVenta: 'base-mechanic',
@@ -281,12 +301,16 @@ test('mechanics above the 144 oats and 100 spaghetti base roll up into that mech
   ];
   const [city] = deriveMechanicsByCity(rows);
 
-  assert.equal(city.mechanics.length, 1);
-  assert.equal(city.mechanics[0].name, '144 UN AVENA CLÁSICA + 100 UN SPAGUETTI');
-  assert.equal(city.mechanics[0].canjes, 6);
-  assert.equal(city.mechanics[0].brandUnits.TODINNO, 720);
-  assert.equal(city.mechanics[0].brandUnits.PASQUALINO, 500);
-  assert.equal(city.mechanics[0].brandUnits.COSTA, 8);
+  assert.equal(city.mechanics.length, 2);
+  assert.equal(city.mechanics[0].name, 'ESCALA 6 — 144 UN AVENA CLÁSICA + 100 UN SPAGUETTI');
+  assert.equal(city.mechanics[0].canjes, 5);
+  assert.equal(city.mechanics[0].brandUnits.TODINNO, 432);
+  assert.equal(city.mechanics[0].brandUnits.PASQUALINO, 300);
+  assert.equal(city.mechanics[1].name, 'ESCALA 6 + MANDIL — 144 UN AVENA CLÁSICA + 100 UN SPAGUETTI + 4 MANDILES');
+  assert.equal(city.mechanics[1].canjes, 1);
+  assert.equal(city.mechanics[1].brandUnits.TODINNO, 288);
+  assert.equal(city.mechanics[1].brandUnits.PASQUALINO, 200);
+  assert.equal(city.mechanics[1].brandUnits.COSTA, 8);
 });
 test('physical tasting movement units take priority over registered contacts', () => {
   assert.equal(tastingStockUsed(sale({ stockDegustacionUtilizada: 10 })), 10);

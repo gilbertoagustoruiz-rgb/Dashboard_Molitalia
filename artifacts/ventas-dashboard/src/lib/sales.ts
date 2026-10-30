@@ -196,13 +196,16 @@ export type MechanicsSummary = CommercialSummary & {
 };
 
 const MECHANIC_CATALOG = [
-  { name: '1 UN AVENA CLÁSICA', avena: 1, spaguetti: 0, mandil: 0 },
-  { name: '3 UN AVENA CLÁSICA + 1 UN SPAGUETTI', avena: 3, spaguetti: 1, mandil: 0 },
-  { name: '12 UN AVENA CLÁSICA + 3 UN SPAGUETTI', avena: 12, spaguetti: 3, mandil: 0 },
-  { name: '24 UN AVENA CLÁSICA + 10 UN SPAGUETTI + 1 UN MANDIL', avena: 24, spaguetti: 10, mandil: 1 },
-  { name: '144 UN AVENA CLÁSICA + 100 UN SPAGUETTI', avena: 144, spaguetti: 100, mandil: 0 },
-  { name: '144 UN AVENA CLÁSICA + 100 UN SPAGUETTI + 4 MANDILES', avena: 144, spaguetti: 100, mandil: 4 },
-  { name: '2 UN AVENA CLÁSICA', avena: 2, spaguetti: 0, mandil: 0 },
+  { name: 'ESCALA 1 — 2 UN AVENA CLÁSICA', scale: 1, variant: 'base', avena: 2, spaguetti: 0, mandil: 0, batea: 0 },
+  { name: 'ESCALA 2 — 1 UN AVENA CLÁSICA', scale: 2, variant: 'base', avena: 1, spaguetti: 0, mandil: 0, batea: 0 },
+  { name: 'ESCALA 3 — 3 UN AVENA CLÁSICA + 1 UN SPAGUETTI', scale: 3, variant: 'base', avena: 3, spaguetti: 1, mandil: 0, batea: 0 },
+  { name: 'ESCALA 4 — 12 UN AVENA CLÁSICA + 3 UN SPAGUETTI', scale: 4, variant: 'base', avena: 12, spaguetti: 3, mandil: 0, batea: 0 },
+  { name: 'ESCALA 5 — 24 UN AVENA CLÁSICA + 10 UN SPAGUETTI', scale: 5, variant: 'base', avena: 24, spaguetti: 10, mandil: 0, batea: 0 },
+  { name: 'ESCALA 5 + MANDIL — 24 UN AVENA CLÁSICA + 10 UN SPAGUETTI + 1 MANDIL', scale: 5, variant: 'mandil', avena: 24, spaguetti: 10, mandil: 1, batea: 0 },
+  { name: 'ESCALA 5 + BATEA — 24 UN AVENA CLÁSICA + 10 UN SPAGUETTI + 1 BATEA', scale: 5, variant: 'batea', avena: 24, spaguetti: 10, mandil: 0, batea: 1 },
+  { name: 'ESCALA 6 — 144 UN AVENA CLÁSICA + 100 UN SPAGUETTI', scale: 6, variant: 'base', avena: 144, spaguetti: 100, mandil: 0, batea: 0 },
+  { name: 'ESCALA 6 + MANDIL — 144 UN AVENA CLÁSICA + 100 UN SPAGUETTI + 4 MANDILES', scale: 6, variant: 'mandil', avena: 144, spaguetti: 100, mandil: 4, batea: 0 },
+  { name: 'ESCALA 6 + BATEA — 144 UN AVENA CLÁSICA + 100 UN SPAGUETTI + 4 BATEAS', scale: 6, variant: 'batea', avena: 144, spaguetti: 100, mandil: 0, batea: 4 },
 ] as const;
 
 export type KardexRow = {
@@ -576,8 +579,8 @@ function normalizeMechanicText(value: string) {
   return value.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 }
 
-function mechanicQuantity(value: string, product: 'AVENA' | 'SPAGUETTI' | 'MANDIL') {
-  const variants = product === 'SPAGUETTI' ? 'SPAG(?:H|U)?ETTIS?' : product === 'MANDIL' ? 'MANDILES?' : 'AVENAS?';
+function mechanicQuantity(value: string, product: 'AVENA' | 'SPAGUETTI' | 'MANDIL' | 'BATEA') {
+  const variants = product === 'SPAGUETTI' ? 'SPAG(?:H|U)?ETTIS?' : product === 'MANDIL' ? 'MANDIL(?:ES)?' : product === 'BATEA' ? 'BATEAS?' : 'AVENAS?';
   const match = value.match(new RegExp(`(\\d+)\\s*(?:UN(?:IDAD(?:ES)?)?\\s*)?${variants}`));
   return match ? Number(match[1]) : 0;
 }
@@ -588,11 +591,23 @@ export function getMechanicName(row: SalesRow) {
   const avena = mechanicQuantity(source, 'AVENA');
   const spaguetti = mechanicQuantity(source, 'SPAGUETTI');
   const mandil = mechanicQuantity(source, 'MANDIL');
-  const highestBaseMechanic = MECHANIC_CATALOG.find((item) => item.avena === 144 && item.spaguetti === 100 && item.mandil === 0);
-  if (highestBaseMechanic && avena >= highestBaseMechanic.avena && spaguetti >= highestBaseMechanic.spaguetti) {
-    return highestBaseMechanic.name;
+  const batea = mechanicQuantity(source, 'BATEA');
+  if (mandil > 0 && batea > 0) return '';
+
+  const variant = mandil > 0 ? 'mandil' : batea > 0 ? 'batea' : 'base';
+  const scale = avena >= 144 && spaguetti >= 100
+    ? 6
+    : avena >= 24 && spaguetti >= 10
+      ? 5
+      : 0;
+  if (scale) {
+    return MECHANIC_CATALOG.find((item) => item.scale === scale && item.variant === variant)?.name ?? '';
   }
-  return MECHANIC_CATALOG.find((item) => item.avena === avena && item.spaguetti === spaguetti && item.mandil === mandil)?.name ?? '';
+  return MECHANIC_CATALOG.find((item) => item.scale < 5
+    && item.avena === avena
+    && item.spaguetti === spaguetti
+    && item.mandil === mandil
+    && item.batea === batea)?.name ?? '';
 }
 
 function parseProductUnits(row: SalesRow) {
