@@ -1151,9 +1151,9 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
         <p className="mt-1 text-[11px] text-muted-foreground">Comparativo semanal por fecha, mercado, cliente, evidencia fotográfica y promotor.</p></div>
        <ElementExportActions targetId="tendencias-comparativo" fileName="comparativo-semanal-canjes" rows={[]} onExcel={() => downloadTrendComparisonExcel(data)} />
     </div>
-    <div className="scrollbar-thin overflow-x-auto">
+    <div className="scrollbar-thin max-h-[520px] overflow-auto" role="region" aria-label="Comparativo semanal de canjes" tabIndex={0}>
         <table className="min-w-[1200px] text-left text-[11px]">
-          <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Fecha</th><th className="px-4 py-2.5">Semana</th><th className="px-4 py-2.5 text-center">Fotos</th><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5">Cliente</th><th className="w-[360px] min-w-[360px] max-w-[360px] px-4 py-2.5 leading-tight"><span className="block">Comentario</span><span className="block">de venta</span></th><th className="px-4 py-2.5">Promotor</th></tr></thead>
+          <thead className="sticky top-0 z-20 bg-secondary/95 text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Fecha</th><th className="px-4 py-2.5">Semana</th><th className="px-4 py-2.5 text-center">Fotos</th><th className="px-4 py-2.5">Región</th><th className="px-4 py-2.5">Ciudad</th><th className="px-4 py-2.5">Mercado</th><th className="px-4 py-2.5">Cliente</th><th className="w-[360px] min-w-[360px] max-w-[360px] px-4 py-2.5 leading-tight"><span className="block">Comentario</span><span className="block">de venta</span></th><th className="px-4 py-2.5">Promotor</th></tr></thead>
           <tbody className="divide-y divide-border/40">{data.map((item, index) => <tr key={`${item.codigoVenta}-${item.fecha}-${index}`} className="transition-colors hover:bg-primary/[0.035]">
                 <td className="whitespace-nowrap px-4 py-2.5 font-semibold">{item.fecha}</td>
                 <td className="whitespace-nowrap px-4 py-2.5">{item.semana}</td>
