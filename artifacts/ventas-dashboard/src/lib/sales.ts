@@ -948,6 +948,38 @@ export function deriveMechanicsByCity(rows: SalesRow[]) {
     .filter((group) => group.mechanics.length > 0);
 }
 
+export type MechanicSalesByLocation = {
+  escala: string;
+  ciudad: string;
+  mercado: string;
+  venta: number;
+  unidades: number;
+  kilos: number;
+};
+
+export function deriveMechanicSalesByLocation(rows: SalesRow[]): MechanicSalesByLocation[] {
+  const grouped = new Map<string, MechanicSalesByLocation>();
+  rows.forEach((row) => {
+    const mechanicName = getMechanicName(row);
+    if (!mechanicName) return;
+    const escala = mechanicName.split(' — ')[0] || mechanicName;
+    const ciudad = cityDisplayName(row).trim() || 'Sin dato';
+    const mercado = row.mercado.trim() || 'Sin dato';
+    const key = JSON.stringify([escala, ciudad, mercado]);
+    const current = grouped.get(key) ?? { escala, ciudad, mercado, venta: 0, unidades: 0, kilos: 0 };
+    current.venta += row.ingresoTotal;
+    current.unidades += row.unidadesTotales;
+    current.kilos += row.peso;
+    grouped.set(key, current);
+  });
+
+  const scaleOrder = new Map(MECHANIC_CATALOG.map((item, index) => [item.name.split(' — ')[0], index]));
+  return [...grouped.values()].sort((left, right) =>
+    (scaleOrder.get(left.escala) ?? Number.MAX_SAFE_INTEGER) - (scaleOrder.get(right.escala) ?? Number.MAX_SAFE_INTEGER)
+    || left.ciudad.localeCompare(right.ciudad, 'es')
+    || left.mercado.localeCompare(right.mercado, 'es'));
+}
+
 export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows): DashboardData {
   const sorted = [...rows].sort((a, b) => a.fecha.localeCompare(b.fecha));
   const rowsConCanje = rows.filter((row) => row.numeroCanjes > 0);

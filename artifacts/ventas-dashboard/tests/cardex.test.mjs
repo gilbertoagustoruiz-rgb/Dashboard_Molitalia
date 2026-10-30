@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
 import { canjeProductUsage, dateOnly } from '../live-data.mjs';
-import { applyProductBrandCatalog, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicsByCity, filterMarketTastingRows, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows, getMechanicName } from '../src/lib/sales.ts';
+import { applyProductBrandCatalog, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicSalesByLocation, deriveMechanicsByCity, filterMarketTastingRows, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows, getMechanicName } from '../src/lib/sales.ts';
 import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
 
 const sale = (overrides = {}) => ({
@@ -311,6 +311,20 @@ test('scale 6 multiples remain separate from scale 6 apron variants', () => {
   assert.equal(city.mechanics[1].brandUnits.TODINNO, 288);
   assert.equal(city.mechanics[1].brandUnits.PASQUALINO, 200);
   assert.equal(city.mechanics[1].brandUnits.COSTA, 8);
+});
+
+test('executive mechanic sales aggregate by scale, city, and market', () => {
+  const rows = [
+    sale({ bonificacion: '2 UN AVENA CLÁSICA', provincia: 'Lima', categoriaCliente: 'ABARROTES', mercado: 'Mercado Norte', ingresoTotal: 100, unidadesTotales: 4, peso: 3.6 }),
+    sale({ bonificacion: '2 UN AVENA CLÁSICA', provincia: 'Lima', categoriaCliente: 'ABARROTES', mercado: 'Mercado Norte', ingresoTotal: 50, unidadesTotales: 2, peso: 1.8 }),
+    sale({ bonificacion: '24 UN AVENA + 10 UN SPAGUETTI + 1 MANDIL', provincia: 'Piura', mercado: 'Mercado Sur', ingresoTotal: 200, unidadesTotales: 8, peso: 7.2 }),
+    sale({ bonificacion: '', provincia: 'Piura', mercado: 'Mercado Sur', ingresoTotal: 900, unidadesTotales: 30, peso: 27 }),
+  ];
+
+  assert.deepEqual(deriveMechanicSalesByLocation(rows), [
+    { escala: 'ESCALA 1', ciudad: 'LIMA ABARROTES', mercado: 'Mercado Norte', venta: 150, unidades: 6, kilos: 5.4 },
+    { escala: 'ESCALA 5 + MANDIL', ciudad: 'Piura', mercado: 'Mercado Sur', venta: 200, unidades: 8, kilos: 7.2 },
+  ]);
 });
 test('physical tasting movement units take priority over registered contacts', () => {
   assert.equal(tastingStockUsed(sale({ stockDegustacionUtilizada: 10 })), 10);
