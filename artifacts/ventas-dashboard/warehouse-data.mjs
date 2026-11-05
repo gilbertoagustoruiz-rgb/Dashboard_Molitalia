@@ -4,7 +4,7 @@ const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
 export const sourceRecord = (row = {}) => ({ ...row, ...(row.data || {}) });
 const activeMovements = (rows) => rows.map(sourceRecord).filter((row) => !['ANULADA', 'ANULADO', 'CANCELADA', 'CANCELADO'].includes(String(row.status || '').toUpperCase()));
 const CANJE_KINDS = ['CANJE', 'SALIDA_CANJE', 'REGULARIZACION_CANJE'];
-const TASTING_KINDS = ['DEGUSTACION', 'SALIDA_DEGUSTACION', 'REGULARIZACION_DEGUSTACION'];
+const TASTING_KINDS = ['DEGUSTACION', 'SALIDA_DEGUSTACION', 'REGULARIZACION_DEGUSTACION', 'AJUSTE_DEGUSTACION'];
 const USAGE_KINDS = new Set([...CANJE_KINDS, ...TASTING_KINDS]);
 const movementField = (movement, camelCase, snakeCase) => String(movement[camelCase] || movement[snakeCase] || '').trim();
 function netActiveMovements(rows) {

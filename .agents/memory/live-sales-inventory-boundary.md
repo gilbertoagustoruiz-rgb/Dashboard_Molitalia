@@ -50,3 +50,9 @@ Los movimientos `RESTAURACION` que incluyen `restoresMovementId` revierten parci
 **Why:** Al editar un registro en la aplicación fuente, ésta conserva el movimiento previo y registra una restauración vinculada. Sumar solo el valor absoluto del uso histórico dejó panetones restaurados como si todavía se hubieran consumido.
 
 **How to apply:** Restar cada restauración de su movimiento de uso por ID, almacén y producto antes de calcular el Kardex, los contactos y los totales por mercado; conservar el remanente cuando la restauración sea parcial.
+
+El botón «Regularizar degustación» de la aplicación fuente genera movimientos `AJUSTE_DEGUSTACION`; deben incluirse como uso en las presentaciones de degustación, igual que las regularizaciones existentes.
+
+**Why:** El usuario confirmó que la presentación omitía esos registros nuevos y pidió incorporarlos al cálculo.
+
+**How to apply:** Incluir `AJUSTE_DEGUSTACION` en los cálculos de consumo por almacén, panetones y contactos por mercado; mantener el tratamiento de cantidad absoluta y las restauraciones vinculadas.

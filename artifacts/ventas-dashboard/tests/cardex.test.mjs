@@ -405,7 +405,7 @@ test('partial movement restorations subtract only the restored quantity', () => 
   const warehouses = [{ id: 'W-PIU', name: 'Piura', stock: { PANETON_85G: 18 } }];
   const markets = [{ id: 'M-PIU', name: 'Piura', warehouseId: 'W-PIU' }];
   const movements = [
-    { id: 'USE-5', warehouse_id: 'W-PIU', market_id: 'M-PIU', item_id: 'PANETON_85G', kind: 'DEGUSTACION', quantity: -5 },
+    { id: 'USE-5', warehouse_id: 'W-PIU', market_id: 'M-PIU', item_id: 'PANETON_85G', kind: 'AJUSTE_DEGUSTACION', quantity: -5 },
     { id: 'RESTORE-2', warehouse_id: 'W-PIU', item_id: 'PANETON_85G', kind: 'RESTAURACION', quantity: 2, data: { restoresMovementId: 'USE-5' } },
   ];
   const stockRows = buildWarehouseStockRows(warehouses, movements, markets);
@@ -414,6 +414,32 @@ test('partial movement restorations subtract only the restored quantity', () => 
   assert.equal(stockRows[0].consumoDegustacionAlmacen, 3);
   assert.equal(tastingRows[0].panetonesUsed, 3);
   assert.equal(tastingRows[0].initialStockWarehouse, 21);
+});
+test('AJUSTE_DEGUSTACION is included in stock and market tasting presentation', () => {
+  const warehouses = [{ id: 'W1', name: 'Trujillo', province: 'Trujillo', stock: { PANETON_900G: 10, PANETON_85G: 5 } }];
+  const markets = [{ id: 'M1', name: 'La Hermelinda', region: 'Norte', province: 'Trujillo', warehouseId: 'W1' }];
+  const movements = [
+    { id: 'ADJ-900-145', warehouseId: 'W1', marketId: 'M1', itemId: 'PANETON_900G', kind: 'AJUSTE_DEGUSTACION', quantity: -145 },
+    { id: 'ADJ-900-1', warehouseId: 'W1', marketId: 'M1', itemId: 'PANETON_900G', kind: 'AJUSTE_DEGUSTACION', quantity: -1 },
+    { id: 'ADJ-85-1', warehouseId: 'W1', marketId: 'M1', itemId: 'PANETON_85G', kind: 'AJUSTE_DEGUSTACION', quantity: -1 },
+  ];
+  const stockRows = buildWarehouseStockRows(warehouses, movements, markets);
+  const marketRows = buildMarketTastingRows(warehouses, markets, movements);
+  const stock900 = stockRows.find((row) => row.producto === 'PANETON_900G');
+  const stock85 = stockRows.find((row) => row.producto === 'PANETON_85G');
+  const market900 = marketRows.find((row) => row.productId === 'PANETON_900G');
+  const market85 = marketRows.find((row) => row.productId === 'PANETON_85G');
+
+  assert.equal(stock900.stockDegustacionUtilizada, 146);
+  assert.equal(stock900.degustacionUtilizada, 11680);
+  assert.equal(stock85.stockDegustacionUtilizada, 1);
+  assert.equal(stock85.degustacionUtilizada, 10);
+  assert.equal(market900.panetonesUsed, 146);
+  assert.equal(market900.contactsExpected, 11680);
+  assert.equal(market900.initialStockWarehouse, 156);
+  assert.equal(market85.panetonesUsed, 1);
+  assert.equal(market85.contactsExpected, 10);
+  assert.equal(market85.initialStockWarehouse, 6);
 });
 test('warehouses without sales remain visible, and zero balance is not replaced', () => {
   const rows = buildWarehouseStockRows([{ id: 'W2', name: 'Huaraz', stock: { AVENA: 0 } }], [], []);
