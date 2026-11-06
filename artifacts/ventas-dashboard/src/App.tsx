@@ -1232,7 +1232,7 @@ function TrendComparisonTable({ data }: { data: TrendTableRow[] }) {
                 <td className="px-4 py-2.5">{item.mercado}</td>
                 <td className="px-4 py-2.5" title={item.cliente}>{item.cliente}</td>
                 <td className="w-[360px] min-w-[360px] max-w-[360px] whitespace-normal break-words align-top px-4 py-2.5" title={item.comentario}>{item.comentario || '—'}</td>
-                <td className="px-4 py-2.5" title={item.promotor}>{item.promotor}</td>
+                <td className={`px-4 py-2.5 font-semibold ${promoterNameColor(item.detalleVenta.promotorActivo)}`} title={item.promotor}>{item.promotor}</td>
               </tr>)}</tbody>
       </table>
     </div>
@@ -1262,6 +1262,10 @@ function CanjePhotoCell({ photos }: { photos: TrendPhoto[] }) {
 
 function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void; applyChartFilter: (key: keyof FilterState, value: string) => void; onSelectDate: (date: string) => void }) {
   const data = dashboard.promotoria;
+  const promoterStatuses = new Map<string, boolean | undefined>();
+  dashboard.rows.forEach((row) => {
+    if (row.promotorActivo !== undefined) promoterStatuses.set(row.promotor, row.promotorActivo);
+  });
   const canjeTotal = dashboard.rows.reduce((total, row) => total + row.canjesRealizados, 0);
   const byLocation = (key: 'region' | 'provincia') => {
     const grouped = new Map<string, number>();
@@ -1277,7 +1281,7 @@ function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }:
     return grouped;
   }, new Map<string, number>()).entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, canjes]) => ({ date, canjes }));
   return <section className="mt-4">
-    <SectionTitle eyebrow="Gestión de campo" title="Promotoría y ventas con/sin canje" aside={<span className="text-[11px] text-muted-foreground">Resultados según los filtros activos</span>} />
+    <SectionTitle eyebrow="Gestión de campo" title="Promotoría y ventas con/sin canje" aside={<div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]"><span className="inline-flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400"><span className="h-2 w-2 rounded-full bg-emerald-500" />Activos</span><span className="inline-flex items-center gap-1.5 font-semibold text-slate-400 dark:text-slate-500"><span className="h-2 w-2 rounded-full bg-slate-400" />Inactivos</span></div>} />
     <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
       <CompactMetricCard label="Canjes realizados" value={formatNumber(canjeTotal)} />
       <CompactMetricCard label="Soles" value={formatMoney(dashboard.metrics.ingreso)} detail={<span>Con canje: {formatMoney(dashboard.metrics.ingresoConCanje)} · Sin canje: {formatMoney(dashboard.metrics.ingresoSinCanje)}</span>} />
@@ -1285,15 +1289,21 @@ function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }:
       <CompactMetricCard label="Kilos movilizados" value={`${formatNumber(dashboard.metrics.peso, 1)} kg`} />
     </div>
     <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-3">
-      <TopPromotersChart data={data.topPromoters} rows={dashboard.rows} onSelect={onSelect} />
+      <TopPromotersChart data={data.topPromoters} rows={dashboard.rows} promoterStatuses={promoterStatuses} onSelect={onSelect} />
       <PromotoriaDimensionChart title="Canjes realizados por región" data={byLocation('region')} rows={dashboard.rows} groupKey="region" onSelect={(name) => applyChartFilter('region', name)} />
       <PromotoriaDimensionChart title="Canjes realizados por ciudad" data={byLocation('provincia')} rows={dashboard.rows} groupKey="provincia" onSelect={(name) => applyChartFilter('provincia', name)} />
     </div>
     <PromotoriaEvolutionChart data={evolution} rows={dashboard.rows} onSelect={onSelectDate} />
-    <PromoterMonthlyTable data={data.monthly} />
-    <PromoterWeeklyTable data={data.weekly} rows={dashboard.rows} />
-    <PromoterDailyTable data={data.daily} dates={data.dailyDates} dateRange={data.dateRange} />
+    <PromoterMonthlyTable data={data.monthly} promoterStatuses={promoterStatuses} />
+    <PromoterWeeklyTable data={data.weekly} rows={dashboard.rows} promoterStatuses={promoterStatuses} />
+    <PromoterDailyTable data={data.daily} dates={data.dailyDates} dateRange={data.dateRange} promoterStatuses={promoterStatuses} />
   </section>;
+}
+
+function promoterNameColor(active: boolean | undefined) {
+  if (active === true) return 'text-emerald-600 dark:text-emerald-400';
+  if (active === false) return 'text-slate-400 dark:text-slate-500';
+  return 'text-foreground';
 }
 
 function PromotoriaDimensionChart({ title, data, rows, groupKey, onSelect }: { title: string; data: { name: string; canjes: number }[]; rows: SalesRow[]; groupKey: 'region' | 'provincia'; onSelect: (name: string) => void }) {
@@ -1306,7 +1316,7 @@ function PromotoriaEvolutionChart({ data, rows, onSelect }: { data: { date: stri
   return <article className="panel mt-4 rounded-xl p-3.5 sm:p-4"><h3 className="font-display font-bold">Evolución de canjes realizados</h3><p className="mt-1 text-[11px] text-muted-foreground">Seguimiento diario por categoría de cliente</p><div className="mt-2"><CategoryLegend categories={breakdown.categories} /></div><div className="h-[200px]"><ResponsiveContainer width="100%" height="100%"><LineChart data={breakdown.data} margin={{ top: 24, right: 16, left: 0, bottom: 12 }} onClick={(event: any) => { const date = event?.activePayload?.[0]?.payload?.date; if (date) onSelect(date); }}><CartesianGrid className="chart-grid" vertical={false} /><XAxis dataKey="date" tick={{ fontSize: 9 }} minTickGap={28} /><YAxis tick={{ fontSize: 9 }} /><Tooltip content={<ChartTooltip />} />{breakdown.categories.map((category) => <Line key={category} type="linear" dataKey={category} name={category} stroke={categoryColor(category)} strokeWidth={2} dot={{ r: 2 }} activeDot={{ r: 4, cursor: 'pointer' }} connectNulls={false} />)}</LineChart></ResponsiveContainer></div></article>;
 }
 
-function TopPromotersChart({ data, rows, onSelect }: { data: PromotoriaData['topPromoters']; rows: SalesRow[]; onSelect: (name: string) => void }) {
+function TopPromotersChart({ data, rows, promoterStatuses, onSelect }: { data: PromotoriaData['topPromoters']; rows: SalesRow[]; promoterStatuses: Map<string, boolean | undefined>; onSelect: (name: string) => void }) {
   const breakdown = categoryBreakdown(data.map((item) => ({ ...item, name: item.promotor })), rows, (row) => [{ name: row.promotor || 'Sin dato', value: row.canjesRealizados }], (item) => item.canjes);
   return <article className="panel h-full overflow-hidden rounded-xl" data-export-id="promotoria-top-promotores">
     <div className="p-3 pb-0 sm:p-4 sm:pb-0">
@@ -1319,7 +1329,7 @@ function TopPromotersChart({ data, rows, onSelect }: { data: PromotoriaData['top
           <BarChart data={breakdown.data} layout="vertical" margin={{ top: 18, right: 60, left: 28, bottom: 12 }} onClick={(event: any) => { const name = event?.activePayload?.[0]?.payload?.promotor; if (name) onSelect(name); }}>
             <CartesianGrid className="chart-grid" horizontal={false} />
             <XAxis type="number" axisLine={false} tickLine={false} allowDecimals={false} tick={{ fontSize: 10, fill: 'hsl(var(--foreground))' }} />
-            <YAxis type="category" dataKey="promotor" axisLine={false} tickLine={false} width={105} tick={{ fontSize: 9, fill: 'hsl(var(--foreground))' }} />
+            <YAxis type="category" dataKey="promotor" axisLine={false} tickLine={false} width={105} tick={({ x, y, payload }: any) => <text x={x} y={y} dy={4} textAnchor="end" fill={promoterStatuses.get(String(payload?.value)) === false ? '#94a3b8' : promoterStatuses.get(String(payload?.value)) === true ? '#059669' : 'hsl(var(--foreground))'} fontSize={9}>{payload?.value}</text>} />
             <Tooltip content={<ChartTooltip />} />
             {categoryBars(breakdown.categories, { horizontal: true, maxBarSize: 38 })}
           </BarChart>
@@ -1329,7 +1339,7 @@ function TopPromotersChart({ data, rows, onSelect }: { data: PromotoriaData['top
   </article>;
 }
 
-function PromoterMonthlyTable({ data }: { data: PromotoriaData['monthly'] }) {
+function PromoterMonthlyTable({ data, promoterStatuses }: { data: PromotoriaData['monthly']; promoterStatuses: Map<string, boolean | undefined> }) {
   const [selectedMonth, setSelectedMonth] = useState('all');
   const months = [...new Set(data.map((item) => item.mes))];
   const activeMonth = selectedMonth === 'all' || months.includes(selectedMonth) ? selectedMonth : 'all';
@@ -1349,13 +1359,13 @@ function PromoterMonthlyTable({ data }: { data: PromotoriaData['monthly'] }) {
     <div className="scrollbar-thin max-h-[360px] overflow-auto">
        <table className="w-full min-w-[1080px] text-left text-[11px]">
           <thead className="sticky top-0 z-20 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Promotor</th><th className="px-4 py-2.5">Mes</th><th className="px-4 py-2.5 text-right">Venta con canje</th><th className="px-4 py-2.5 text-right">Venta sin canje</th><th className="px-4 py-2.5 text-right">Venta total</th><th className="px-4 py-2.5 text-right">Unidades con canje</th><th className="px-4 py-2.5 text-right">Unidades sin canje</th><th className="px-4 py-2.5 text-right">Unidades totales</th><th className="px-4 py-2.5 text-right">Kilos</th></tr></thead>
-          <tbody className="divide-y divide-border/40">{visibleData.map((item, index) => <tr key={`${item.promotor}-${item.mes}-${index}`} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.promotor}</td><td className="px-4 py-2.5 capitalize">{item.mes}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatMoney(item.ventaConCanje)}</td><td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ventaSinCanje)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatMoney(item.venta)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidadesConCanje)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidadesSinCanje)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.kilos, 1)}</td></tr>)}</tbody>
+          <tbody className="divide-y divide-border/40">{visibleData.map((item, index) => <tr key={`${item.promotor}-${item.mes}-${index}`} className="transition-colors hover:bg-primary/[0.035]"><td className={`px-4 py-2.5 font-semibold ${promoterNameColor(promoterStatuses.get(item.promotor))}`}>{item.promotor}</td><td className="px-4 py-2.5 capitalize">{item.mes}</td><td className="px-4 py-2.5 text-right font-data font-semibold text-primary">{formatMoney(item.ventaConCanje)}</td><td className="px-4 py-2.5 text-right font-data">{formatMoney(item.ventaSinCanje)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatMoney(item.venta)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidadesConCanje)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.unidadesSinCanje)}</td><td className="px-4 py-2.5 text-right font-data font-bold">{formatNumber(item.unidades)}</td><td className="px-4 py-2.5 text-right font-data">{formatNumber(item.kilos, 1)}</td></tr>)}</tbody>
       </table>
     </div>
   </article>;
 }
 
-function PromoterWeeklyTable({ data, rows }: { data: PromotoriaData['weekly']; rows: SalesRow[] }) {
+function PromoterWeeklyTable({ data, rows, promoterStatuses }: { data: PromotoriaData['weekly']; rows: SalesRow[]; promoterStatuses: Map<string, boolean | undefined> }) {
   const [selectedMonth, setSelectedMonth] = useState('all');
   const months = [...new Set(rows.map((row) => row.fecha.slice(0, 7)).filter(Boolean))].sort().reverse();
   const activeMonth = selectedMonth === 'all' || months.includes(selectedMonth) ? selectedMonth : 'all';
@@ -1411,7 +1421,7 @@ function PromoterWeeklyTable({ data, rows }: { data: PromotoriaData['weekly']; r
           <thead className="sticky top-0 z-20 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground"><tr><th className="px-4 py-2.5">Promotor</th>{weeks.map((week) => <th key={week.key} className="px-4 py-2.5 text-right">{week.label}</th>)}<th className="px-4 py-2.5 text-center">{activeMonth === 'all' ? 'Tendencia 3 semanas' : 'Tendencia del mes'}</th></tr></thead>
          <tbody className="divide-y divide-border/40">{weeklyData.map((item) => {
           const breakdown = breakdownFor(item);
-          return <tr key={item.promotor} className="transition-colors hover:bg-primary/[0.035]"><td className="px-4 py-2.5 font-semibold">{item.promotor}<div className="mt-1"><CategoryLegend categories={breakdown.categories} /></div></td>{item.weeks.map((week) => <td key={week.key} className="px-4 py-2.5 text-right font-data">{formatNumber(week.canjes)}</td>)}<td className="px-4 py-2"><PromoterMiniTrend data={breakdown.data} categories={breakdown.categories} /></td></tr>;
+          return <tr key={item.promotor} className="transition-colors hover:bg-primary/[0.035]"><td className={`px-4 py-2.5 font-semibold ${promoterNameColor(promoterStatuses.get(item.promotor))}`}>{item.promotor}<div className="mt-1"><CategoryLegend categories={breakdown.categories} /></div></td>{item.weeks.map((week) => <td key={week.key} className="px-4 py-2.5 text-right font-data">{formatNumber(week.canjes)}</td>)}<td className="px-4 py-2"><PromoterMiniTrend data={breakdown.data} categories={breakdown.categories} /></td></tr>;
         })}</tbody>
       </table>
     </div>
@@ -1440,7 +1450,7 @@ function PromoterMiniTrend({ data, categories }: { data: CategoryPoint<{ name: s
   </svg>;
 }
 
-function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['daily']; dates: PromotoriaData['dailyDates']; dateRange: PromotoriaData['dateRange'] }) {
+function PromoterDailyTable({ data, dates, dateRange, promoterStatuses }: { data: PromotoriaData['daily']; dates: PromotoriaData['dailyDates']; dateRange: PromotoriaData['dateRange']; promoterStatuses: Map<string, boolean | undefined> }) {
   const [metric, setMetric] = useState<'canjes' | 'soles' | 'unidades'>('canjes');
   const [selectedMonth, setSelectedMonth] = useState('all');
   const isMoney = metric === 'soles';
@@ -1500,7 +1510,7 @@ function PromoterDailyTable({ data, dates, dateRange }: { data: PromotoriaData['
         <tbody>{tableData.map((item) => <tr key={`${item.ciudad}-${item.categoria}-${item.promotor}`} className="group">
           <td className="sticky left-0 z-10 border-b border-r border-border/50 bg-card px-3 py-2 font-semibold group-hover:bg-secondary">{item.ciudad}</td>
           <td className="sticky left-[120px] z-10 border-b border-r border-border/50 bg-card px-3 py-2 group-hover:bg-secondary">{item.categoria}</td>
-          <td className="sticky left-[280px] z-10 border-b border-r border-border/50 bg-card px-3 py-2 font-semibold group-hover:bg-secondary">{item.promotor}</td>
+          <td className={`sticky left-[280px] z-10 border-b border-r border-border/50 bg-card px-3 py-2 font-semibold group-hover:bg-secondary ${promoterNameColor(promoterStatuses.get(item.promotor))}`}>{item.promotor}</td>
           {visibleDates.map((date) => {
              const value = valueForDate(item, date.date);
             const intensity = value / maximum;

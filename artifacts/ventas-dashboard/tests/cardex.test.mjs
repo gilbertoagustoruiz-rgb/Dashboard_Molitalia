@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
-import { canjeProductUsage, dateOnly } from '../live-data.mjs';
+import { canjeProductUsage, dateOnly, promoterActiveStatus } from '../live-data.mjs';
 import { applyProductBrandCatalog, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicSalesByLocation, deriveMechanicsByCity, filterMarketTastingRows, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows, getMechanicName } from '../src/lib/sales.ts';
 import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
 
@@ -22,6 +22,14 @@ test('live timestamps resolve to the America/Lima calendar date', () => {
   assert.equal(dateOnly(new Date('2026-10-05T03:14:00.000Z')), '2026-10-04');
   assert.equal(dateOnly('2026-10-04'), '2026-10-04');
   assert.equal(dateOnly('2026-10-04T23:14:00'), '2026-10-04');
+});
+
+test('promoter status recognizes active and inactive source values without guessing unknowns', () => {
+  assert.equal(promoterActiveStatus('ACTIVO'), true);
+  assert.equal(promoterActiveStatus('INACTIVO'), false);
+  assert.equal(promoterActiveStatus(false), false);
+  assert.equal(promoterActiveStatus(''), undefined);
+  assert.equal(promoterActiveStatus('PENDIENTE'), undefined);
 });
 test('daily promoter data includes every day of every month with sales', () => {
   const dashboard = deriveDashboard([

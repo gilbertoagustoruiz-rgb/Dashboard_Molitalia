@@ -575,7 +575,7 @@ export function WarehouseSalesHierarchy({ rows, onSelectWarehouse, onSelectMarke
                     const s = stats(p.rows);
                     return <tr key={`${m.market}-${p.promotor}`} className="border-t border-border/60 align-top">
                       <td className={td}><button type="button" onClick={() => onSelectMarket(m.market, w.id)} className="font-semibold text-primary hover:underline">{m.market}</button></td>
-                      <td className={td}>{p.promotor}</td>
+                      <td className={`${td} font-semibold ${p.rows[0]?.promotorActivo === true ? 'text-emerald-600 dark:text-emerald-400' : p.rows[0]?.promotorActivo === false ? 'text-slate-400 dark:text-slate-500' : ''}`}>{p.promotor}</td>
                       <td className={tdr}>{formatNumber(s.sales)}</td>
                       <td className={tdr}>{formatNumber(s.ops)}</td>
                       <td className={tdr}>{formatNumber(s.deliv)}</td>

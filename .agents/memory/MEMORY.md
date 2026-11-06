@@ -10,3 +10,4 @@
 - [Altura de gráficos compactos](compact-chart-height.md) — la vista ejecutiva reduce alturas Tailwind de 200 px; los gráficos/listas con filas deben fijar altura suficiente explícitamente.
 - [Categorías y geografía de clientes](client-category-geography.md) — la categoría vive en el cliente y su mercado aporta ciudad/región; la venta puede tener otro mercado.
 - [Superficies de tablas fijas](sticky-table-surfaces.md) — encabezados y totales pegados deben tener fondo opaco y capa superior dentro del scroll.
+- [Estado visual de promotores](promoter-activity-display.md) — leer `users.status`; verde esmeralda indica ACTIVO y gris claro INACTIVO.

@@ -34,6 +34,14 @@ function firstText(data, keys, fallback = '') {
   return fallback;
 }
 
+export function promoterActiveStatus(value) {
+  if (typeof value === 'boolean') return value;
+  const status = String(value ?? '').trim().toLocaleUpperCase('es');
+  if (['ACTIVO', 'ACTIVE', 'TRUE', '1', 'HABILITADO'].includes(status)) return true;
+  if (['INACTIVO', 'INACTIVE', 'FALSE', '0', 'DESHABILITADO'].includes(status)) return false;
+  return undefined;
+}
+
 export function dateOnly(value) {
   if (!value) return '';
   const raw = value instanceof Date ? '' : String(value).trim();
@@ -303,6 +311,7 @@ async function loadBelowTradeDashboardDataFromApi() {
       codigoVenta: String(sale.id || ''),
       fecha: dateOnly(sale.date),
       promotor: promoter.name || promoterId || 'Sin dato',
+      promotorActivo: promoterActiveStatus(promoter.status),
       rolPromotor: sale.promoterRoleLabel || sale.promoterRole || promoter.roleLabel || promoter.role || '',
       cliente: client.name || clientId || 'Sin dato',
       categoriaCliente: category.name || categoryCode || 'Sin categoría',
@@ -361,6 +370,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
         m.district,
         u.name AS promoter_name,
         u.role AS promoter_role,
+        u.status AS promoter_status,
         COALESCE(
           to_jsonb(u)->>'dni',
           to_jsonb(u)->>'document',
@@ -432,6 +442,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       codigoVenta: String(row.id || ''),
       fecha: dateOnly(saleDate),
       promotor: row.promoter_name || promoterId || 'Sin dato',
+      promotorActivo: promoterActiveStatus(row.promoter_status),
       rolPromotor: row.promoter_role || firstText(data, ['promoterRole', 'rolPromotor']),
       cliente: row.client_name || clientId || 'Sin dato',
       categoriaCliente: row.client_category_name || 'Sin categoría',
