@@ -55,6 +55,11 @@ export function dateOnly(value) {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+export function promoterInactiveSince(status, updatedAt) {
+  if (promoterActiveStatus(status) !== false || !updatedAt) return undefined;
+  return dateOnly(updatedAt) || undefined;
+}
+
 function getPool() {
   if (!process.env.BELOW_TRADE_DATABASE_URL) {
     throw new Error('BELOW_TRADE_DATABASE_URL_NOT_CONFIGURED');
@@ -312,6 +317,11 @@ async function loadBelowTradeDashboardDataFromApi() {
       fecha: dateOnly(sale.date),
       promotor: promoter.name || promoterId || 'Sin dato',
       promotorActivo: promoterActiveStatus(promoter.status),
+      promotorInactivoDesde: promoterInactiveSince(
+        promoter.status,
+        firstText(promoter, ['updatedAt', 'updated_at', 'record_updated_at'])
+          || firstText(promoter.data, ['updatedAt', 'updated_at', 'record_updated_at']),
+      ),
       rolPromotor: sale.promoterRoleLabel || sale.promoterRole || promoter.roleLabel || promoter.role || '',
       cliente: client.name || clientId || 'Sin dato',
       categoriaCliente: category.name || categoryCode || 'Sin categoría',
@@ -371,6 +381,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
         u.name AS promoter_name,
         u.role AS promoter_role,
         u.status AS promoter_status,
+        COALESCE(NULLIF(u.data->>'updatedAt', ''), NULLIF(u.record_updated_at, '')) AS promoter_updated_at,
         COALESCE(
           to_jsonb(u)->>'dni',
           to_jsonb(u)->>'document',
@@ -443,6 +454,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       fecha: dateOnly(saleDate),
       promotor: row.promoter_name || promoterId || 'Sin dato',
       promotorActivo: promoterActiveStatus(row.promoter_status),
+      promotorInactivoDesde: promoterInactiveSince(row.promoter_status, row.promoter_updated_at),
       rolPromotor: row.promoter_role || firstText(data, ['promoterRole', 'rolPromotor']),
       cliente: row.client_name || clientId || 'Sin dato',
       categoriaCliente: row.client_category_name || 'Sin categoría',

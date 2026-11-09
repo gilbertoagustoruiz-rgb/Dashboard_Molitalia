@@ -9,6 +9,7 @@ export type SalesRow = {
   fecha: string;
   promotor: string;
   promotorActivo?: boolean;
+  promotorInactivoDesde?: string;
   rolPromotor: string;
   cliente: string;
   categoriaCliente: string;
@@ -365,6 +366,7 @@ const headerAliases: Record<keyof SalesRow, string[]> = {
   consumoDegustacionAlmacen: ['consumo de degustacion registrado en almacen'],
   mercadosAlmacen: [],
   promotorActivo: [],
+  promotorInactivoDesde: [],
   codigoVenta: ['codigo venta', 'código venta', 'codigoventa'],
   fecha: ['fecha'],
   promotor: ['promotor'],
