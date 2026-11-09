@@ -46,6 +46,15 @@ test('daily promoter data includes every day of every month with sales', () => {
   assert.equal(dailyRow?.totalCanjes, 6);
 });
 
+test('daily promoter summary keeps different markets separate for the same person', () => {
+  const dashboard = deriveDashboard([
+    sale({ codigoVenta: 'market-1', promotor: 'Promotora 1', provincia: 'Piura', mercado: 'Mercado A', fecha: '2026-10-09', numeroCanjes: 1 }),
+    sale({ codigoVenta: 'market-2', promotor: 'Promotora 1', provincia: 'Piura', mercado: 'Mercado B', fecha: '2026-10-09', numeroCanjes: 2 }),
+  ]);
+  const rows = dashboard.promotoria.daily.filter((item) => item.promotor === 'Promotora 1');
+  assert.deepEqual(rows.map((item) => item.mercado), ['Mercado A', 'Mercado B']);
+});
+
 const productBrandCatalog = [
   { sku: 'SKU-AVENA', product: 'AVENA CLÁSICA', brand: 'TODINNO' },
   { sku: 'SKU-SPAGUETTI', product: 'SPAGUETTI', brand: 'PASQUALINO' },

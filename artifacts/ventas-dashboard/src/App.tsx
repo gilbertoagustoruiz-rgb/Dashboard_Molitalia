@@ -1475,6 +1475,7 @@ function PromoterDailyTable({ data, dates, dateRange, promoterStatuses }: { data
   const exportRows = tableData.map((item) => Object.fromEntries([
     ['Ciudad', item.ciudad],
     ['Categoría', item.categoria],
+    ['Mercado', item.mercado],
     ['Promotor', item.promotor],
     ...visibleDates.map((date) => [date.date, isMoney ? formatMoney(valueForDate(item, date.date)) : valueForDate(item, date.date)]),
     ['Total', isMoney ? formatMoney(totalForItem(item)) : totalForItem(item)],
@@ -1502,15 +1503,17 @@ function PromoterDailyTable({ data, dates, dateRange, promoterStatuses }: { data
           <tr>
             <th className="sticky left-0 z-30 min-w-[120px] border-b border-r border-border bg-secondary px-3 py-2">Ciudad</th>
             <th className="sticky left-[120px] z-30 min-w-[160px] border-b border-r border-border bg-secondary px-3 py-2">Categoría</th>
-            <th className="sticky left-[280px] z-30 min-w-[240px] border-b border-r border-border bg-secondary px-3 py-2">Nombre de usuario</th>
+            <th className="sticky left-[280px] z-30 min-w-[180px] border-b border-r border-border bg-secondary px-3 py-2">Mercado</th>
+            <th className="sticky left-[460px] z-30 min-w-[240px] border-b border-r border-border bg-secondary px-3 py-2">Nombre de usuario</th>
             {visibleDates.map((date) => <th key={date.date} title={date.date} className="min-w-[46px] border-b border-r border-border px-1 py-2 text-center"><span className="block font-data text-[10px] font-bold text-foreground">{date.day}</span><span className="mt-0.5 block text-[8px] font-semibold">{date.weekday}</span></th>)}
             <th className="sticky right-0 z-30 min-w-[70px] border-b border-l border-border bg-secondary px-3 py-2 text-right">Total</th>
           </tr>
         </thead>
-        <tbody>{tableData.map((item) => <tr key={`${item.ciudad}-${item.categoria}-${item.promotor}`} className="group">
+        <tbody>{tableData.map((item) => <tr key={`${item.ciudad}-${item.categoria}-${item.mercado}-${item.promotor}`} className="group">
           <td className="sticky left-0 z-10 border-b border-r border-border/50 bg-card px-3 py-2 font-semibold group-hover:bg-secondary">{item.ciudad}</td>
           <td className="sticky left-[120px] z-10 border-b border-r border-border/50 bg-card px-3 py-2 group-hover:bg-secondary">{item.categoria}</td>
-          <td className={`sticky left-[280px] z-10 border-b border-r border-border/50 bg-card px-3 py-2 font-semibold group-hover:bg-secondary ${promoterNameColor(promoterStatuses.get(item.promotor))}`}>{item.promotor}</td>
+          <td className="sticky left-[280px] z-10 border-b border-r border-border/50 bg-card px-3 py-2 group-hover:bg-secondary">{item.mercado}</td>
+          <td className={`sticky left-[460px] z-10 border-b border-r border-border/50 bg-card px-3 py-2 font-semibold group-hover:bg-secondary ${promoterNameColor(promoterStatuses.get(item.promotor))}`}>{item.promotor}</td>
           {visibleDates.map((date) => {
              const value = valueForDate(item, date.date);
             const intensity = value / maximum;

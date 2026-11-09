@@ -283,6 +283,7 @@ export type PromoterWeeklyRow = {
 export type PromoterDailyRow = {
   promotor: string;
   ciudad: string;
+  mercado: string;
   categoria: string;
   canjesPorFecha: Record<string, number>;
   totalCanjes: number;
@@ -1196,8 +1197,9 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     const promotor = row.promotor || 'Sin dato';
     const ciudad = cityDisplayName(row) || 'Sin dato';
     const categoria = row.rolPromotor || 'Sin dato';
-    const key = `${ciudad}|${categoria}|${promotor}`;
-    const current = dailyPromoterMap.get(key) ?? { promotor, ciudad, categoria, canjesPorFecha: {}, totalCanjes: 0, solesPorFecha: {}, totalSoles: 0, unidadesPorFecha: {}, totalUnidades: 0 };
+    const mercado = row.mercado || 'Sin dato';
+    const key = `${ciudad}|${categoria}|${mercado}|${promotor}`;
+    const current = dailyPromoterMap.get(key) ?? { promotor, ciudad, mercado, categoria, canjesPorFecha: {}, totalCanjes: 0, solesPorFecha: {}, totalSoles: 0, unidadesPorFecha: {}, totalUnidades: 0 };
     current.canjesPorFecha[row.fecha] = (current.canjesPorFecha[row.fecha] ?? 0) + row.canjesRealizados;
     current.totalCanjes += row.canjesRealizados;
     current.solesPorFecha[row.fecha] = (current.solesPorFecha[row.fecha] ?? 0) + row.ingresoTotal;
@@ -1215,7 +1217,7 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     day: date.slice(8),
     weekday: new Intl.DateTimeFormat('es-PE', { weekday: 'short', timeZone: 'America/Lima' }).format(new Date(`${date}T12:00:00Z`)).replace('.', ''),
   }));
-  const promoterDaily = [...dailyPromoterMap.values()].sort((left, right) => left.ciudad.localeCompare(right.ciudad) || left.categoria.localeCompare(right.categoria) || left.promotor.localeCompare(right.promotor));
+  const promoterDaily = [...dailyPromoterMap.values()].sort((left, right) => left.ciudad.localeCompare(right.ciudad) || left.categoria.localeCompare(right.categoria) || left.mercado.localeCompare(right.mercado) || left.promotor.localeCompare(right.promotor));
   const topPromoters = promoterNames.map((promotor) => ({
     promotor,
     canjes: sum(rows.filter((row) => (row.promotor || 'Sin dato') === promotor), 'canjesRealizados'),
