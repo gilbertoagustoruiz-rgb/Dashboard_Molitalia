@@ -105,6 +105,18 @@ export function warehouseDisplayName(row: Pick<SalesRow, 'almacen' | 'almacenId'
   return row.almacen?.trim() || row.almacenId?.trim() || 'Sin almacén';
 }
 
+export function currentLimaDate() {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Lima',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date()).map(({ type, value }) => [type, value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 export type FilterState = {
   almacen: string;
   from: string;
@@ -1189,14 +1201,9 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows, 
   }));
   const saleDates = [...new Set(rows.map((row) => row.fecha).filter(Boolean))].sort();
   const firstSaleDate = saleDates[0] ?? '';
-  const lastSaleDate = saleDates.at(-1) ?? '';
   const earliestPromoterStart = rows.map((row) => row.promotorCreadoDesde).filter((date): date is string => Boolean(date)).sort()[0] ?? '';
   const dailyStart = operationStartDate || earliestPromoterStart || (firstSaleDate ? `${firstSaleDate.slice(0, 7)}-01` : '');
-  const lastSaleMonth = lastSaleDate.slice(0, 7);
-  const lastMonthDay = lastSaleDate
-    ? new Date(Date.UTC(Number(lastSaleDate.slice(0, 4)), Number(lastSaleDate.slice(5, 7)), 0)).getUTCDate()
-    : 0;
-  const dailyEnd = lastSaleDate ? `${lastSaleMonth}-${String(lastMonthDay).padStart(2, '0')}` : '';
+  const dailyEnd = currentLimaDate();
   const dailyPromoterMap = new Map<string, PromoterDailyRow>();
   rows.forEach((row) => {
     if (!row.fecha || (dailyStart && row.fecha < dailyStart) || (dailyEnd && row.fecha > dailyEnd)) return;

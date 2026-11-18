@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
 import { canjeProductUsage, dateOnly, promoterActiveStatus, promoterCreatedSince, promoterInactiveSince } from '../live-data.mjs';
-import { applyProductBrandCatalog, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicSalesByLocation, deriveMechanicsByCity, filterMarketTastingRows, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows, getMechanicName } from '../src/lib/sales.ts';
+import { applyProductBrandCatalog, currentLimaDate, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicSalesByLocation, deriveMechanicsByCity, filterMarketTastingRows, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows, getMechanicName } from '../src/lib/sales.ts';
 import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
 
 const sale = (overrides = {}) => ({
@@ -41,10 +41,12 @@ test('daily promoter data includes every day of every month with sales', () => {
     sale({ fecha: '2026-10-09', promotor: 'Promotora 1', provincia: 'Piura', canjesRealizados: 4, ingresoTotal: 80, unidadesTotales: 5 }),
   ]);
   const dailyRow = dashboard.promotoria.daily.find((item) => item.promotor === 'Promotora 1');
+  const today = currentLimaDate();
 
   assert.equal(dashboard.promotoria.dateRange.from, '2026-09-01');
-  assert.equal(dashboard.promotoria.dateRange.to, '2026-10-31');
-  assert.equal(dashboard.promotoria.dailyDates.length, 61);
+  assert.equal(dashboard.promotoria.dateRange.to, today);
+  assert.equal(dashboard.promotoria.dailyDates.at(-1)?.date, today);
+  assert.ok(dashboard.promotoria.dailyDates.every((date) => date.date <= today));
   assert.equal(dailyRow?.canjesPorFecha['2026-09-09'], 2);
   assert.equal(dailyRow?.canjesPorFecha['2026-10-09'], 4);
   assert.equal(dailyRow?.totalCanjes, 6);
