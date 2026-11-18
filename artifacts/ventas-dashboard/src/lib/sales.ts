@@ -9,6 +9,7 @@ export type SalesRow = {
   fecha: string;
   promotor: string;
   promotorActivo?: boolean;
+  promotorCreadoDesde?: string;
   promotorInactivoDesde?: string;
   rolPromotor: string;
   cliente: string;
@@ -286,6 +287,7 @@ export type PromoterDailyRow = {
   ciudad: string;
   mercado: string;
   categoria: string;
+  registrosPorFecha: Record<string, number>;
   canjesPorFecha: Record<string, number>;
   totalCanjes: number;
   solesPorFecha: Record<string, number>;
@@ -366,6 +368,7 @@ const headerAliases: Record<keyof SalesRow, string[]> = {
   consumoDegustacionAlmacen: ['consumo de degustacion registrado en almacen'],
   mercadosAlmacen: [],
   promotorActivo: [],
+  promotorCreadoDesde: [],
   promotorInactivoDesde: [],
   codigoVenta: ['codigo venta', 'código venta', 'codigoventa'],
   fecha: ['fecha'],
@@ -1201,7 +1204,8 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
     const categoria = row.rolPromotor || 'Sin dato';
     const mercado = row.mercado || 'Sin dato';
     const key = `${ciudad}|${categoria}|${mercado}|${promotor}`;
-    const current = dailyPromoterMap.get(key) ?? { promotor, ciudad, mercado, categoria, canjesPorFecha: {}, totalCanjes: 0, solesPorFecha: {}, totalSoles: 0, unidadesPorFecha: {}, totalUnidades: 0 };
+    const current = dailyPromoterMap.get(key) ?? { promotor, ciudad, mercado, categoria, registrosPorFecha: {}, canjesPorFecha: {}, totalCanjes: 0, solesPorFecha: {}, totalSoles: 0, unidadesPorFecha: {}, totalUnidades: 0 };
+    current.registrosPorFecha[row.fecha] = (current.registrosPorFecha[row.fecha] ?? 0) + 1;
     current.canjesPorFecha[row.fecha] = (current.canjesPorFecha[row.fecha] ?? 0) + row.canjesRealizados;
     current.totalCanjes += row.canjesRealizados;
     current.solesPorFecha[row.fecha] = (current.solesPorFecha[row.fecha] ?? 0) + row.ingresoTotal;

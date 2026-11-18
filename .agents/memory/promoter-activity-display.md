@@ -3,8 +3,8 @@ name: Estado visual de promotores
 description: Fuente y colores para distinguir promotores activos de inactivos en el dashboard.
 ---
 
-El estado de actividad confiable proviene de `users.status` en Below Trade: `ACTIVO` e `INACTIVO`. Mostrar los nombres activos en verde esmeralda y los inactivos en gris claro. Para sombrear la grilla diaria, usar el `updatedAt` del perfil inactivo como fecha inicial aprobada; las celdas de esa fecha en adelante van en gris oscuro.
+El estado de actividad confiable proviene de `users.status` en Below Trade: `ACTIVO` e `INACTIVO`. Mostrar los nombres activos en verde esmeralda y los inactivos en gris claro. En la grilla diaria, usar la creación del usuario y `updatedAt` del perfil inactivo como límites: negro antes de su creación y desde la baja; verde si vendió dentro de su periodo activo; gris claro si no vendió.
 
-**Why:** El usuario pidió distinguir promotores que ya no están activos, pidió sombrear sus días desde que se inactivaron y aprobó usar `updatedAt` porque la fuente no conserva una fecha explícita ni historial de cambios de estado.
+**Why:** El usuario definió los tres colores y aprobó `updatedAt` como referencia de baja porque la fuente no conserva una fecha explícita ni historial de cambios de estado.
 
-**How to apply:** Propagar el estado y `updatedAt` desde el perfil unido a cada venta; no deducir actividad por la antigüedad de las ventas ni usar la fecha de sincronización de la base como sustituto. Para fuentes sin estado o fecha explícitos, no adivinar.
+**How to apply:** Propagar `users.created_at`, `users.status` y el `updatedAt` del perfil desde la fuente. No deducir actividad por antigüedad de ventas ni usar la fecha de sincronización como sustituto. Para registros sin fechas, no inventar límites.

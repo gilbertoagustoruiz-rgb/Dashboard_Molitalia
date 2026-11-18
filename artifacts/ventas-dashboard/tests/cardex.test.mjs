@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx';
-import { canjeProductUsage, dateOnly, promoterActiveStatus, promoterInactiveSince } from '../live-data.mjs';
+import { canjeProductUsage, dateOnly, promoterActiveStatus, promoterCreatedSince, promoterInactiveSince } from '../live-data.mjs';
 import { applyProductBrandCatalog, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicSalesByLocation, deriveMechanicsByCity, filterMarketTastingRows, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows, getMechanicName } from '../src/lib/sales.ts';
 import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
 
@@ -32,6 +32,8 @@ test('promoter status recognizes active and inactive source values without guess
   assert.equal(promoterActiveStatus('PENDIENTE'), undefined);
   assert.equal(promoterInactiveSince('INACTIVO', '2026-10-06T17:53:07.144Z'), '2026-10-06');
   assert.equal(promoterInactiveSince('ACTIVO', '2026-10-06T17:53:07.144Z'), undefined);
+  assert.equal(promoterCreatedSince('2026-09-09T05:50:28.646Z'), '2026-09-09');
+  assert.equal(promoterCreatedSince(''), undefined);
 });
 test('daily promoter data includes every day of every month with sales', () => {
   const dashboard = deriveDashboard([
@@ -55,6 +57,7 @@ test('daily promoter summary keeps different markets separate for the same perso
   ]);
   const rows = dashboard.promotoria.daily.filter((item) => item.promotor === 'Promotora 1');
   assert.deepEqual(rows.map((item) => item.mercado), ['Mercado A', 'Mercado B']);
+  assert.equal(rows[0]?.registrosPorFecha['2026-10-09'], 1);
 });
 
 const productBrandCatalog = [

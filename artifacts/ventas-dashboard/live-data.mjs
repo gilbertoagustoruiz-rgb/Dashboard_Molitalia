@@ -60,6 +60,10 @@ export function promoterInactiveSince(status, updatedAt) {
   return dateOnly(updatedAt) || undefined;
 }
 
+export function promoterCreatedSince(createdAt) {
+  return createdAt ? dateOnly(createdAt) || undefined : undefined;
+}
+
 function getPool() {
   if (!process.env.BELOW_TRADE_DATABASE_URL) {
     throw new Error('BELOW_TRADE_DATABASE_URL_NOT_CONFIGURED');
@@ -317,6 +321,10 @@ async function loadBelowTradeDashboardDataFromApi() {
       fecha: dateOnly(sale.date),
       promotor: promoter.name || promoterId || 'Sin dato',
       promotorActivo: promoterActiveStatus(promoter.status),
+      promotorCreadoDesde: promoterCreatedSince(
+        firstText(promoter, ['createdAt', 'created_at'])
+          || firstText(promoter.data, ['createdAt', 'created_at']),
+      ),
       promotorInactivoDesde: promoterInactiveSince(
         promoter.status,
         firstText(promoter, ['updatedAt', 'updated_at', 'record_updated_at'])
@@ -381,6 +389,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
         u.name AS promoter_name,
         u.role AS promoter_role,
         u.status AS promoter_status,
+        u.created_at AS promoter_created_at,
         COALESCE(NULLIF(u.data->>'updatedAt', ''), NULLIF(u.record_updated_at, '')) AS promoter_updated_at,
         COALESCE(
           to_jsonb(u)->>'dni',
@@ -454,6 +463,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       fecha: dateOnly(saleDate),
       promotor: row.promoter_name || promoterId || 'Sin dato',
       promotorActivo: promoterActiveStatus(row.promoter_status),
+      promotorCreadoDesde: promoterCreatedSince(row.promoter_created_at),
       promotorInactivoDesde: promoterInactiveSince(row.promoter_status, row.promoter_updated_at),
       rolPromotor: row.promoter_role || firstText(data, ['promoterRole', 'rolPromotor']),
       cliente: row.client_name || clientId || 'Sin dato',

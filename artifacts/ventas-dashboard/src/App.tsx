@@ -1263,9 +1263,11 @@ function CanjePhotoCell({ photos }: { photos: TrendPhoto[] }) {
 function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void; applyChartFilter: (key: keyof FilterState, value: string) => void; onSelectDate: (date: string) => void }) {
   const data = dashboard.promotoria;
   const promoterStatuses = new Map<string, boolean | undefined>();
+  const promoterCreationDates = new Map<string, string>();
   const promoterInactiveDates = new Map<string, string>();
   dashboard.rows.forEach((row) => {
     if (row.promotorActivo !== undefined) promoterStatuses.set(row.promotor, row.promotorActivo);
+    if (row.promotorCreadoDesde) promoterCreationDates.set(row.promotor, row.promotorCreadoDesde);
     if (row.promotorInactivoDesde) promoterInactiveDates.set(row.promotor, row.promotorInactivoDesde);
   });
   const canjeTotal = dashboard.rows.reduce((total, row) => total + row.canjesRealizados, 0);
@@ -1298,7 +1300,7 @@ function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }:
     <PromotoriaEvolutionChart data={evolution} rows={dashboard.rows} onSelect={onSelectDate} />
     <PromoterMonthlyTable data={data.monthly} promoterStatuses={promoterStatuses} />
     <PromoterWeeklyTable data={data.weekly} rows={dashboard.rows} promoterStatuses={promoterStatuses} />
-    <PromoterDailyTable data={data.daily} dates={data.dailyDates} dateRange={data.dateRange} promoterStatuses={promoterStatuses} promoterInactiveDates={promoterInactiveDates} />
+    <PromoterDailyTable data={data.daily} dates={data.dailyDates} dateRange={data.dateRange} promoterStatuses={promoterStatuses} promoterCreationDates={promoterCreationDates} promoterInactiveDates={promoterInactiveDates} />
   </section>;
 }
 
@@ -1452,7 +1454,7 @@ function PromoterMiniTrend({ data, categories }: { data: CategoryPoint<{ name: s
   </svg>;
 }
 
-function PromoterDailyTable({ data, dates, dateRange, promoterStatuses, promoterInactiveDates }: { data: PromotoriaData['daily']; dates: PromotoriaData['dailyDates']; dateRange: PromotoriaData['dateRange']; promoterStatuses: Map<string, boolean | undefined>; promoterInactiveDates: Map<string, string> }) {
+function PromoterDailyTable({ data, dates, dateRange, promoterStatuses, promoterCreationDates, promoterInactiveDates }: { data: PromotoriaData['daily']; dates: PromotoriaData['dailyDates']; dateRange: PromotoriaData['dateRange']; promoterStatuses: Map<string, boolean | undefined>; promoterCreationDates: Map<string, string>; promoterInactiveDates: Map<string, string> }) {
   const [metric, setMetric] = useState<'canjes' | 'soles' | 'unidades'>('canjes');
   const [selectedMonth, setSelectedMonth] = useState('all');
   const isMoney = metric === 'soles';
@@ -1470,7 +1472,6 @@ function PromoterDailyTable({ data, dates, dateRange, promoterStatuses, promoter
   }).filter((item) => activeMonth === 'all' || item.totalCanjes > 0 || item.totalSoles > 0 || item.totalUnidades > 0);
   const valueForDate = (item: PromotoriaData['daily'][number], date: string) => isMoney ? item.solesPorFecha[date] ?? 0 : isUnits ? item.unidadesPorFecha[date] ?? 0 : item.canjesPorFecha[date] ?? 0;
   const totalForItem = (item: typeof tableData[number]) => isMoney ? item.totalSoles : isUnits ? item.totalUnidades : item.totalCanjes;
-  const maximum = Math.max(1, ...tableData.flatMap((item) => visibleDates.map((date) => valueForDate(item, date.date))));
   const visibleRange = visibleDates.length
     ? { from: visibleDates[0].date, to: visibleDates[visibleDates.length - 1].date }
     : dateRange;
@@ -1496,7 +1497,11 @@ function PromoterDailyTable({ data, dates, dateRange, promoterStatuses, promoter
           <button type="button" onClick={() => setMetric('soles')} className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold transition-colors ${isMoney ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>Ventas S/</button>
            <button type="button" onClick={() => setMetric('unidades')} className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold transition-colors ${isUnits ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>Ventas Und.</button>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-[9px] font-semibold text-muted-foreground"><span className="h-3 w-3 rounded-sm bg-slate-600" />Gris oscuro desde updatedAt</span>
+        <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[9px] font-semibold text-muted-foreground">
+          <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-sm bg-black" />Antes del alta / desde la baja</span>
+          <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-sm bg-[#a8d08d]" />Con venta</span>
+          <span className="inline-flex items-center gap-1"><span className="h-3 w-3 rounded-sm bg-[#d9d9d9]" />Sin venta</span>
+        </span>
         <ElementExportActions targetId="promotoria-diario" fileName={`promotores-diario-${metric}`} rows={exportRows} />
       </div>
     </div>
@@ -1519,10 +1524,14 @@ function PromoterDailyTable({ data, dates, dateRange, promoterStatuses, promoter
           <td className={`sticky left-[460px] z-10 border-b border-r border-border/50 bg-card px-3 py-2 font-semibold group-hover:bg-secondary ${promoterNameColor(promoterStatuses.get(item.promotor))}`}>{item.promotor}</td>
           {visibleDates.map((date) => {
              const value = valueForDate(item, date.date);
-            const intensity = value / maximum;
+            const hasSale = (item.registrosPorFecha[date.date] ?? 0) > 0;
+            const createdSince = promoterCreationDates.get(item.promotor);
             const inactiveSince = promoterInactiveDates.get(item.promotor);
+            const beforeCreation = createdSince != null && date.date < createdSince;
             const afterInactivation = promoterStatuses.get(item.promotor) === false && inactiveSince != null && date.date >= inactiveSince;
-            return <td key={date.date} title={`${date.date}${afterInactivation ? ' · Desde inactivación' : ''}: ${isMoney ? formatMoney(value) : `${formatNumber(value)} ${isUnits ? 'unidades vendidas' : 'canjes entregados'}`}`} className={`border-b border-r border-border/50 px-1 py-2 text-center font-data font-bold ${afterInactivation ? 'text-white' : 'text-foreground'}`} style={{ backgroundColor: afterInactivation ? '#4b5563' : value ? `hsl(102 45% ${Math.round(94 - intensity * 48)}%)` : 'hsl(var(--card))' }}>{isMoney ? formatMoney(value) : formatNumber(value)}</td>;
+            const outsideEmployment = beforeCreation || afterInactivation;
+            const cellState = beforeCreation ? 'Antes de la creación' : afterInactivation ? 'Desde la baja' : hasSale ? 'Con venta' : 'Sin venta';
+            return <td key={date.date} title={`${date.date} · ${cellState}: ${isMoney ? formatMoney(value) : `${formatNumber(value)} ${isUnits ? 'unidades vendidas' : 'canjes entregados'}`}`} className={`border-b border-r border-border/50 px-1 py-2 text-center font-data font-bold ${outsideEmployment ? 'text-white' : 'text-slate-900'}`} style={{ backgroundColor: outsideEmployment ? '#000000' : hasSale ? '#a8d08d' : '#d9d9d9' }}>{isMoney ? formatMoney(value) : formatNumber(value)}</td>;
           })}
             <td className="sticky right-0 z-10 border-b border-l border-border/50 bg-card px-3 py-2 text-right font-data font-bold group-hover:bg-secondary">{isMoney ? formatMoney(item.totalSoles) : formatNumber(isUnits ? item.totalUnidades : item.totalCanjes)}</td>
         </tr>)}</tbody>
