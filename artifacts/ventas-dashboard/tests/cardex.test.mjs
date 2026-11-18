@@ -50,6 +50,20 @@ test('daily promoter data includes every day of every month with sales', () => {
   assert.equal(dailyRow?.totalCanjes, 6);
 });
 
+test('daily promoter summary starts on the first promoter creation date', () => {
+  const dashboard = deriveDashboard([
+    sale({ fecha: '2026-10-09', promotor: 'Promotora 1', promotorCreadoDesde: '2026-09-12', provincia: 'Piura' }),
+  ]);
+  assert.equal(dashboard.promotoria.dateRange.from, '2026-09-12');
+  assert.equal(dashboard.promotoria.dailyDates[0]?.date, '2026-09-12');
+});
+
+test('global operation start remains fixed when promoter rows are filtered', () => {
+  const filteredPromoter = sale({ fecha: '2026-10-09', promotor: 'Promotora 2', promotorCreadoDesde: '2026-10-01' });
+  const dashboard = deriveDashboard([filteredPromoter], [filteredPromoter], '2026-09-12');
+  assert.equal(dashboard.promotoria.dateRange.from, '2026-09-12');
+});
+
 test('daily promoter summary keeps different markets separate for the same person', () => {
   const dashboard = deriveDashboard([
     sale({ codigoVenta: 'market-1', promotor: 'Promotora 1', provincia: 'Piura', mercado: 'Mercado A', fecha: '2026-10-09', numeroCanjes: 1 }),

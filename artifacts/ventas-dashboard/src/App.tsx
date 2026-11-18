@@ -554,6 +554,10 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   }, []);
 
   const filteredRows = useMemo(() => filterRows(rows, filters), [rows, filters]);
+  const operationStartDate = useMemo(
+    () => rows.map((row) => row.promotorCreadoDesde).filter((date): date is string => Boolean(date)).sort()[0] ?? '',
+    [rows],
+  );
   const filteredStockRows = useMemo(() => warehouseModel
     ? filterWarehouseStockRows(stockRows, rows, filters)
     : filterRows(stockRows, {
@@ -573,7 +577,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       : undefined;
     return filterMarketTastingRows(marketTastingRows, filters, matchingWarehouses);
   }, [marketTastingRows, filters, stockSourceRows]);
-  const dashboard = useMemo(() => deriveDashboard(filteredRows, stockSourceRows), [filteredRows, stockSourceRows]);
+  const dashboard = useMemo(() => deriveDashboard(filteredRows, stockSourceRows, operationStartDate), [filteredRows, stockSourceRows, operationStartDate]);
   const brandManagement = useMemo(() => deriveBrandManagement(filteredRows, filters.marca), [filteredRows, filters.marca]);
   const totalUnits = useMemo(() => rows.reduce((total, row) => total + row.unidadesTotales, 0), [rows]);
   // Include central warehouse metadata as well as sales: some departments have

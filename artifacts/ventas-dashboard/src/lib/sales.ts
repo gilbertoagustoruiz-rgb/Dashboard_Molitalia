@@ -990,7 +990,7 @@ export function deriveMechanicSalesByLocation(rows: SalesRow[]): MechanicSalesBy
     || left.mercado.localeCompare(right.mercado, 'es'));
 }
 
-export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows): DashboardData {
+export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows, operationStartDate = ''): DashboardData {
   const sorted = [...rows].sort((a, b) => a.fecha.localeCompare(b.fecha));
   const rowsConCanje = rows.filter((row) => row.numeroCanjes > 0);
   const rowsSinCanje = rows.filter((row) => row.numeroCanjes <= 0);
@@ -1190,7 +1190,8 @@ export function deriveDashboard(rows: SalesRow[], stockRows: SalesRow[] = rows):
   const saleDates = [...new Set(rows.map((row) => row.fecha).filter(Boolean))].sort();
   const firstSaleDate = saleDates[0] ?? '';
   const lastSaleDate = saleDates.at(-1) ?? '';
-  const dailyStart = firstSaleDate ? `${firstSaleDate.slice(0, 7)}-01` : '';
+  const earliestPromoterStart = rows.map((row) => row.promotorCreadoDesde).filter((date): date is string => Boolean(date)).sort()[0] ?? '';
+  const dailyStart = operationStartDate || earliestPromoterStart || (firstSaleDate ? `${firstSaleDate.slice(0, 7)}-01` : '');
   const lastSaleMonth = lastSaleDate.slice(0, 7);
   const lastMonthDay = lastSaleDate
     ? new Date(Date.UTC(Number(lastSaleDate.slice(0, 4)), Number(lastSaleDate.slice(5, 7)), 0)).getUTCDate()
