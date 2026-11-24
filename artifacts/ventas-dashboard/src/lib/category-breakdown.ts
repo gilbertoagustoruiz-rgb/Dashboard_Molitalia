@@ -3,17 +3,18 @@ import type { SalesRow } from './sales';
 export const UNATTRIBUTED_CATEGORY = 'SIN CATEGORÍA';
 export const CATEGORY_COLORS: Record<string, string> = {
   MIXTO: '#ee8062',
-  CONFETI: '#8b6fcf',
+  CONFITE: '#8b6fcf',
   ABARROTES: '#4968a0',
   ALIMENTOS: '#36a99a',
   [UNATTRIBUTED_CATEGORY]: '#9aa4b2',
 };
-const CATEGORY_ORDER = ['MIXTO', 'CONFETI', 'ABARROTES', 'ALIMENTOS', UNATTRIBUTED_CATEGORY];
+const CATEGORY_ORDER = ['MIXTO', 'CONFITE', 'ABARROTES', 'ALIMENTOS', UNATTRIBUTED_CATEGORY];
 const EXTRA_COLORS = ['#c08339', '#b6608e', '#54899e', '#788f54'];
 
 export function categoryName(row: SalesRow) {
   const name = String(row.categoriaCliente || '').trim().toLocaleUpperCase('es');
   if (!name || name === 'SIN DATO' || name === 'SIN CATEGORIA' || name === UNATTRIBUTED_CATEGORY) return UNATTRIBUTED_CATEGORY;
+  if (name === 'CONFETI') return 'CONFITE';
   return name === 'ABARROTE' ? 'ABARROTES' : name;
 }
 

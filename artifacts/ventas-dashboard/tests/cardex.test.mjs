@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import { canjeProductUsage, dateOnly, promoterActiveStatus, promoterCreatedSince, promoterInactiveSince } from '../live-data.mjs';
 import { applyProductBrandCatalog, currentLimaDate, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicSalesByLocation, deriveMechanicsByCity, filterMarketTastingRows, setCascadingFilter, tastingStockUsed, tastingContactsForRow, parseWorkbook, emptyFilters, filterRows, filterWarehouseStockRows, getMechanicName } from '../src/lib/sales.ts';
 import { buildMarketTastingRows, buildWarehouseStockRows } from '../warehouse-data.mjs';
+import { categoryName } from '../src/lib/category-breakdown.ts';
 
 const sale = (overrides = {}) => ({
   codigoVenta: 'test', fecha: '2026-10-02', promotor: 'Test', rolPromotor: '',
@@ -14,6 +15,10 @@ const sale = (overrides = {}) => ({
   degustacionUtilizada: 240, stockDegustacionRestante: 47, canjesEntregados: 0,
   canjesRealizados: 0, stockCanjesRestante: 0, detalleStockCanjesRestante: '', estado: '',
   ...overrides,
+});
+
+test('customer category Confeti is displayed as Confite', () => {
+  assert.equal(categoryName(sale({ categoriaCliente: 'Confeti' })), 'CONFITE');
 });
 
 test('live timestamps resolve to the America/Lima calendar date', () => {

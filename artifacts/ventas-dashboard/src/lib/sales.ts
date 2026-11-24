@@ -88,7 +88,7 @@ function categoryAwareLimaLabel(location: string, categoryLabel: string) {
   const place = String(location ?? '').trim();
   if (normalizeLocationLabel(place) !== 'LIMA') return place;
   const category = normalizeLocationLabel(categoryLabel);
-  if (category === 'CONFETI') return 'LIMA CONFETI';
+  if (category === 'CONFETI' || category === 'CONFITE') return 'LIMA CONFITE';
   if (category === 'ABARROTE' || category === 'ABARROTES') return 'LIMA ABARROTES';
   return place;
 }
