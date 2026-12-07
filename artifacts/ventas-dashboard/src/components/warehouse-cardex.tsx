@@ -92,6 +92,21 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       used: row.consumoCanjeAlmacen ?? 0,
       current: row.saldoAlmacen ?? 0,
     })), [stockRows]);
+  const warehouseTastingRows = useMemo(() => (stockRows ?? [])
+    .filter((row) => row.tipo === 'ALMACEN_DEGUSTACION')
+    .map((row) => {
+      const current = row.saldoAlmacen ?? 0;
+      const used = row.consumoDegustacionAlmacen ?? 0;
+      return {
+        city: cityDisplayName(row) || 'Sin dato',
+        warehouseId: row.almacenId || row.almacen || '',
+        warehouse: row.almacen || row.almacenId || '',
+        product: row.producto,
+        initial: current + used,
+        used,
+        current,
+      };
+    }), [stockRows]);
   const warehouseInventoryRows = useMemo(() => {
     const warehouses = new Map<string, {
       warehouseId: string;
@@ -498,14 +513,15 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
     </div>
 
     <CanjeStockMatrix
-      title="Stock de canjes por ciudad y almacén"
-      rows={warehouseCanjeRows}
+      title="Stock de canjes y degustación por ciudad y almacén"
+      rows={[...warehouseCanjeRows, ...warehouseTastingRows]}
       initialLabel="Stock inicial"
-      usedLabel="Canje Utilizado"
+      usedLabel="Utilizado"
       currentLabel="Saldo actual"
-      emptyTitle="Sin saldos de canje por almacén"
-      targetId="almacen-canje-por-almacen"
-      fileName="kardex-promocional-por-almacen"
+      emptyTitle="Sin saldos de canje o degustación por almacén"
+      targetId="almacen-canje-y-degustacion-por-almacen"
+      fileName="stock-canjes-degustacion-ciudad-almacen"
+      productOrder={['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL', 'PANETON_900G', 'PANETON_85G']}
       renderExport={renderExport}
     />
 

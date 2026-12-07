@@ -21,12 +21,14 @@ type Group = {
   products: Map<string, Amounts>;
 };
 
-const PRODUCT_ORDER = ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL'];
+const DEFAULT_PRODUCT_ORDER = ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL'];
 const PRODUCT_NAMES: Record<string, string> = {
   AVENA: 'Avena Clásica',
   SPAGHETTI: 'Spaghetti',
   BATEA: 'Batea',
   MANDIL: 'Mandil',
+  PANETON_900G: 'Panetón 900 g',
+  PANETON_85G: 'Panetón 85 g',
 };
 const numberValue = (value: number) => Number.isFinite(Number(value)) ? Number(value) : 0;
 
@@ -37,6 +39,8 @@ function productId(value: string) {
   if (/SPAG/.test(normalized)) return 'SPAGHETTI';
   if (/BATEA/.test(normalized)) return 'BATEA';
   if (/MANDIL/.test(normalized)) return 'MANDIL';
+  if (/PANETON.*900|900.*PANETON/.test(normalized)) return 'PANETON_900G';
+  if (/PANETON.*85|85.*PANETON/.test(normalized)) return 'PANETON_85G';
   return normalized || 'SIN_DATO';
 }
 
@@ -56,6 +60,7 @@ export function CanjeStockMatrix({
   targetId,
   fileName,
   renderExport,
+  productOrder = DEFAULT_PRODUCT_ORDER,
 }: {
   title: string;
   rows: CanjeStockMatrixRow[];
@@ -66,6 +71,7 @@ export function CanjeStockMatrix({
   targetId: string;
   fileName: string;
   renderExport: Export;
+  productOrder?: string[];
 }) {
   const groups = new Map<string, Group>();
   const originalLabels = new Map<string, string>();
@@ -88,9 +94,9 @@ export function CanjeStockMatrix({
   const data = [...groups.values()].sort((left, right) =>
     left.city.localeCompare(right.city, 'es') || left.warehouse.localeCompare(right.warehouse, 'es'));
   const extraProducts = [...new Set(data.flatMap((group) => [...group.products.keys()]))]
-    .filter((id) => !PRODUCT_ORDER.includes(id))
+    .filter((id) => !productOrder.includes(id))
     .sort((left, right) => productLabel(left, originalLabels).localeCompare(productLabel(right, originalLabels), 'es'));
-  const products = [...PRODUCT_ORDER, ...extraProducts];
+  const products = [...productOrder, ...extraProducts];
   const totalsByProduct = new Map(products.map((id) => [id, { initial: 0, used: 0, current: 0 }]));
   data.forEach((group) => group.products.forEach((amounts, id) => {
     const total = totalsByProduct.get(id);

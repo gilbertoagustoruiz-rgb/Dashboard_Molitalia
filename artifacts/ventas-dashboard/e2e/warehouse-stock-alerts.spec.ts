@@ -149,6 +149,14 @@ test("Kardex aplica umbrales de stock bajo distintos según la región del almac
   await expect(stockSummary).not.toContainText("Sin saldo");
   await expect(stockSummary).toContainText("Total general");
 
+  const warehouseStockMatrix = page.locator('[data-export-id="almacen-canje-y-degustacion-por-almacen"]');
+  await expect(warehouseStockMatrix).toContainText("Stock de canjes y degustación por ciudad y almacén");
+  await expect(warehouseStockMatrix).toContainText("Panetón 900 g");
+  const tastingWarehouseRow = warehouseStockMatrix.locator("tbody tr").filter({ hasText: "Cusco" });
+  await expect(tastingWarehouseRow).toContainText("10");
+  await expect(tastingWarehouseRow).toContainText("2");
+  await expect(tastingWarehouseRow).toContainText("8");
+
   const panels = [
     page.getByTestId("global-warehouse-inventory"),
     stockSummary,
