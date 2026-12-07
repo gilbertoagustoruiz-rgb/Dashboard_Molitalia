@@ -156,6 +156,27 @@ test("Kardex aplica umbrales de stock bajo distintos según la región del almac
   await expect(tastingWarehouseRow).toContainText("10");
   await expect(tastingWarehouseRow).toContainText("2");
   await expect(tastingWarehouseRow).toContainText("8");
+  const matrixScroll = await warehouseStockMatrix.locator("table").evaluate((table) => {
+    const wrapper = table.parentElement as HTMLElement;
+    wrapper.scrollLeft = wrapper.scrollWidth;
+    const wrapperLeft = wrapper.getBoundingClientRect().left;
+    const cityCell = table.querySelector("tbody tr td:first-child")!;
+    const warehouseCell = table.querySelector("tbody tr td:nth-child(2)")!;
+    return {
+      height: wrapper.clientHeight,
+      cityOffset: cityCell.getBoundingClientRect().left - wrapperLeft,
+      warehouseOffset: warehouseCell.getBoundingClientRect().left - wrapperLeft,
+      cityPosition: getComputedStyle(cityCell).position,
+      warehousePosition: getComputedStyle(warehouseCell).position,
+    };
+  });
+  expect(matrixScroll.height).toBeLessThanOrEqual(420);
+  expect(matrixScroll.cityPosition).toBe("sticky");
+  expect(matrixScroll.warehousePosition).toBe("sticky");
+  expect(matrixScroll.cityOffset).toBeGreaterThanOrEqual(-1);
+  expect(matrixScroll.cityOffset).toBeLessThan(2);
+  expect(matrixScroll.warehouseOffset).toBeGreaterThanOrEqual(139);
+  expect(matrixScroll.warehouseOffset).toBeLessThan(142);
 
   const panels = [
     page.getByTestId("global-warehouse-inventory"),

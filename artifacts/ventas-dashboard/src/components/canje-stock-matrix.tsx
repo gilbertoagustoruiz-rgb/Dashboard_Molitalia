@@ -128,41 +128,43 @@ export function CanjeStockMatrix({
     }, { Ciudad: 'Total general', Almacén: '' })] : []),
   ];
 
-  const th = 'px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground';
+  const th = 'px-2 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground';
   const thRight = th.replace('text-left', 'text-right');
-  const td = 'px-3 py-2 text-xs';
-  const tdRight = 'px-3 py-2 text-right text-xs font-data tabular-nums';
+  const td = 'px-2 py-1.5 text-xs';
+  const tdRight = 'px-2 py-1.5 text-right text-xs font-data tabular-nums';
+  const citySticky = 'sticky left-0 z-10 w-[140px] min-w-[140px] bg-card shadow-[1px_0_0_hsl(var(--border))]';
+  const warehouseSticky = 'sticky left-[140px] z-10 w-[180px] min-w-[180px] bg-card shadow-[1px_0_0_hsl(var(--border))]';
 
   return <article className="panel mt-4 overflow-hidden rounded-lg" data-export-id={targetId}>
-    <div className="flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
+    <div className="flex flex-wrap items-end justify-between gap-3 p-2.5 sm:p-3">
       <h3 className="font-display text-sm font-semibold">{title}</h3>
       {data.length > 0 && <div className="no-print">{renderExport(targetId, fileName, exportRows)}</div>}
     </div>
     {data.length === 0 ? <div className="m-3 rounded-lg border border-dashed border-border bg-secondary/40 p-6 text-center">
       <p className="font-display text-sm font-semibold">{emptyTitle}</p>
-    </div> : <div className="overflow-x-auto scrollbar-thin">
-      <table className="w-full min-w-[1440px] text-left text-[11px]">
-        <thead className="bg-secondary/55 text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+    </div> : <div className="max-h-[420px] overflow-auto scrollbar-thin">
+      <table className="w-full min-w-[1440px] table-fixed text-left text-[11px]">
+        <thead className="sticky top-0 z-20 bg-secondary text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
           <tr>
-            <th rowSpan={2} className="px-4 py-2.5 align-middle">Ciudad</th>
-            <th rowSpan={2} className="px-4 py-2.5 align-middle">Almacén</th>
-            {products.map((id) => <th key={id} colSpan={3} className="border-l border-border px-3 py-2.5 text-center">{productLabel(id, originalLabels)}</th>)}
+            <th rowSpan={2} className={`${citySticky} sticky top-0 z-30 px-2 py-1.5 align-middle`}>Ciudad</th>
+            <th rowSpan={2} className={`${warehouseSticky} sticky top-0 z-30 px-2 py-1.5 align-middle`}>Almacén</th>
+            {products.map((id) => <th key={id} colSpan={3} className="border-l border-border px-2 py-1.5 text-center">{productLabel(id, originalLabels)}</th>)}
           </tr>
           <tr>{products.map((id) => <FragmentHeader key={id} initialLabel={initialLabel} usedLabel={usedLabel} currentLabel={currentLabel} thRight={thRight} />)}</tr>
         </thead>
         <tbody className="divide-y divide-border/40">
           {data.map((group) => <tr key={JSON.stringify([group.city, group.warehouseId])}>
-            <td className={`${td} font-semibold`}>{group.city}</td>
-            <td className={td}>{group.warehouse}</td>
+            <td className={`${citySticky} ${td} font-semibold`}>{group.city}</td>
+            <td className={`${warehouseSticky} ${td}`}>{group.warehouse}</td>
             {products.map((id) => {
               const amounts = group.products.get(id) ?? { initial: 0, used: 0, current: 0 };
               return <FragmentCells key={id} amounts={amounts} tdRight={tdRight} />;
             })}
           </tr>)}
         </tbody>
-        <tfoot className="border-t border-border bg-secondary/35">
+        <tfoot className="sticky bottom-0 z-20 border-t border-border bg-secondary">
           <tr>
-            <td colSpan={2} className="px-4 py-2.5 font-bold">Total general</td>
+            <td colSpan={2} className={`${citySticky} sticky bottom-0 z-30 bg-secondary px-2 py-1.5 font-bold`}>Total general</td>
             {products.map((id) => {
               const amounts = totalsByProduct.get(id) ?? { initial: 0, used: 0, current: 0 };
               return <FragmentTotal key={id} amounts={amounts} tdRight={tdRight} />;
