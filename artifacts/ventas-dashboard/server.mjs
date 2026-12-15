@@ -147,6 +147,66 @@ async function handleApi(request, response, pathname) {
   sendJson(response, 404, { error: 'Ruta no encontrada.' });
 }
 
+// --- Instantánea compartida -------------------------------------------------
+// Una sola consulta a la base sirve a todas las pestañas abiertas. Antes cada
+// pestaña consultaba la base completa cada 5 s, lo que saturaba el CPU en Render.
+const refreshIntervalMs = Math.max(5_000, Number(process.env.DASHBOARD_REFRESH_MS) || 30_000);
+const snapshotCache = { json: '', signature: '', fetchedAt: 0, inflight: null };
+const streamClients = new Set();
+let streamPoll;
+
+function refreshSnapshot() {
+  if (snapshotCache.inflight) return snapshotCache.inflight;
+  snapshotCache.inflight = (async () => {
+    try {
+      const payload = await loadBelowTradeDashboardData();
+      const signature = createHash('sha256').update(dashboardSignature(payload)).digest('base64');
+      const changed = signature !== snapshotCache.signature;
+      snapshotCache.json = JSON.stringify(payload);
+      snapshotCache.signature = signature;
+      snapshotCache.fetchedAt = Date.now();
+      return { changed };
+    } finally {
+      snapshotCache.inflight = null;
+    }
+  })();
+  return snapshotCache.inflight;
+}
+
+async function getSnapshotJson() {
+  if (!snapshotCache.json || Date.now() - snapshotCache.fetchedAt >= refreshIntervalMs) {
+    try {
+      await refreshSnapshot();
+    } catch (error) {
+      if (!snapshotCache.json) throw error;
+    }
+  }
+  return snapshotCache.json;
+}
+
+function broadcast(text) {
+  for (const client of streamClients) client.write(text);
+}
+
+function startStreamPolling() {
+  if (streamPoll) return;
+  streamPoll = setInterval(async () => {
+    if (!streamClients.size) return;
+    try {
+      const { changed } = await refreshSnapshot();
+      if (changed) broadcast(`data: ${snapshotCache.json}\n\n`);
+    } catch {
+      broadcast(': fuente no disponible\n\n');
+    }
+  }, refreshIntervalMs);
+}
+
+function stopStreamPollingIfIdle() {
+  if (streamClients.size || !streamPoll) return;
+  clearInterval(streamPoll);
+  streamPoll = undefined;
+}
+
 async function handleDashboardData(request, response) {
   if (!isSameOrigin(request)) {
     sendJson(response, 403, { error: 'Solicitud no permitida.' });
@@ -157,7 +217,9 @@ async function handleDashboardData(request, response) {
     return;
   }
   try {
-    sendJson(response, 200, await loadBelowTradeDashboardData());
+    const json = await getSnapshotJson();
+    response.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    response.end(json);
   } catch {
     sendJson(response, 503, { error: 'No se pudo consultar Below Trade Panetones.' });
   }
@@ -190,33 +252,19 @@ async function handleDashboardEvents(request, response) {
     'X-Accel-Buffering': 'no',
   });
 
-  let closed = false;
-  let lastSignature = '';
-  const sendSnapshot = async (force = false) => {
-    if (closed) return;
-    try {
-      const payload = await loadBelowTradeDashboardData();
-      const signature = dashboardSignature(payload);
-      if (force || signature !== lastSignature) {
-        lastSignature = signature;
-        response.write(`data: ${JSON.stringify(payload)}\n\n`);
-      }
-    } catch {
-      if (!closed) response.write(': fuente no disponible\n\n');
-    }
-  };
-  const poll = setInterval(() => void sendSnapshot(), 5_000);
-  const heartbeat = setInterval(() => {
-    if (!closed) response.write(': keep-alive\n\n');
-  }, 15_000);
-  const close = () => {
-    if (closed) return;
-    closed = true;
-    clearInterval(poll);
+  streamClients.add(response);
+  startStreamPolling();
+  const heartbeat = setInterval(() => response.write(': keep-alive\n\n'), 15_000);
+  request.on('close', () => {
     clearInterval(heartbeat);
-  };
-  request.on('close', close);
-  await sendSnapshot(true);
+    streamClients.delete(response);
+    stopStreamPollingIfIdle();
+  });
+  try {
+    response.write(`data: ${await getSnapshotJson()}\n\n`);
+  } catch {
+    response.write(': fuente no disponible\n\n');
+  }
 }
 
 async function handleDashboardPhoto(request, response, pathname) {
