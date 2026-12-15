@@ -5,8 +5,9 @@ services:
   - type: web
     name: molitalia-dashboard-gerencial
     runtime: node
-    plan: starter            # "free" también sirve, pero se duerme tras 15 min sin uso
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @workspace/ventas-dashboard run build
+    plan: free
+    region: virginia
+    buildCommand: npx -y pnpm@10.26.1 install --frozen-lockfile && npx -y pnpm@10.26.1 --filter @workspace/ventas-dashboard run build
     startCommand: cd artifacts/ventas-dashboard && NODE_ENV=production node server.mjs
     healthCheckPath: /
     autoDeploy: true
