@@ -374,7 +374,7 @@ async function loadBelowTradeDashboardDataFromApi() {
 
 async function loadBelowTradeDashboardDataFromDatabase() {
   const database = getPool();
-  const [salesResult, warehousesResult, warehouseMovementsResult, marketsResult, productBrandCatalog] = await Promise.all([
+  const [salesResult, warehousesResult, warehouseMovementsResult, marketsResult, productBrandCatalog, promoterUsersResult] = await Promise.all([
     database.query(`
       SELECT
         s.*,
@@ -428,7 +428,56 @@ async function loadBelowTradeDashboardDataFromDatabase() {
     database.query('SELECT * FROM public.warehouse_movements ORDER BY movement_date, id'),
     database.query('SELECT * FROM public.markets ORDER BY name, id'),
     loadProductBrandCatalog(database),
+    // Todos los usuarios promotores creados en el app (tengan o no ventas),
+    // con el primer mercado de su asignación.
+    database.query(`
+      SELECT DISTINCT ON (u.id)
+        u.id,
+        u.name,
+        u.role,
+        u.status,
+        u.created_at,
+        COALESCE(NULLIF(u.data->>'updatedAt', ''), NULLIF(u.record_updated_at, '')) AS updated_at,
+        COALESCE(
+          to_jsonb(u)->>'dni',
+          to_jsonb(u)->>'document',
+          to_jsonb(u)->>'documentNumber',
+          to_jsonb(u)->>'document_number',
+          to_jsonb(u)->>'numeroDocumento',
+          to_jsonb(u)->>'documento'
+        ) AS document,
+        m.name AS market_name,
+        m.region,
+        m.department,
+        m.province,
+        m.district
+      FROM public.users u
+      LEFT JOIN public.assignments a ON a.promoter_id = u.id
+      LEFT JOIN public.markets m ON m.id = a.market_ids[1]
+      WHERE UPPER(COALESCE(u.role, '')) LIKE '%PROMOTOR%'
+      ORDER BY u.id
+    `).catch(() => ({ rows: [] })),
   ]);
+
+  const promoterRoster = promoterUsersResult.rows
+    .filter((user) => !isExcludedPromoter({
+      id: String(user.id || ''),
+      name: user.name,
+      profile: { documentNumber: user.document },
+      metadata: [],
+    }))
+    .map((user) => ({
+      promotor: user.name || String(user.id || 'Sin dato'),
+      rolPromotor: user.role || '',
+      promotorActivo: promoterActiveStatus(user.status),
+      promotorCreadoDesde: promoterCreatedSince(user.created_at),
+      promotorInactivoDesde: promoterInactiveSince(user.status, user.updated_at),
+      mercado: user.market_name || '',
+      region: user.region || '',
+      departamento: user.department || '',
+      provincia: user.province || '',
+      distrito: user.district || '',
+    }));
 
   const rows = salesResult.rows.filter((row) => {
     const data = row.data && typeof row.data === 'object' ? row.data : {};
@@ -498,6 +547,7 @@ async function loadBelowTradeDashboardDataFromDatabase() {
   return {
     rows,
     productBrandCatalog,
+    promoterRoster,
     stockRows: buildWarehouseStockRows(warehousesResult.rows, warehouseMovementsResult.rows, marketsResult.rows, new Map(), blankSalesRow),
     marketTastingRows: buildMarketTastingRows(warehousesResult.rows, marketsResult.rows, warehouseMovementsResult.rows),
     stockModel: 'warehouse',

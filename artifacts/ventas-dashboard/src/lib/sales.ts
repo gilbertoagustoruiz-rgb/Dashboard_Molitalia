@@ -1314,6 +1314,37 @@ export function filterMarketTastingRows(rows: MarketTastingRow[], filters: Filte
     && (!allowedWarehouseKeys || allowedWarehouseKeys.has(row.warehouseId) || allowedWarehouseKeys.has(row.warehouse)));
 }
 
+export type PromoterRosterEntry = {
+  promotor: string;
+  rolPromotor: string;
+  promotorActivo?: boolean;
+  promotorCreadoDesde?: string;
+  promotorInactivoDesde?: string;
+  mercado: string;
+  region: string;
+  departamento: string;
+  provincia: string;
+  distrito: string;
+};
+
+/**
+ * Usuarios promotores creados en el app que respetan los filtros globales de
+ * ubicación, mercado y promotor. Con filtros de producto/almacén/tipo activos
+ * no se agregan (no tienen ventas que coincidan).
+ */
+export function filterPromoterRoster(roster: PromoterRosterEntry[], filters: FilterState) {
+  if (filters.almacen || filters.tipo || filters.mecanica || filters.marca || filters.producto) return [];
+  return roster.filter((entry) => {
+    if (isExcludedPromoterRow(entry)) return false;
+    const location = { region: entry.region, provincia: entry.provincia, categoriaCliente: '' };
+    return matchesLocationLabel(regionDisplayName(location), filters.region)
+      && matchesLocationLabel(entry.departamento, filters.departamento)
+      && matchesLocationLabel(cityDisplayName(location), filters.provincia)
+      && (!filters.mercado || entry.mercado === filters.mercado)
+      && (!filters.promotor || entry.promotor === filters.promotor);
+  });
+}
+
 export function filterRows(rows: SalesRow[], filters: FilterState) {
   return rows.filter((row) => {
     if (filters.from && row.fecha < filters.from) return false;

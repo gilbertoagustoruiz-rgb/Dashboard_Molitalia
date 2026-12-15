@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, Tags, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { applyProductBrandCatalog, contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicSalesByLocation, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterMarketTastingRows, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, setCascadingFilter, cityDisplayName, regionDisplayName, warehouseDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type ProductBrandCatalogEntry, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { applyProductBrandCatalog, contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicSalesByLocation, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterMarketTastingRows, filterPromoterRoster, filterRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, setCascadingFilter, cityDisplayName, regionDisplayName, warehouseDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type ProductBrandCatalogEntry, type PromoterRosterEntry, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -419,6 +419,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   const [stockRows, setStockRows] = useState<SalesRow[]>([]);
   const [productBrandCatalog, setProductBrandCatalog] = useState<ProductBrandCatalogEntry[]>([]);
   const [marketTastingRows, setMarketTastingRows] = useState<MarketTastingRow[]>([]);
+  const [promoterRoster, setPromoterRoster] = useState<PromoterRosterEntry[]>([]);
   const [warehouseModel, setWarehouseModel] = useState(false);
   const [fileName, setFileName] = useState('ventas-base.xlsx');
   const [loading, setLoading] = useState(true);
@@ -485,7 +486,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       try {
         const response = await fetch(dashboardDataApi, { cache: 'no-store' });
         if (!response.ok) throw new Error('La base conectada no está disponible.');
-        const payload = await response.json() as { rows?: SalesRow[]; stockRows?: SalesRow[]; marketTastingRows?: MarketTastingRow[]; productBrandCatalog?: ProductBrandCatalogEntry[]; source?: string; stockModel?: string };
+        const payload = await response.json() as { rows?: SalesRow[]; stockRows?: SalesRow[]; marketTastingRows?: MarketTastingRow[]; productBrandCatalog?: ProductBrandCatalogEntry[]; promoterRoster?: PromoterRosterEntry[]; source?: string; stockModel?: string };
         if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows) || !Array.isArray(payload.marketTastingRows) || !Array.isArray(payload.productBrandCatalog)) throw new Error('La base conectada devolvió un formato inválido.');
         if (cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return true;
         setError('');
@@ -493,6 +494,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
         setRows(applyProductBrandCatalog(payload.rows.filter((row) => !isExcludedPromoterRow(row)), payload.productBrandCatalog));
         setStockRows(applyProductBrandCatalog(payload.stockRows.filter((row) => !isExcludedPromoterRow(row)), payload.productBrandCatalog));
         setMarketTastingRows(payload.marketTastingRows);
+        setPromoterRoster(Array.isArray(payload.promoterRoster) ? payload.promoterRoster : []);
         setWarehouseModel(payload.stockModel === 'warehouse');
         setFileName(payload.source || 'Below Trade Panetones');
         if (initial) {
@@ -516,13 +518,14 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
       };
       eventSource.onmessage = (event) => {
         try {
-          const payload = JSON.parse(event.data) as { rows?: SalesRow[]; stockRows?: SalesRow[]; marketTastingRows?: MarketTastingRow[]; productBrandCatalog?: ProductBrandCatalogEntry[]; source?: string; stockModel?: string };
+          const payload = JSON.parse(event.data) as { rows?: SalesRow[]; stockRows?: SalesRow[]; marketTastingRows?: MarketTastingRow[]; productBrandCatalog?: ProductBrandCatalogEntry[]; promoterRoster?: PromoterRosterEntry[]; source?: string; stockModel?: string };
           if (!Array.isArray(payload.rows) || !Array.isArray(payload.stockRows) || !Array.isArray(payload.marketTastingRows) || !Array.isArray(payload.productBrandCatalog) || cancelled || !liveDatabaseEnabled.current || initialLoadVersion !== loadVersion.current) return;
           setError('');
           setProductBrandCatalog(payload.productBrandCatalog);
           setRows(applyProductBrandCatalog(payload.rows.filter((row) => !isExcludedPromoterRow(row)), payload.productBrandCatalog));
           setStockRows(applyProductBrandCatalog(payload.stockRows.filter((row) => !isExcludedPromoterRow(row)), payload.productBrandCatalog));
           setMarketTastingRows(payload.marketTastingRows);
+          setPromoterRoster(Array.isArray(payload.promoterRoster) ? payload.promoterRoster : []);
           setWarehouseModel(payload.stockModel === 'warehouse');
           setFileName(payload.source || 'Below Trade Panetones · SSE en vivo');
         } catch {
@@ -554,6 +557,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   }, []);
 
   const filteredRows = useMemo(() => filterRows(rows, filters), [rows, filters]);
+  const visiblePromoterRoster = useMemo(() => filterPromoterRoster(promoterRoster, filters), [promoterRoster, filters]);
   const operationStartDate = useMemo(
     () => rows.map((row) => row.promotorCreadoDesde).filter((date): date is string => Boolean(date)).sort()[0] ?? '',
     [rows],
@@ -684,7 +688,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
                   : activeView === 'tendencias'
                      ? <TrendsView rows={filteredRows} onSelectPeriod={applyDateRangeFilter} />
                     : activeView === 'promotoria'
-                       ? <PromotoriaView dashboard={dashboard} onSelect={(name) => applyChartFilter('promotor', name)} applyChartFilter={applyChartFilter} onSelectDate={(date) => applyDateRangeFilter(date, date)} />
+                       ? <PromotoriaView dashboard={dashboard} roster={visiblePromoterRoster} onSelect={(name) => applyChartFilter('promotor', name)} applyChartFilter={applyChartFilter} onSelectDate={(date) => applyDateRangeFilter(date, date)} />
                        : null}
             </>
           )}
@@ -1264,11 +1268,16 @@ function CanjePhotoCell({ photos }: { photos: TrendPhoto[] }) {
   </div>;
 }
 
-function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }: { dashboard: ReturnType<typeof deriveDashboard>; onSelect: (name: string) => void; applyChartFilter: (key: keyof FilterState, value: string) => void; onSelectDate: (date: string) => void }) {
+function PromotoriaView({ dashboard, roster, onSelect, applyChartFilter, onSelectDate }: { dashboard: ReturnType<typeof deriveDashboard>; roster: PromoterRosterEntry[]; onSelect: (name: string) => void; applyChartFilter: (key: keyof FilterState, value: string) => void; onSelectDate: (date: string) => void }) {
   const data = dashboard.promotoria;
   const promoterStatuses = new Map<string, boolean | undefined>();
   const promoterCreationDates = new Map<string, string>();
   const promoterInactiveDates = new Map<string, string>();
+  roster.forEach((entry) => {
+    if (entry.promotorActivo !== undefined) promoterStatuses.set(entry.promotor, entry.promotorActivo);
+    if (entry.promotorCreadoDesde) promoterCreationDates.set(entry.promotor, entry.promotorCreadoDesde);
+    if (entry.promotorInactivoDesde) promoterInactiveDates.set(entry.promotor, entry.promotorInactivoDesde);
+  });
   dashboard.rows.forEach((row) => {
     if (row.promotorActivo !== undefined) promoterStatuses.set(row.promotor, row.promotorActivo);
     if (row.promotorCreadoDesde) promoterCreationDates.set(row.promotor, row.promotorCreadoDesde);
@@ -1304,7 +1313,7 @@ function PromotoriaView({ dashboard, onSelect, applyChartFilter, onSelectDate }:
     <PromotoriaEvolutionChart data={evolution} rows={dashboard.rows} onSelect={onSelectDate} />
     <PromoterMonthlyTable data={data.monthly} promoterStatuses={promoterStatuses} />
     <PromoterWeeklyTable data={data.weekly} rows={dashboard.rows} promoterStatuses={promoterStatuses} />
-    <PromoterDailyTable data={data.daily} dates={data.dailyDates} dateRange={data.dateRange} promoterStatuses={promoterStatuses} promoterCreationDates={promoterCreationDates} promoterInactiveDates={promoterInactiveDates} />
+    <PromoterDailyTable data={data.daily} roster={roster} dates={data.dailyDates} dateRange={data.dateRange} promoterStatuses={promoterStatuses} promoterCreationDates={promoterCreationDates} promoterInactiveDates={promoterInactiveDates} />
   </section>;
 }
 
@@ -1458,7 +1467,7 @@ function PromoterMiniTrend({ data, categories }: { data: CategoryPoint<{ name: s
   </svg>;
 }
 
-function PromoterDailyTable({ data, dates, dateRange, promoterStatuses, promoterCreationDates, promoterInactiveDates }: { data: PromotoriaData['daily']; dates: PromotoriaData['dailyDates']; dateRange: PromotoriaData['dateRange']; promoterStatuses: Map<string, boolean | undefined>; promoterCreationDates: Map<string, string>; promoterInactiveDates: Map<string, string> }) {
+function PromoterDailyTable({ data, roster, dates, dateRange, promoterStatuses, promoterCreationDates, promoterInactiveDates }: { data: PromotoriaData['daily']; roster: PromoterRosterEntry[]; dates: PromotoriaData['dailyDates']; dateRange: PromotoriaData['dateRange']; promoterStatuses: Map<string, boolean | undefined>; promoterCreationDates: Map<string, string>; promoterInactiveDates: Map<string, string> }) {
   const [metric, setMetric] = useState<'canjes' | 'soles' | 'unidades'>('canjes');
   const [selectedMonth, setSelectedMonth] = useState('all');
   const isMoney = metric === 'soles';
@@ -1468,12 +1477,52 @@ function PromoterDailyTable({ data, dates, dateRange, promoterStatuses, promoter
   const activeMonth = selectedMonth === 'all' || months.includes(selectedMonth) ? selectedMonth : 'all';
   const monthLabel = (month: string) => new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T12:00:00Z`));
   const visibleDates = activeMonth === 'all' ? dates : dates.filter((date) => date.date.startsWith(activeMonth));
-  const tableData = data.map((item) => {
+  const [search, setSearch] = useState('');
+  const [cityFilter, setCityFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [salesFilter, setSalesFilter] = useState<'all' | 'with' | 'without'>('all');
+  // Une los promotores con ventas con todos los usuarios creados en el app (sin ventas = fila en cero).
+  const allPromoters = useMemo(() => {
+    const withSales = new Set(data.map((item) => item.promotor));
+    const missing = roster
+      .filter((entry) => !withSales.has(entry.promotor))
+      .map((entry): PromotoriaData['daily'][number] => ({
+        promotor: entry.promotor,
+        ciudad: cityDisplayName({ provincia: entry.provincia, categoriaCliente: '' }) || 'Sin dato',
+        categoria: entry.rolPromotor || 'Sin dato',
+        mercado: entry.mercado || 'Sin dato',
+        registrosPorFecha: {}, canjesPorFecha: {}, totalCanjes: 0, solesPorFecha: {}, totalSoles: 0, unidadesPorFecha: {}, totalUnidades: 0,
+      }));
+    return [...data, ...missing].sort((left, right) => left.ciudad.localeCompare(right.ciudad) || left.categoria.localeCompare(right.categoria) || left.mercado.localeCompare(right.mercado) || left.promotor.localeCompare(right.promotor));
+  }, [data, roster]);
+  const normalizeText = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const cityOptions = [...new Set(allPromoters.map((item) => item.ciudad))].sort((a, b) => a.localeCompare(b));
+  const categoryOptions = [...new Set(allPromoters.map((item) => item.categoria))].sort((a, b) => a.localeCompare(b));
+  const searchTerms = normalizeText(search).split(/\s+/).filter(Boolean);
+  const hasLocalFilters = Boolean(search || cityFilter || categoryFilter || statusFilter !== 'all' || salesFilter !== 'all');
+  const clearLocalFilters = () => { setSearch(''); setCityFilter(''); setCategoryFilter(''); setStatusFilter('all'); setSalesFilter('all'); };
+  const withTotals = allPromoters.map((item) => {
     const totalCanjes = visibleDates.reduce((sum, date) => sum + (item.canjesPorFecha[date.date] ?? 0), 0);
     const totalSoles = visibleDates.reduce((sum, date) => sum + (item.solesPorFecha[date.date] ?? 0), 0);
     const totalUnidades = visibleDates.reduce((sum, date) => sum + (item.unidadesPorFecha[date.date] ?? 0), 0);
     return { ...item, totalCanjes, totalSoles, totalUnidades };
-  }).filter((item) => activeMonth === 'all' || item.totalCanjes > 0 || item.totalSoles > 0 || item.totalUnidades > 0);
+  });
+  const tableData = withTotals.filter((item) => {
+    const hasActivity = item.totalCanjes > 0 || item.totalSoles > 0 || item.totalUnidades > 0;
+    if (salesFilter === 'with' && !hasActivity) return false;
+    if (salesFilter === 'without' && hasActivity) return false;
+    if (cityFilter && item.ciudad !== cityFilter) return false;
+    if (categoryFilter && item.categoria !== categoryFilter) return false;
+    const status = promoterStatuses.get(item.promotor);
+    if (statusFilter === 'active' && status === false) return false;
+    if (statusFilter === 'inactive' && status !== false) return false;
+    if (searchTerms.length) {
+      const haystack = normalizeText(`${item.promotor} ${item.mercado} ${item.ciudad} ${item.categoria}`);
+      if (!searchTerms.every((term) => haystack.includes(term))) return false;
+    }
+    return true;
+  });
   const valueForDate = (item: PromotoriaData['daily'][number], date: string) => isMoney ? item.solesPorFecha[date] ?? 0 : isUnits ? item.unidadesPorFecha[date] ?? 0 : item.canjesPorFecha[date] ?? 0;
   const totalForItem = (item: typeof tableData[number]) => isMoney ? item.totalSoles : isUnits ? item.totalUnidades : item.totalCanjes;
   const visibleRange = visibleDates.length
@@ -1509,6 +1558,32 @@ function PromoterDailyTable({ data, dates, dateRange, promoterStatuses, promoter
         <ElementExportActions targetId="promotoria-diario" fileName={`promotores-diario-${metric}`} rows={exportRows} />
       </div>
     </div>
+    <div className="flex flex-wrap items-center gap-2 border-b border-border bg-secondary/30 px-3.5 py-2.5 sm:px-4">
+      <div className="relative min-w-[220px] flex-1 sm:max-w-[320px]">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar usuario, mercado o ciudad…" aria-label="Buscar en el resumen diario por promotor" className="h-8 w-full rounded-md border border-border bg-background pl-8 pr-2 text-[11px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40" />
+      </div>
+      <select aria-label="Filtrar por ciudad" value={cityFilter} onChange={(event) => setCityFilter(event.target.value)} className="h-8 max-w-[170px] rounded-md border border-border bg-background px-2 text-[10px] font-semibold text-foreground">
+        <option value="">Todas las ciudades</option>
+        {cityOptions.map((city) => <option key={city} value={city}>{city}</option>)}
+      </select>
+      <select aria-label="Filtrar por categoría" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} className="h-8 max-w-[190px] rounded-md border border-border bg-background px-2 text-[10px] font-semibold text-foreground">
+        <option value="">Todas las categorías</option>
+        {categoryOptions.map((category) => <option key={category} value={category}>{category}</option>)}
+      </select>
+      <select aria-label="Filtrar por estado del usuario" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)} className="h-8 rounded-md border border-border bg-background px-2 text-[10px] font-semibold text-foreground">
+        <option value="all">Activos e inactivos</option>
+        <option value="active">Solo activos</option>
+        <option value="inactive">Solo inactivos</option>
+      </select>
+      <select aria-label="Filtrar por ventas" value={salesFilter} onChange={(event) => setSalesFilter(event.target.value as typeof salesFilter)} className="h-8 rounded-md border border-border bg-background px-2 text-[10px] font-semibold text-foreground">
+        <option value="all">Con y sin ventas</option>
+        <option value="with">Solo con ventas</option>
+        <option value="without">Solo sin ventas</option>
+      </select>
+      {hasLocalFilters && <button type="button" onClick={clearLocalFilters} className="h-8 rounded-md px-2.5 text-[10px] font-bold text-primary hover:bg-primary/10">Limpiar filtros</button>}
+      <span className="ml-auto text-[10px] font-semibold text-muted-foreground">{formatNumber(tableData.length)} de {formatNumber(withTotals.length)} usuarios</span>
+    </div>
     <div className="scrollbar-thin max-h-[620px] overflow-auto">
       <table className="w-max min-w-max border-separate border-spacing-0 text-left text-[11px]">
         <thead className="sticky top-0 z-20 bg-secondary text-[9px] uppercase tracking-[0.08em] text-muted-foreground">
@@ -1538,7 +1613,8 @@ function PromoterDailyTable({ data, dates, dateRange, promoterStatuses, promoter
             return <td key={date.date} title={`${date.date} · ${cellState}: ${isMoney ? formatMoney(value) : `${formatNumber(value)} ${isUnits ? 'unidades vendidas' : 'canjes entregados'}`}`} className={`border-b border-r border-border/50 px-1 py-2 text-center font-data font-bold ${outsideEmployment ? 'text-white' : 'text-slate-900'}`} style={{ backgroundColor: outsideEmployment ? '#000000' : hasSale ? '#a8d08d' : '#d9d9d9' }}>{isMoney ? formatMoney(value) : formatNumber(value)}</td>;
           })}
             <td className="sticky right-0 z-10 border-b border-l border-border/50 bg-card px-3 py-2 text-right font-data font-bold group-hover:bg-secondary">{isMoney ? formatMoney(item.totalSoles) : formatNumber(isUnits ? item.totalUnidades : item.totalCanjes)}</td>
-        </tr>)}</tbody>
+        </tr>)}
+          {!tableData.length && <tr><td colSpan={visibleDates.length + 5} className="px-4 py-8 text-center text-[11px] text-muted-foreground">No hay usuarios que coincidan con la búsqueda o los filtros.</td></tr>}</tbody>
       </table>
     </div>
   </article>;
