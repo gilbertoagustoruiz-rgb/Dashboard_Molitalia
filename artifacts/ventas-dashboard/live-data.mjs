@@ -171,7 +171,7 @@ export function canjeProductUsage(components, label, operations, redemptionItems
   // redemptionItems contains totals already delivered, not quantities per operation.
   // An explicit zero is authoritative and must not fall back to the bonus label.
   if (redemptionItems && typeof redemptionItems === 'object' && !Array.isArray(redemptionItems)) {
-    const usage = { AVENA: 0, SPAGHETTI: 0, BATEA: 0, MANDIL: 0 };
+    const usage = emptyCanjeUsage();
     Object.entries(redemptionItems).forEach(([name, value]) => {
       const key = canjeProductKey(name);
       if (key) usage[key] += Math.max(0, numberValue(value));
@@ -179,27 +179,37 @@ export function canjeProductUsage(components, label, operations, redemptionItems
     return usage;
   }
   const multiplier = Math.max(0, numberValue(operations));
-  const usage = { AVENA: 0, SPAGHETTI: 0, BATEA: 0, MANDIL: 0 };
+  const usage = emptyCanjeUsage();
   if (!multiplier) return usage;
   if (components && typeof components === 'object' && Object.keys(components).length) {
     Object.entries(components).forEach(([name, value]) => {
-      const normalized = normalizedText(name);
-      const key = normalized.includes('AVENA') ? 'AVENA'
-        : normalized.includes('SPAG') ? 'SPAGHETTI'
-          : normalized.includes('BATEA') ? 'BATEA'
-            : normalized.includes('MANDIL') ? 'MANDIL'
-              : '';
+      const key = canjeProductKey(name);
       if (key) usage[key] += numberValue(value) * multiplier;
     });
     return usage;
   }
-  for (const match of normalizedText(label).matchAll(/(\d+(?:[.,]\d+)?)\s*(?:UN(?:IDAD(?:ES)?)?\s*)?(AVENA|SPAGUETTI|SPAGHETTI|BATEA|MANDIL(?:ES)?)/g)) {
-    const key = match[2].startsWith('SPAG') ? 'SPAGHETTI'
-      : match[2].startsWith('MANDIL') ? 'MANDIL'
-        : match[2];
-    usage[key] += numberValue(match[1].replace(',', '.')) * multiplier;
+  for (const match of normalizedText(label).matchAll(/(\d+(?:[.,]\d+)?)\s*(?:UN(?:IDAD(?:ES)?)?\s*)?(?:DE\s+)?(AVENA|SPAGUETTI|SPAGHETTI|BATEA|MANDIL(?:ES)?|BOTELLAS?\s+DE\s+LECHE|LECHE|TODINNITO|GORROS?|POLOS?|CHALECOS?)/g)) {
+    const key = canjeProductKey(match[2]);
+    if (key) usage[key] += numberValue(match[1].replace(',', '.')) * multiplier;
   }
   return usage;
+}
+
+// Canjes base (todas las zonas) + canjes de zona del app: Leche en Cusco;
+// Todinnito, Gorro, Polo y Chaleco en Huaraz (mismas claves que MolitaliaAPK).
+const BASE_CANJE_ITEMS = ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL'];
+const ZONE_CANJE_ITEMS = ['LECHE', 'TODINNITO_CANJE', 'GORRO', 'POLO', 'CHALECO'];
+
+function emptyCanjeUsage() {
+  return Object.fromEntries([...BASE_CANJE_ITEMS, ...ZONE_CANJE_ITEMS].map((key) => [key, 0]));
+}
+
+// Detalle legible: los 4 canjes base siempre; los de zona solo cuando se entregaron.
+function canjeUsageDetail(usage) {
+  return Object.entries(usage)
+    .filter(([name, value]) => BASE_CANJE_ITEMS.includes(name) || value > 0)
+    .map(([name, value]) => `${name}: ${value}`)
+    .join(' · ');
 }
 
 function canjeProductKey(value) {
@@ -208,6 +218,11 @@ function canjeProductKey(value) {
   if (normalized.includes('SPAG')) return 'SPAGHETTI';
   if (normalized.includes('BATEA')) return 'BATEA';
   if (normalized.includes('MANDIL')) return 'MANDIL';
+  if (normalized.includes('LECHE')) return 'LECHE';
+  if (normalized.includes('TODINNITO')) return 'TODINNITO_CANJE';
+  if (normalized.includes('GORRO')) return 'GORRO';
+  if (normalized.includes('CHALECO')) return 'CHALECO';
+  if (/\bPOLOS?\b/.test(normalized)) return 'POLO';
   return '';
 }
 
@@ -352,7 +367,8 @@ async function loadBelowTradeDashboardDataFromApi() {
       comentario: String(sale.comment || ''),
       canjesRealizados: redemptionUnits,
       unidadesCanjeEntregadas: Object.values(canjeProductUsage(sale.redemptionComponents || sale.canjeComponents, sale.bonus, sale.redemptionCount, sale.redemptionItems)).reduce((total, value) => total + value, 0),
-      detalleCanjesRealizados: Object.entries(canjeProductUsage(sale.redemptionComponents || sale.canjeComponents, sale.bonus, sale.redemptionCount, sale.redemptionItems)).map(([name, value]) => `${name}: ${value}`).join(' · '),
+      detalleCanjesRealizados: canjeUsageDetail(canjeProductUsage(sale.redemptionComponents || sale.canjeComponents, sale.bonus, sale.redemptionCount, sale.redemptionItems)),
+      programaCanje: String(sale.canjeProgram || ''),
       estado: String(sale.status || ''),
       fotoBoleta: sale.receiptPhoto ? `/api/dashboard/photo/${saleId}?kind=boleta` : '',
       fotoCanje: sale.exchangePhoto ? `/api/dashboard/photo/${saleId}?kind=canje` : '',
@@ -536,7 +552,8 @@ async function loadBelowTradeDashboardDataFromDatabase() {
       comentario: firstText(data, ['comment', 'comentario']),
       canjesRealizados: canjeUnits,
       unidadesCanjeEntregadas: Object.values(canjeProductUsage(data.redemptionComponents || data.canjeComponents, firstText(data, ['bonus', 'bonificacion']), operations, data.redemptionItems)).reduce((total, value) => total + value, 0),
-      detalleCanjesRealizados: Object.entries(canjeProductUsage(data.redemptionComponents || data.canjeComponents, firstText(data, ['bonus', 'bonificacion']), operations, data.redemptionItems)).map(([name, value]) => `${name}: ${value}`).join(' · '),
+      detalleCanjesRealizados: canjeUsageDetail(canjeProductUsage(data.redemptionComponents || data.canjeComponents, firstText(data, ['bonus', 'bonificacion']), operations, data.redemptionItems)),
+      programaCanje: firstText(data, ['canjeProgram']),
       estado: String(firstText(data, ['status', 'estado']) || row.status || ''),
       fotoBoleta: receiptPhoto ? `/api/dashboard/photo/${saleId}?kind=boleta` : '',
       fotoCanje: exchangePhoto ? `/api/dashboard/photo/${saleId}?kind=canje` : '',

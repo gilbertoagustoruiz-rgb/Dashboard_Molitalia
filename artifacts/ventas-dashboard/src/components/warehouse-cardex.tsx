@@ -14,8 +14,12 @@ type Export = (id: string, fileName: string, rows: Record<string, unknown>[]) =>
 const PRODUCT_LABELS: Record<string, string> = {
   AVENA: 'Avena', SPAGHETTI: 'Spaghetti', BATEA: 'Batea', MANDIL: 'Mandil',
   PANETON_900G: 'Panetón 900 g', PANETON_85G: 'Panetón 85 g',
+  // Canjes de zona del app: Leche (Cusco); Todinnito, Gorro, Polo y Chaleco (Huaraz).
+  LECHE: 'Botella de leche', TODINNITO_CANJE: 'Todinnito (canje)', GORRO: 'Gorro Todinno', POLO: 'Polo Todinno', CHALECO: 'Chaleco Todinno',
 };
-const STOCK_PRODUCT_IDS = ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL', 'PANETON_900G', 'PANETON_85G'];
+const BASE_CANJE_IDS = ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL'];
+const ZONE_CANJE_IDS = ['LECHE', 'TODINNITO_CANJE', 'GORRO', 'POLO', 'CHALECO'];
+const STOCK_PRODUCT_IDS = [...BASE_CANJE_IDS, 'PANETON_900G', 'PANETON_85G'];
 const LOW_STOCK_THRESHOLDS = { LIMA: 150, OTHER: 100 } as const;
 
 type Line = { productId: string; product: string; saldo: number; consumo: number };
@@ -33,7 +37,9 @@ function lowStockThresholdForRegion(region: string | undefined) {
 }
 
 function summarizeProducts(lines: Line[]) {
-  return STOCK_PRODUCT_IDS.map((id) => {
+  // Los productos de zona solo se listan donde existen (p. ej. Leche solo en Cusco).
+  const zoneIds = ZONE_CANJE_IDS.filter((id) => lines.some((line) => line.productId === id));
+  return [...BASE_CANJE_IDS, ...zoneIds, 'PANETON_900G', 'PANETON_85G'].map((id) => {
     const matching = lines.filter((line) => line.productId === id);
     return {
       id,
@@ -231,7 +237,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
 
   const products = useMemo(() => summarizeProducts(lines), [lines]);
   const globalProducts = useMemo(() => summarizeProducts(globalLines), [globalLines]);
-  const canjeProducts = products.filter((product) => ['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL'].includes(product.id));
+  const canjeProducts = products.filter((product) => BASE_CANJE_IDS.includes(product.id) || ZONE_CANJE_IDS.includes(product.id));
   const panetonProducts = products.filter((product) => product.id === 'PANETON_900G' || product.id === 'PANETON_85G');
 
   const contactStats = useMemo(() => {

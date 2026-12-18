@@ -29,7 +29,14 @@ const PRODUCT_NAMES: Record<string, string> = {
   MANDIL: 'Mandil',
   PANETON_900G: 'Panetón 900 g',
   PANETON_85G: 'Panetón 85 g',
+  LECHE: 'Botella de leche',
+  TODINNITO_CANJE: 'Todinnito (canje)',
+  GORRO: 'Gorro Todinno',
+  POLO: 'Polo Todinno',
+  CHALECO: 'Chaleco Todinno',
 };
+// Canjes de zona: se muestran como columnas extra solo cuando hay stock en el almacén.
+const ZONE_PRODUCT_ORDER = ['LECHE', 'TODINNITO_CANJE', 'GORRO', 'POLO', 'CHALECO'];
 const numberValue = (value: number) => Number.isFinite(Number(value)) ? Number(value) : 0;
 
 function productId(value: string) {
@@ -39,6 +46,11 @@ function productId(value: string) {
   if (/SPAG/.test(normalized)) return 'SPAGHETTI';
   if (/BATEA/.test(normalized)) return 'BATEA';
   if (/MANDIL/.test(normalized)) return 'MANDIL';
+  if (/LECHE/.test(normalized)) return 'LECHE';
+  if (/TODINNITO/.test(normalized) && !/PANETON|85/.test(normalized)) return 'TODINNITO_CANJE';
+  if (/GORRO/.test(normalized)) return 'GORRO';
+  if (/CHALECO/.test(normalized)) return 'CHALECO';
+  if (/\bPOLOS?\b/.test(normalized)) return 'POLO';
   if (/PANETON.*900|900.*PANETON/.test(normalized)) return 'PANETON_900G';
   if (/PANETON.*85|85.*PANETON/.test(normalized)) return 'PANETON_85G';
   return normalized || 'SIN_DATO';
@@ -96,7 +108,11 @@ export function CanjeStockMatrix({
   const extraProducts = [...new Set(data.flatMap((group) => [...group.products.keys()]))]
     .filter((id) => !productOrder.includes(id))
     .sort((left, right) => productLabel(left, originalLabels).localeCompare(productLabel(right, originalLabels), 'es'));
-  const products = [...productOrder, ...extraProducts];
+  // Los canjes de zona van justo después de los canjes base (antes de los panetones).
+  const zoneExtras = ZONE_PRODUCT_ORDER.filter((id) => extraProducts.includes(id));
+  const otherExtras = extraProducts.filter((id) => !ZONE_PRODUCT_ORDER.includes(id));
+  const insertAt = productOrder.includes('MANDIL') ? productOrder.indexOf('MANDIL') + 1 : productOrder.length;
+  const products = [...productOrder.slice(0, insertAt), ...zoneExtras, ...productOrder.slice(insertAt), ...otherExtras];
   const totalsByProduct = new Map(products.map((id) => [id, { initial: 0, used: 0, current: 0 }]));
   data.forEach((group) => group.products.forEach((amounts, id) => {
     const total = totalsByProduct.get(id);

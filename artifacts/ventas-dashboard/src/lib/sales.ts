@@ -43,6 +43,8 @@ export type SalesRow = {
   canjesRealizados: number;
   unidadesCanjeEntregadas?: number;
   detalleCanjesRealizados?: string;
+  /** Mecánica guardada por el app (canjeProgram), p. ej. LECHE_CUSCO o CANJE_HUARAZ. */
+  programaCanje?: string;
   faltanteCanjes?: number;
   stockCanjesRestante: number;
   detalleStockCanjesRestante: string;
@@ -221,6 +223,9 @@ const MECHANIC_CATALOG = [
   { name: 'ESCALA 6 — 144 UN AVENA CLÁSICA + 100 UN SPAGUETTI', scale: 6, variant: 'base', avena: 144, spaguetti: 100, mandil: 0, batea: 0 },
   { name: 'ESCALA 6 + MANDIL — 144 UN AVENA CLÁSICA + 100 UN SPAGUETTI + 4 MANDILES', scale: 6, variant: 'mandil', avena: 144, spaguetti: 100, mandil: 4, batea: 0 },
   { name: 'ESCALA 6 + BATEA — 144 UN AVENA CLÁSICA + 100 UN SPAGUETTI + 4 BATEAS', scale: 6, variant: 'batea', avena: 144, spaguetti: 100, mandil: 0, batea: 4 },
+  // Mecánicas de zona del app (dic-2026): se reconocen por la mecánica guardada, no por cantidades.
+  { name: 'CANJE LECHE (CUSCO) — BOTELLAS DE LECHE', scale: 7, variant: 'zona', avena: 0, spaguetti: 0, mandil: 0, batea: 0, program: 'LECHE_CUSCO' },
+  { name: 'CANJE HUARAZ — TODINNITO, GORRO, POLO Y CHALECO', scale: 8, variant: 'zona', avena: 0, spaguetti: 0, mandil: 0, batea: 0, program: 'CANJE_HUARAZ' },
 ] as const;
 
 export type KardexRow = {
@@ -418,6 +423,7 @@ const headerAliases: Record<keyof SalesRow, string[]> = {
   detalleCanjesRealizados: ['detalle de productos entregados en canje'],
   faltanteCanjes: ['faltante de stock de canjes'],
   brandUnits: [],
+  programaCanje: [],
 };
 
 function cleanKey(value: unknown) {
@@ -606,6 +612,9 @@ function mechanicQuantity(value: string, product: 'AVENA' | 'SPAGUETTI' | 'MANDI
 }
 
 export function getMechanicName(row: SalesRow) {
+  const program = String(row.programaCanje || '').toUpperCase();
+  const zoneMechanic = program ? MECHANIC_CATALOG.find((item) => 'program' in item && item.program === program) : undefined;
+  if (zoneMechanic) return zoneMechanic.name;
   const source = normalizeMechanicText(row.bonificacion);
   if (!source || source.includes('SIN CANJE')) return '';
   const avena = mechanicQuantity(source, 'AVENA');

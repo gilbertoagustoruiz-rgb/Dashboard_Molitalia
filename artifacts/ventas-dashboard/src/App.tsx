@@ -973,7 +973,7 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
   const canjeStock = filteredCanjeProducts.reduce((total, row) => total + row.canjesEntregados, 0);
   const canjeUsed = filteredCanjeProducts.reduce((total, row) => total + row.canjesRealizados, 0);
   const productMatches = (row: SalesRow) => !canjeProduct
-    || (canjeProduct === 'Avena Clásica' ? /avena/i : canjeProduct === 'Spaguetti' ? /spag/i : new RegExp(canjeProduct, 'i')).test(row.producto);
+    || (CANJE_PRODUCTS.find((item) => item.name === canjeProduct)?.match ?? new RegExp(canjeProduct, 'i')).test(row.producto);
   const territorialCanjeRows = rows.filter(productMatches);
   const uncovered = territorialCanjeRows.reduce((total, row) => total + Math.max(0, row.canjesRealizados - row.canjesEntregados), 0);
   const warehouseAssignmentRows = territorialCanjeRows
@@ -1029,13 +1029,32 @@ function KardexView({ data, degustacionKardex, rows, regionalStock: _regionalSto
   </section>;
 }
 
+// Productos de canje: los 4 base (todas las zonas) y los de zona del app
+// (Leche en Cusco; Todinnito, Gorro, Polo y Chaleco en Huaraz).
+const BASE_CANJE_PRODUCTS = [
+  { name: 'Avena Clásica', match: /avena/i },
+  { name: 'Spaguetti', match: /spag(?:hetti|uetti)/i },
+  { name: 'Batea', match: /batea/i },
+  { name: 'Mandil', match: /mandil/i },
+];
+const ZONE_CANJE_PRODUCTS = [
+  { name: 'Botella de leche', match: /leche/i },
+  { name: 'Todinnito (canje)', match: /todinnito[_\s-]*canje|^todinnito$/i },
+  { name: 'Gorro Todinno', match: /gorro/i },
+  { name: 'Polo Todinno', match: /\bpolos?\b/i },
+  { name: 'Chaleco Todinno', match: /chaleco/i },
+];
+const CANJE_PRODUCTS = [...BASE_CANJE_PRODUCTS, ...ZONE_CANJE_PRODUCTS];
+function canjeProductLabel(value: string) {
+  if (/spag/i.test(value)) return 'Spaghetti';
+  const product = CANJE_PRODUCTS.find((item) => item.match.test(value));
+  return product ? product.name : value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
+}
+
 function deriveCanjeProductKardex(kardexData: KardexRow[], rows: SalesRow[]): KardexRow[] {
-  const products = [
-    { name: 'Avena Clásica', match: /avena/i },
-    { name: 'Spaguetti', match: /spag(?:hetti|uetti)/i },
-    { name: 'Batea', match: /batea/i },
-    { name: 'Mandil', match: /mandil/i },
-  ];
+  // Los productos de zona solo aparecen donde hay stock o consumo (p. ej. Leche solo en Cusco).
+  const zoneProducts = ZONE_CANJE_PRODUCTS.filter((product) => kardexData.some((item) => product.match.test(item.name) && (item.canjesEntregados > 0 || item.canjesRealizados > 0 || item.canjesRestantes > 0)));
+  const products = [...BASE_CANJE_PRODUCTS, ...zoneProducts];
   const consolidated = products.map((product) => {
     const matches = kardexData.filter((item) => product.match.test(item.name));
     if (!matches.length) return null;
@@ -2576,13 +2595,7 @@ function KardexProductTable({ data, kind, onSelect, degustacionKardex = [] }: { 
 function RegionalStockByKindTable({ rows, kind }: { rows: SalesRow[]; kind: 'canjes' | 'degustacion' }) {
   const canjes = kind === 'canjes';
   if (canjes && rows.some((row) => row.tipo === 'ASIGNACION_CANJE')) {
-    const productLabel = (value: string) => {
-      if (/avena/i.test(value)) return 'Avena Clásica';
-      if (/spag/i.test(value)) return 'Spaghetti';
-      if (/batea/i.test(value)) return 'Batea';
-      if (/mandil/i.test(value)) return 'Mandil';
-      return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
-    };
+    const productLabel = canjeProductLabel;
     const grouped = new Map<string, { ciudad: string; mercado: string; products: Map<string, { assigned: number; used: number; remaining: number }> }>();
     rows.filter((row) => row.tipo === 'ASIGNACION_CANJE').forEach((row) => {
       const ciudad = cityDisplayName(row) || 'Sin dato';
@@ -2599,9 +2612,10 @@ function RegionalStockByKindTable({ rows, kind }: { rows: SalesRow[]; kind: 'can
     });
     const data = [...grouped.values()].sort((a, b) => a.ciudad.localeCompare(b.ciudad) || a.mercado.localeCompare(b.mercado));
     const preferredProducts = ['Avena Clásica', 'Spaghetti', 'Batea', 'Mandil'];
+    const zoneOrder = ZONE_CANJE_PRODUCTS.map((item) => item.name);
     const extraProducts = [...new Set(data.flatMap((item) => [...item.products.keys()]))]
       .filter((product) => !preferredProducts.includes(product))
-      .sort((a, b) => a.localeCompare(b));
+      .sort((a, b) => (zoneOrder.indexOf(a) + 1 || 99) - (zoneOrder.indexOf(b) + 1 || 99) || a.localeCompare(b));
     const products = [...preferredProducts, ...extraProducts];
     const totalsByProduct = new Map(products.map((product) => [product, { assigned: 0, used: 0, remaining: 0 }]));
     data.forEach((item) => item.products.forEach((amounts, product) => {
