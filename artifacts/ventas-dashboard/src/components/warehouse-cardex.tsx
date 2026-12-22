@@ -82,9 +82,15 @@ const compactThr = compactTh.replace('text-left', 'text-right');
 const compactTd = 'px-1 py-1.5 text-[9px] leading-tight xl:text-[10px]';
 const compactTdr = 'px-1 py-1.5 text-right text-[9px] leading-tight font-data tabular-nums xl:text-[10px]';
 
-export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows, renderExport }: {
+export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows, renderExport, scopeNote = '' }: {
   stockRows: StockRow[]; globalStockRows: StockRow[]; marketTastingRows: MarketTastingRow[]; renderExport: Export;
+  /** Texto del aviso cuando el Kardex está filtrado por mercado, promotor, fechas o producto. */
+  scopeNote?: string;
 }) {
+  // Con filtro parcial el stock inicial (saldo + utilizado) no tiene sentido: se oculta.
+  const partialScope = Boolean(scopeNote);
+  const initialOrDash = (value: number): number | string => partialScope ? '—' : value;
+  const showNumber = (value: number | string) => typeof value === 'number' ? formatNumber(value) : value;
   const lines = useMemo(() => (stockRows ?? []).map(toLine), [stockRows]);
   const globalLines = useMemo(() => (globalStockRows ?? []).map(toLine), [globalStockRows]);
   const warehouseCanjeRows = useMemo(() => (stockRows ?? [])
@@ -153,13 +159,13 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
   const warehouseInventoryExportRows: Record<string, unknown>[] = [
     ...warehouseInventoryRows.map((row) => ({
       Almacén: row.warehouse,
-      'Stock inicial': row.initial,
+      'Stock inicial': initialOrDash(row.initial),
       Utilizado: row.used,
       'Stock actual': row.current,
     })),
     ...(warehouseInventoryRows.length > 0 ? [{
       Almacén: 'Total general',
-      'Stock inicial': warehouseInventoryTotals.initial,
+      'Stock inicial': initialOrDash(warehouseInventoryTotals.initial),
       Utilizado: warehouseInventoryTotals.used,
       'Stock actual': warehouseInventoryTotals.current,
     }] : []),
@@ -255,7 +261,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
 
   const productInventoryRows = [...globalProducts].sort((a, b) => a.name.localeCompare(b.name, 'es')).map((product) => ({
     Producto: product.name,
-    'Stock inicial': product.saldo + product.consumo,
+    'Stock inicial': initialOrDash(product.saldo + product.consumo),
     'Unidades utilizadas': product.consumo,
     'Saldo actual': product.saldo,
   }));
@@ -287,13 +293,13 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
   }));
   const canjeChartRows = canjeChartData.map((product) => ({
     Producto: product.name,
-    'Stock inicial': product.initial,
+    'Stock inicial': initialOrDash(product.initial),
     Utilizado: product.consumo,
     'Stock actual': product.saldo,
   }));
   const panetonChartRows = panetonChartData.map((product) => ({
     Presentación: product.name,
-    'Stock inicial': product.initial,
+    'Stock inicial': initialOrDash(product.initial),
     Utilizado: product.consumo,
     'Stock actual': product.saldo,
   }));
@@ -309,6 +315,10 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
         <h2 className="mt-1 font-display text-lg font-semibold">Saldo, consumo y actividad real</h2>
       </div>
     </header>
+
+    {partialScope && <p role="note" data-testid="kardex-scope-note" className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-[11px] leading-snug text-foreground">
+      <span className="font-semibold text-primary">Kardex filtrado. </span>{scopeNote}
+    </p>}
 
     {lowStockAlerts.length > 0 && <section
       className="mx-auto w-full rounded-lg border border-amber-300 bg-amber-50/80 p-2 sm:w-[94%] sm:p-3"
@@ -366,9 +376,9 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
                 <YAxis tick={chartAxis} width={48} axisLine={false} tickLine={false} tickFormatter={(value: number) => formatNumber(value)} label={{ value: 'Unidades', angle: -90, position: 'insideLeft', style: chartAxis }} />
                 <Tooltip contentStyle={tooltipStyle} formatter={(value: number, name: string) => [`${formatNumber(value)} unidades`, name]} labelFormatter={(label) => `Producto: ${label}`} />
                 <Legend wrapperStyle={{ fontSize: 10 }} />
-                <Bar dataKey="initial" name="Stock inicial" fill="hsl(var(--chart-2))" radius={[3, 3, 0, 0]} maxBarSize={34}>
+                {!partialScope && <Bar dataKey="initial" name="Stock inicial" fill="hsl(var(--chart-2))" radius={[3, 3, 0, 0]} maxBarSize={34}>
                   <LabelList dataKey="initial" position="top" offset={3} formatter={chartValueLabel} style={chartValueLabelStyle} />
-                </Bar>
+                </Bar>}
                 <Bar dataKey="consumo" name="Utilizado" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={34}>
                   <LabelList dataKey="consumo" position="top" offset={3} formatter={chartValueLabel} style={chartValueLabelStyle} />
                 </Bar>
@@ -393,9 +403,9 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
                 <YAxis tick={chartAxis} width={48} axisLine={false} tickLine={false} tickFormatter={(value: number) => formatNumber(value)} label={{ value: 'Unidades', angle: -90, position: 'insideLeft', style: chartAxis }} />
                 <Tooltip contentStyle={tooltipStyle} formatter={(value: number, name: string) => [`${formatNumber(value)} unidades`, name]} labelFormatter={(label) => `Presentación: ${label}`} />
                 <Legend wrapperStyle={{ fontSize: 10 }} />
-                <Bar dataKey="initial" name="Stock inicial" fill="hsl(var(--chart-2))" radius={[3, 3, 0, 0]} maxBarSize={52}>
+                {!partialScope && <Bar dataKey="initial" name="Stock inicial" fill="hsl(var(--chart-2))" radius={[3, 3, 0, 0]} maxBarSize={52}>
                   <LabelList dataKey="initial" position="top" offset={3} formatter={chartValueLabel} style={chartValueLabelStyle} />
-                </Bar>
+                </Bar>}
                 <Bar dataKey="consumo" name="Utilizado" fill="hsl(var(--chart-3))" radius={[3, 3, 0, 0]} maxBarSize={52}>
                   <LabelList dataKey="consumo" position="top" offset={3} formatter={chartValueLabel} style={chartValueLabelStyle} />
                 </Bar>
@@ -428,7 +438,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
               </tr></thead>
               <tbody>{productInventoryRows.map((product) => <tr key={product.Producto} className="border-t border-border/60">
                 <td className={`${compactTd} break-words`}>{product.Producto}</td>
-                <td className={`${compactTdr} whitespace-nowrap`}>{formatNumber(product['Stock inicial'])}</td>
+                <td className={`${compactTdr} whitespace-nowrap`}>{showNumber(product['Stock inicial'])}</td>
                 <td className={`${compactTdr} whitespace-nowrap`}>{formatNumber(product['Unidades utilizadas'])}</td>
                 <td className={`${compactTdr} whitespace-nowrap ${product['Saldo actual'] < 0 ? 'text-destructive' : ''}`}>{formatNumber(product['Saldo actual'])}</td>
               </tr>)}</tbody>
@@ -462,14 +472,14 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
                 data-testid={`warehouse-stock-row-${row.warehouseKey}`}
               >
                 <td className={`${compactTd} font-medium`}><span className="block truncate" title={row.warehouse}>{row.warehouse}</span></td>
-                <td className={`${compactTdr} whitespace-nowrap`}>{formatNumber(row.initial)}</td>
+                <td className={`${compactTdr} whitespace-nowrap`}>{showNumber(initialOrDash(row.initial))}</td>
                 <td className={`${compactTdr} whitespace-nowrap`}>{formatNumber(row.used)}</td>
                 <td className={`${compactTdr} whitespace-nowrap`}>{formatNumber(row.current)}</td>
               </tr>)}</tbody>
               <tfoot className="sticky bottom-0 z-20 border-t border-border bg-secondary">
                 <tr>
                   <td className={`${compactTd} font-semibold`}>Total general</td>
-                  <td className={`${compactTdr} font-semibold`}>{formatNumber(warehouseInventoryTotals.initial)}</td>
+                  <td className={`${compactTdr} font-semibold`}>{showNumber(initialOrDash(warehouseInventoryTotals.initial))}</td>
                   <td className={`${compactTdr} font-semibold`}>{formatNumber(warehouseInventoryTotals.used)}</td>
                   <td className={`${compactTdr} font-semibold`}>{formatNumber(warehouseInventoryTotals.current)}</td>
                 </tr>
@@ -528,6 +538,7 @@ export function WarehouseCardex({ stockRows, globalStockRows, marketTastingRows,
       targetId="almacen-canje-y-degustacion-por-almacen"
       fileName="stock-canjes-degustacion-ciudad-almacen"
       productOrder={['AVENA', 'SPAGHETTI', 'BATEA', 'MANDIL', 'PANETON_900G', 'PANETON_85G']}
+      hideInitial={partialScope}
       renderExport={renderExport}
     />
 

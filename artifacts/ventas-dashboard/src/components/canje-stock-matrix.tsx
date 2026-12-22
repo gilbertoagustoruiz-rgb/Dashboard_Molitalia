@@ -73,6 +73,7 @@ export function CanjeStockMatrix({
   fileName,
   renderExport,
   productOrder = DEFAULT_PRODUCT_ORDER,
+  hideInitial = false,
 }: {
   title: string;
   rows: CanjeStockMatrixRow[];
@@ -84,7 +85,10 @@ export function CanjeStockMatrix({
   fileName: string;
   renderExport: Export;
   productOrder?: string[];
+  /** Con el Kardex filtrado por mercado, promotor o fechas el stock inicial no se puede separar. */
+  hideInitial?: boolean;
 }) {
+  const initialValue = (value: number): number | string => hideInitial ? '—' : value;
   const groups = new Map<string, Group>();
   const originalLabels = new Map<string, string>();
   rows.forEach((row) => {
@@ -128,7 +132,7 @@ export function CanjeStockMatrix({
       products.forEach((id) => {
         const amounts = group.products.get(id) ?? { initial: 0, used: 0, current: 0 };
         const label = productLabel(id, originalLabels);
-        exportRow[`${label} - ${initialLabel}`] = amounts.initial;
+        exportRow[`${label} - ${initialLabel}`] = initialValue(amounts.initial);
         exportRow[`${label} - ${usedLabel}`] = amounts.used;
         exportRow[`${label} - ${currentLabel}`] = amounts.current;
       });
@@ -137,7 +141,7 @@ export function CanjeStockMatrix({
     ...(data.length ? [products.reduce<Record<string, unknown>>((total, id) => {
       const amounts = totalsByProduct.get(id) ?? { initial: 0, used: 0, current: 0 };
       const label = productLabel(id, originalLabels);
-      total[`${label} - ${initialLabel}`] = amounts.initial;
+      total[`${label} - ${initialLabel}`] = initialValue(amounts.initial);
       total[`${label} - ${usedLabel}`] = amounts.used;
       total[`${label} - ${currentLabel}`] = amounts.current;
       return total;
@@ -174,7 +178,7 @@ export function CanjeStockMatrix({
             <td className={`${warehouseSticky} ${td}`}>{group.warehouse}</td>
             {products.map((id) => {
               const amounts = group.products.get(id) ?? { initial: 0, used: 0, current: 0 };
-              return <FragmentCells key={id} amounts={amounts} tdRight={tdRight} />;
+              return <FragmentCells key={id} amounts={amounts} tdRight={tdRight} hideInitial={hideInitial} />;
             })}
           </tr>)}
         </tbody>
@@ -183,7 +187,7 @@ export function CanjeStockMatrix({
             <td colSpan={2} className={`${citySticky} sticky bottom-0 z-30 bg-secondary px-2 py-1.5 font-bold`}>Total general</td>
             {products.map((id) => {
               const amounts = totalsByProduct.get(id) ?? { initial: 0, used: 0, current: 0 };
-              return <FragmentTotal key={id} amounts={amounts} tdRight={tdRight} />;
+              return <FragmentTotal key={id} amounts={amounts} tdRight={tdRight} hideInitial={hideInitial} />;
             })}
           </tr>
         </tfoot>
@@ -202,17 +206,17 @@ function FragmentHeader({ initialLabel, usedLabel, currentLabel, thRight }: {
   </>;
 }
 
-function FragmentCells({ amounts, tdRight }: { amounts: Amounts; tdRight: string }) {
+function FragmentCells({ amounts, tdRight, hideInitial }: { amounts: Amounts; tdRight: string; hideInitial: boolean }) {
   return <>
-    <td className={`border-l border-border/60 ${tdRight}`}>{formatNumber(amounts.initial)}</td>
+    <td className={`border-l border-border/60 ${tdRight}`}>{hideInitial ? '—' : formatNumber(amounts.initial)}</td>
     <td className={tdRight}>{formatNumber(amounts.used)}</td>
     <td className={`${tdRight} font-semibold`}>{formatNumber(amounts.current)}</td>
   </>;
 }
 
-function FragmentTotal({ amounts, tdRight }: { amounts: Amounts; tdRight: string }) {
+function FragmentTotal({ amounts, tdRight, hideInitial }: { amounts: Amounts; tdRight: string; hideInitial: boolean }) {
   return <>
-    <td className={`border-l border-border ${tdRight} font-bold`}>{formatNumber(amounts.initial)}</td>
+    <td className={`border-l border-border ${tdRight} font-bold`}>{hideInitial ? '—' : formatNumber(amounts.initial)}</td>
     <td className={`${tdRight} font-bold`}>{formatNumber(amounts.used)}</td>
     <td className={`${tdRight} font-bold`}>{formatNumber(amounts.current)}</td>
   </>;

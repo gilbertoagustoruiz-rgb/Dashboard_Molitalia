@@ -45,6 +45,8 @@ export type SalesRow = {
   detalleCanjesRealizados?: string;
   /** Mecánica guardada por el app (canjeProgram), p. ej. LECHE_CUSCO o CANJE_HUARAZ. */
   programaCanje?: string;
+  /** Kardex filtrado por mercado, promotor, fechas o producto: el consumo sale de las ventas filtradas. */
+  alcanceParcial?: boolean;
   faltanteCanjes?: number;
   stockCanjesRestante: number;
   detalleStockCanjesRestante: string;
@@ -424,6 +426,7 @@ const headerAliases: Record<keyof SalesRow, string[]> = {
   faltanteCanjes: ['faltante de stock de canjes'],
   brandUnits: [],
   programaCanje: [],
+  alcanceParcial: [],
 };
 
 function cleanKey(value: unknown) {
@@ -1291,20 +1294,70 @@ export function filterWarehouseStockRows(stockRows: SalesRow[], salesRows: Sales
     from: '',
     to: '',
     almacen: '',
-    marca: '',
-    producto: '',
   };
   const matchingSales = filterRows(salesRows, warehouseSalesScope);
   const scopedWarehouseKeys = new Set(matchingSales.flatMap((row) => [row.almacenId, warehouseDisplayName(row)]).filter(Boolean));
-  const requiresSalesWarehouseMatch = Boolean(filters.promotor || filters.tipo || filters.mecanica);
+  // Marca y presentación son de la venta (panetón), no del producto de canje del almacén:
+  // se usan para elegir los almacenes que tienen esas ventas, nunca para filtrar sus filas.
+  const requiresSalesWarehouseMatch = Boolean(filters.promotor || filters.tipo || filters.mecanica || filters.marca || filters.producto);
   return stockRows.filter((row) => (!filters.almacen || warehouseDisplayName(row) === filters.almacen)
     && matchesLocationLabel(regionDisplayName({ region: row.region, categoriaCliente: row.categoriaCliente }), filters.region)
     && matchesLocationLabel(row.departamento, filters.departamento)
     && matchesLocationLabel(cityDisplayName(row), filters.provincia)
     && (!filters.mercado || row.mercadosAlmacen?.includes(filters.mercado))
-    && (!filters.marca || rowHasBrand(row, filters.marca))
-    && (!filters.producto || row.producto === filters.producto)
     && (!requiresSalesWarehouseMatch || scopedWarehouseKeys.has(row.almacenId) || scopedWarehouseKeys.has(warehouseDisplayName(row))));
+}
+
+/** El Kardex deja de mostrar el almacén completo cuando el filtro es más fino que el almacén. */
+export function isPartialStockScope(filters: FilterState) {
+  return Boolean(filters.mercado || filters.promotor || filters.from || filters.to
+    || filters.tipo || filters.mecanica || filters.marca || filters.producto);
+}
+
+function canjeUsageByWarehouse(salesRows: SalesRow[]) {
+  const usage = new Map<string, number>();
+  salesRows.forEach((row) => {
+    const warehouseId = row.almacenId || warehouseDisplayName(row);
+    String(row.detalleCanjesRealizados || '').split('·').forEach((part) => {
+      const match = part.trim().match(/^([A-Z0-9_]+):\s*(-?\d+(?:\.\d+)?)$/);
+      if (!match) return;
+      const quantity = Number(match[2]);
+      if (!quantity) return;
+      const key = `${warehouseId}\u001f${match[1]}`;
+      usage.set(key, (usage.get(key) ?? 0) + quantity);
+    });
+  });
+  return usage;
+}
+
+/**
+ * Con filtro de mercado, promotor, fechas, tipo, mecánica, marca o presentación, el "Utilizado" del
+ * Kardex sale de los canjes de las ventas filtradas (no de todo el almacén). El saldo sigue siendo
+ * el del almacén completo: el stock pertenece al almacén, no al mercado ni a la persona.
+ * La degustación por mercado sale de la actividad por mercado (sin fechas, no se puede acotar por periodo).
+ */
+export function scopeWarehouseStockRows(stockRows: SalesRow[], filteredSalesRows: SalesRow[], marketTastingRows: MarketTastingRow[], filters: FilterState) {
+  if (!isPartialStockScope(filters)) return stockRows;
+  const canjeUsage = canjeUsageByWarehouse(filteredSalesRows);
+  const tastingUsage = new Map<string, number>();
+  const tastingByMarket = Boolean(filters.mercado && !filters.promotor && !filters.from && !filters.to);
+  if (tastingByMarket) {
+    marketTastingRows.forEach((row) => {
+      const key = `${row.warehouseId}\u001f${row.productId}`;
+      tastingUsage.set(key, (tastingUsage.get(key) ?? 0) + row.panetonesUsed);
+    });
+  }
+  return stockRows.map((row) => {
+    const key = `${row.almacenId || warehouseDisplayName(row)}\u001f${row.producto}`;
+    if (row.tipo === 'ALMACEN_CANJE') {
+      const used = canjeUsage.get(key) ?? 0;
+      return { ...row, consumoCanjeAlmacen: used, canjesRealizados: used, alcanceParcial: true };
+    }
+    if (row.tipo === 'ALMACEN_DEGUSTACION' && tastingByMarket) {
+      return { ...row, consumoDegustacionAlmacen: tastingUsage.get(key) ?? 0, alcanceParcial: true };
+    }
+    return { ...row, alcanceParcial: true };
+  });
 }
 
 export function filterMarketTastingRows(rows: MarketTastingRow[], filters: FilterState, allowedWarehouseKeys?: ReadonlySet<string>) {
@@ -1415,7 +1468,10 @@ export function deriveCascadingFilterOptions(rows: SalesRow[], filters: FilterSt
     for (const parent of cascadingFilterOrder.slice(0, currentIndex)) {
       scope[parent] = filters[parent];
     }
-    const scopedRows = filterRows(rows, scope);
+    // Tipo, marca y presentación describen ventas: las filas de almacén (AVENA, BATEA, ALMACEN_CANJE…)
+    // solo sirven para ubicación y almacén, no deben aparecer como opciones de esos filtros.
+    const saleOnlyKey = key === 'tipo' || key === 'marca' || key === 'producto';
+    const scopedRows = filterRows(saleOnlyKey ? rows.filter((row) => !String(row.tipo || '').startsWith('ALMACEN_')) : rows, scope);
     const values = key === 'region'
       ? scopedRows.map(regionDisplayName)
       : key === 'departamento'
