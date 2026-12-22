@@ -97,6 +97,15 @@ function categoryAwareLimaLabel(location: string, categoryLabel: string) {
   return place;
 }
 
+/** LIMA ABARROTES / LIMA CONFITE: categoría de cliente que el almacén no tiene (se resuelve por sus ventas). */
+export function isLimaCategoryLabel(label: string) {
+  return normalizeLocationLabel(label).startsWith('LIMA ');
+}
+
+export function hasLimaCategoryFilter(filters: Pick<FilterState, 'region' | 'provincia'>) {
+  return isLimaCategoryLabel(filters.region) || isLimaCategoryLabel(filters.provincia);
+}
+
 export function regionDisplayName(row: Pick<SalesRow, 'region' | 'categoriaCliente'>) {
   return categoryAwareLimaLabel(row.region, row.categoriaCliente);
 }
@@ -1299,7 +1308,7 @@ export function filterWarehouseStockRows(stockRows: SalesRow[], salesRows: Sales
   const scopedWarehouseKeys = new Set(matchingSales.flatMap((row) => [row.almacenId, warehouseDisplayName(row)]).filter(Boolean));
   // Marca y presentación son de la venta (panetón), no del producto de canje del almacén:
   // se usan para elegir los almacenes que tienen esas ventas, nunca para filtrar sus filas.
-  const requiresSalesWarehouseMatch = Boolean(filters.promotor || filters.tipo || filters.mecanica || filters.marca || filters.producto);
+  const requiresSalesWarehouseMatch = Boolean(filters.promotor || filters.tipo || filters.mecanica || filters.marca || filters.producto || hasLimaCategoryFilter(filters));
   return stockRows.filter((row) => (!filters.almacen || warehouseDisplayName(row) === filters.almacen)
     && matchesLocationLabel(regionDisplayName({ region: row.region, categoriaCliente: row.categoriaCliente }), filters.region)
     && matchesLocationLabel(row.departamento, filters.departamento)
@@ -1311,7 +1320,7 @@ export function filterWarehouseStockRows(stockRows: SalesRow[], salesRows: Sales
 /** El Kardex deja de mostrar el almacén completo cuando el filtro es más fino que el almacén. */
 export function isPartialStockScope(filters: FilterState) {
   return Boolean(filters.mercado || filters.promotor || filters.from || filters.to
-    || filters.tipo || filters.mecanica || filters.marca || filters.producto);
+    || filters.tipo || filters.mecanica || filters.marca || filters.producto || hasLimaCategoryFilter(filters));
 }
 
 function canjeUsageByWarehouse(salesRows: SalesRow[]) {
@@ -1471,7 +1480,16 @@ export function deriveCascadingFilterOptions(rows: SalesRow[], filters: FilterSt
     // Tipo, marca y presentación describen ventas: las filas de almacén (AVENA, BATEA, ALMACEN_CANJE…)
     // solo sirven para ubicación y almacén, no deben aparecer como opciones de esos filtros.
     const saleOnlyKey = key === 'tipo' || key === 'marca' || key === 'producto';
-    const scopedRows = filterRows(saleOnlyKey ? rows.filter((row) => !String(row.tipo || '').startsWith('ALMACEN_')) : rows, scope);
+    // Región y Ciudad: un almacén de Lima no tiene categoría de cliente, así que saldría como "LIMA"
+    // sola. Esas opciones se arman con las ventas (LIMA ABARROTES / LIMA CONFITE).
+    const isWarehouseRow = (row: SalesRow) => String(row.tipo || '').startsWith('ALMACEN_');
+    const locationKey = key === 'region' || key === 'provincia';
+    const optionSourceRows = saleOnlyKey
+      ? rows.filter((row) => !isWarehouseRow(row))
+      : locationKey
+        ? rows.filter((row) => !isWarehouseRow(row) || normalizeLocationLabel(key === 'region' ? row.region : row.provincia) !== 'LIMA')
+        : rows;
+    const scopedRows = filterRows(optionSourceRows, scope);
     const values = key === 'region'
       ? scopedRows.map(regionDisplayName)
       : key === 'departamento'

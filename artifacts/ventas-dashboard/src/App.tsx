@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { BarChart3, CalendarDays, ChevronDown, CircleAlert, FileSpreadsheet, FileText, Filter, LayoutDashboard, LockKeyhole, LogOut, Menu, PackageCheck, RefreshCw, Search, SlidersHorizontal, Tags, TrendingUp, Upload, Users, X } from 'lucide-react';
-import { applyProductBrandCatalog, contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicSalesByLocation, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterMarketTastingRows, filterPromoterRoster, filterRows, isPartialStockScope, scopeWarehouseStockRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, setCascadingFilter, cityDisplayName, regionDisplayName, warehouseDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type ProductBrandCatalogEntry, type PromoterRosterEntry, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
+import { applyProductBrandCatalog, contactsPerPaneton, TASTING_CONTACTS_FORMULA, tastingContactsForRow, tastingStockUsed, parseWorkbook, deriveBrandManagement, deriveCascadingFilterOptions, deriveDashboard, deriveMechanicSalesByLocation, deriveMechanicsByCity, deriveStockSnapshots, emptyFilters, filterMarketTastingRows, filterPromoterRoster, filterRows, hasLimaCategoryFilter, isLimaCategoryLabel, isPartialStockScope, scopeWarehouseStockRows, filterWarehouseStockRows, formatMoney, formatNumber, getMechanicName, isExcludedPromoterRow, setCascadingFilter, cityDisplayName, regionDisplayName, warehouseDisplayName, weekStart, type CommercialSummary, type FilterState, type KardexRow, type MarketDetailSummary, type MarketTastingRow, type MechanicsSummary, type ProductBrandCatalogEntry, type PromoterRosterEntry, type PromotoriaData, type SalesRow, type TrendChartPoint, type TrendPhoto, type TrendTableRow } from '@/lib/sales';
 import { categoryBreakdown, categoryColor, categoryName, orderCategories, UNATTRIBUTED_CATEGORY, type CategoryPoint } from '@/lib/category-breakdown';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -574,7 +574,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
     producto: '',
   }), [stockRows, rows, filters, warehouseModel]);
   const filteredMarketTastingRows = useMemo(() => {
-    const requiresWarehouseAssociation = Boolean(filters.departamento || filters.promotor || filters.tipo || filters.mecanica || filters.marca);
+    const requiresWarehouseAssociation = Boolean(filters.departamento || filters.promotor || filters.tipo || filters.mecanica || filters.marca || hasLimaCategoryFilter(filters));
     const matchingWarehouses = requiresWarehouseAssociation
       ? new Set(filteredStockRows.flatMap((row) => [row.almacenId, warehouseDisplayName(row)]).filter((key): key is string => Boolean(key)))
       : undefined;
@@ -589,6 +589,7 @@ function Dashboard({ isAdmin, onExit }: { isAdmin: boolean; onExit: () => void }
   const kardexScopeNote = useMemo(() => {
     if (!warehouseModel || !isPartialStockScope(filters)) return '';
     const what = [
+      hasLimaCategoryFilter(filters) && `clientes ${[filters.region, filters.provincia].find(isLimaCategoryLabel)}`,
       filters.mercado && `mercado ${filters.mercado}`,
       filters.promotor && `promotor ${filters.promotor}`,
       (filters.from || filters.to) && `fechas ${filters.from || '…'} a ${filters.to || '…'}`,
